@@ -12,12 +12,21 @@ from app.models.canonical import CanonicalRequest, CanonicalMessage
 from app.db import write_request_log, get_recent_requests
 
 
+@pytest.fixture
+async def clean_request_log():
+    """Clean request_log table before tests to avoid UNIQUE constraint errors."""
+    async with aiosqlite.connect(settings.database_path) as db:
+        await db.execute("DELETE FROM request_log")
+        await db.commit()
+    yield
+
+
 @pytest.mark.asyncio
 class TestRoutingIntegration:
     """End-to-end integration tests for v0.2 routing."""
 
     async def test_smart_routing_end_to_end(
-        self, test_db, mock_config_snapshot
+        self, test_db, mock_config_snapshot, clean_request_log
     ):
         """Test complete smart routing flow with database logging."""
         request = CanonicalRequest(
@@ -92,7 +101,7 @@ class TestRoutingIntegration:
                 assert row["attempt_count"] == 1
 
     async def test_failover_routing_end_to_end(
-        self, test_db, mock_config_snapshot
+        self, test_db, mock_config_snapshot, clean_request_log
     ):
         """Test complete failover routing flow."""
         request = CanonicalRequest(
@@ -123,11 +132,12 @@ class TestRoutingIntegration:
         assert mode == RoutingMode.FAILOVER
 
         # Step 2: Route request
-        logical_model, chain = await route_failover(
+        logical_model, first_provider, chain = await route_failover(
             request, settings_snapshot, mock_config_snapshot, health_states
         )
 
         assert logical_model == "mid"
+        assert first_provider in ["openai-test", "anthropic-test"]
         assert len(chain) == 2  # Both providers have mid tier
 
         # Step 3: Log request
@@ -164,7 +174,7 @@ class TestRoutingIntegration:
                 assert row["logical_model"] == "mid"
 
     async def test_passthrough_routing_end_to_end(
-        self, test_db
+        self, test_db, clean_request_log
     ):
         """Test complete passthrough routing flow."""
         request = CanonicalRequest(
@@ -344,7 +354,7 @@ class TestRoutingIntegration:
         assert mode == RoutingMode.FAILOVER
 
     async def test_database_v02_fields_populated(
-        self, test_db
+        self, test_db, clean_request_log
     ):
         """Test that all v0.2 database fields are properly populated."""
         # Write a request log with all v0.2 fields
