@@ -1,0 +1,20 @@
+{% for candidate in candidates %}
+<tr>
+    <td>{{ candidate.logical_model }}</td>
+    <td>{{ candidate.provider_id }}</td>
+    <td><code>{{ candidate.provider_model_id }}</code></td>
+    <td><span class="tier-badge tier-{{ candidate.tier }}">{{ candidate.tier }}</span></td>
+    <td>
+        {% if candidate.cost_per_1k_prompt_tokens %}
+        ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
+        {% else %}
+        N/A
+        {% endif %}
+    </td>
+    <td>
+        <span class="status-badge status-ok">active</span>
+    </td>
+    <td>-</td>
+    <td>-</td>
+</tr>
+{% endfor %}

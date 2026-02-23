@@ -33,6 +33,9 @@ from app.admin.queries import (
     get_provider_metrics,
     get_model_metrics,
     get_recent_errors,
+    get_routing_mode_stats,
+    get_smart_routing_stats,
+    get_failover_stats,
 )
 from app.db import (
     get_all_settings,
@@ -218,15 +221,23 @@ async def dashboard(
         model_metrics = await get_model_metrics(window)
         recent_errors = await get_recent_errors(window, limit=10)
 
+        # v0.2 routing metrics
+        routing_stats = await get_routing_mode_stats(window)
+        smart_stats = await get_smart_routing_stats(window)
+        failover_stats = await get_failover_stats(window)
+
         return templates.TemplateResponse(
             "dashboard.html",
             {
                 "request": request,
                 "summary": summary,
-                "provider_metrics": provider_metrics,
-                "model_metrics": model_metrics,
+                "providers": provider_metrics,
+                "models": model_metrics,
                 "recent_errors": recent_errors,
-                "window": window,
+                "window_ms": window,
+                "routing_stats": routing_stats,
+                "smart_stats": smart_stats,
+                "failover_stats": failover_stats,
             }
         )
     except Exception as e:
@@ -257,13 +268,54 @@ async def settings_page(
 
     try:
         # Fetch all settings
-        settings = await get_all_settings()
+        settings_raw = await get_all_settings()
+
+        # Transform settings to match template expectations
+        # Template expects: config.key or config.nested.key
+        # Database returns: {"key": {"value": ..., "type": ..., ...}}
+        config = {}
+        for key, setting_data in settings_raw.items():
+            # Extract just the value for simpler template access
+            value = setting_data['value']
+
+            # Handle nested keys (e.g., "scoring_weights.cost" -> config.scoring_weights.cost)
+            if '.' in key:
+                parts = key.split('.')
+                current = config
+                for part in parts[:-1]:
+                    if part not in current:
+                        current[part] = {}
+                    current = current[part]
+                current[parts[-1]] = value
+            else:
+                config[key] = value
+
+        # Convert dict to object for dot notation access in templates
+        class ConfigObject:
+            def __init__(self, d):
+                for key, value in d.items():
+                    if isinstance(value, dict):
+                        setattr(self, key, ConfigObject(value))
+                    else:
+                        setattr(self, key, value)
+
+            def __getattr__(self, name):
+                """Return empty ConfigObject for missing nested attributes."""
+                # This allows safe access to config.logging.something
+                # even if logging doesn't exist in the settings
+                return ConfigObject({})
+
+            def __bool__(self):
+                """Empty ConfigObject is falsy."""
+                return bool(self.__dict__)
+
+        config_obj = ConfigObject(config)
 
         return templates.TemplateResponse(
             "settings.html",
             {
                 "request": request,
-                "settings": settings,
+                "config": config_obj,
             }
         )
     except Exception as e:
@@ -281,6 +333,94 @@ async def settings_page(
 # ============================================================================
 # Providers
 # ============================================================================
+
+@router.get("/admin/routing", response_class=HTMLResponse)
+async def routing_config(
+    request: Request,
+    admin_session: Optional[str] = Cookie(None),
+):
+    """Display the routing configuration page (v0.2)."""
+    # Check authentication
+    if not admin_session or not verify_session_cookie(admin_session):
+        return RedirectResponse(url="/admin/login?error=auth_required", status_code=303)
+
+    try:
+        # Get config manager
+        from app.main import config_manager
+        config = config_manager.get_snapshot()
+
+        # Build config object for template
+        class ConfigObject:
+            def __init__(self, data_dict):
+                self._data = data_dict
+
+            def __getattr__(self, name):
+                value = self._data.get(name, {})
+                if isinstance(value, dict):
+                    return ConfigObject(value)
+                return value
+
+            def get(self, name, default=None):
+                value = self._data.get(name, default)
+                if isinstance(value, dict):
+                    return ConfigObject(value)
+                return value
+
+        # Convert flat settings dict to nested structure for template
+        settings_nested = {}
+        if config:
+            for key, value in config.settings.items():
+                parts = key.split('.')
+                current = settings_nested
+                for part in parts[:-1]:
+                    if part not in current:
+                        current[part] = {}
+                    current = current[part]
+                current[parts[-1]] = value
+
+        config_obj = ConfigObject(settings_nested)
+
+        # Get providers for pass-through selection
+        providers = list(config.providers.values()) if config else []
+
+        # Get logical models for default selection
+        logical_models = list(config.logical_models.keys()) if config else ["low", "mid", "high"]
+
+        # Build chain preview
+        chain_preview = {}
+        if config:
+            for logical_model, providers_dict in config.model_registry.items():
+                candidates = []
+                for provider_id, model_config in providers_dict.items():
+                    if model_config.enabled:
+                        candidates.append(model_config)
+                candidates.sort(key=lambda c: c.priority)
+                chain_preview[logical_model] = candidates
+
+        return templates.TemplateResponse(
+            "routing.html",
+            {
+                "request": request,
+                "config": config_obj,
+                "providers": providers,
+                "logical_models": logical_models,
+                "chain_preview": chain_preview
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error loading routing config page: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "routing.html",
+            {
+                "request": request,
+                "error": f"Failed to load configuration: {str(e)}",
+                "config": ConfigObject({}),
+                "providers": [],
+                "logical_models": ["low", "mid", "high"],
+                "chain_preview": {}
+            }
+        )
+
 
 @router.get("/admin/providers", response_class=HTMLResponse)
 async def providers_list(
@@ -398,20 +538,28 @@ async def models_list(
         # Fetch logical models
         logical_models = await get_logical_models()
 
-        # For each logical model, fetch its candidates
-        models_with_candidates = []
+        # Fetch ALL candidates for initial display
+        candidates = await get_candidates()
+
+        # Calculate counts for logical models
+        models_with_counts = []
         for model in logical_models:
-            candidates = await get_candidates(logical_model=model['model_name'])
-            models_with_candidates.append({
-                'model': model,
-                'candidates': candidates,
+            model_candidates = await get_candidates(logical_model=model['model_name'])
+            active_count = sum(1 for c in model_candidates if c.get('enabled', True))
+            models_with_counts.append({
+                'name': model['model_name'],
+                'display_name': model.get('display_name', model['model_name']),
+                'tier': model['tier'],
+                'candidate_count': len(model_candidates),
+                'active_candidates': active_count
             })
 
         return templates.TemplateResponse(
             "models.html",
             {
                 "request": request,
-                "models_with_candidates": models_with_candidates,
+                "logical_models": models_with_counts,
+                "candidates": candidates,
             }
         )
     except Exception as e:
@@ -461,6 +609,41 @@ async def model_candidates(
         )
 
 
+@router.get("/admin/models/candidates/new", response_class=HTMLResponse)
+async def new_candidate_form(
+    request: Request,
+    admin_session: Optional[str] = Cookie(None),
+):
+    """Render form for adding a new model candidate."""
+    # Check authentication
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
+
+    try:
+        # Fetch logical models and providers for dropdown options
+        logical_models = await get_logical_models()
+        providers = await get_providers()
+
+        return templates.TemplateResponse(
+            "candidate_form.html",
+            {
+                "request": request,
+                "logical_models": logical_models,
+                "providers": providers,
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error loading candidate form: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "error.html",
+            {
+                "request": request,
+                "error_message": f"Failed to load form: {str(e)}",
+            },
+            status_code=500
+        )
+
+
 # ============================================================================
 # Request Log
 # ============================================================================
@@ -484,12 +667,40 @@ async def requests_log(
         # Fetch recent requests
         requests = await get_recent_requests(limit=limit)
 
+        # Get available providers and models for filters
+        providers = await get_providers(enabled_only=False)
+        logical_models = await get_logical_models(enabled_only=False)
+
+        # Extract query parameters for filter state
+        status = request.query_params.get("status")
+        provider_filter = request.query_params.get("provider")
+        model_filter = request.query_params.get("model")
+        tier_filter = request.query_params.get("tier")
+        window_ms = request.query_params.get("window_ms", "3600000")
+
+        # Check if this is an HTMX request (returns just table, not full page)
+        is_htmx = request.headers.get("HX-Request") == "true"
+        template_name = "requests_table.html" if is_htmx else "requests.html"
+
         return templates.TemplateResponse(
-            "requests.html",
+            template_name,
             {
                 "request": request,
                 "requests": requests,
                 "limit": limit,
+                "filters": {
+                    "status": status,
+                    "provider": provider_filter,
+                    "model": model_filter,
+                    "tier": tier_filter,
+                    "window_ms": int(window_ms) if window_ms else 3600000,
+                    "limit": limit,
+                },
+                "available_providers": [p["provider_id"] for p in providers],
+                "available_models": [m["model_name"] for m in logical_models],
+                "total_count": len(requests),
+                "page": 1,
+                "total_pages": 1,
             }
         )
     except Exception as e:
@@ -534,8 +745,13 @@ async def health_history(
         if provider_id:
             health_data = await get_health_history(provider_id, limit=limit)
 
+        # Check if this is an HTMX request (returns just content, not full page)
+        is_htmx = request.headers.get("HX-Request") == "true"
+
+        template_name = "health_content.html" if is_htmx else "health.html"
+
         return templates.TemplateResponse(
-            "health.html",
+            template_name,
             {
                 "request": request,
                 "providers": providers,

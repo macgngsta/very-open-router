@@ -6,24 +6,41 @@
 <h1>Provider Health History</h1>
 
 <!-- Provider Selector -->
-<div class="filter-bar">
+{% if providers %}
+<form class="filter-bar">
     <label for="provider-select">Select Provider:</label>
-    <select id="provider-select" hx-get="/admin/health" hx-target="#health-content" hx-trigger="change">
+    <select id="provider-select" name="provider_id"
+            hx-get="/admin/health"
+            hx-target="#health-content"
+            hx-trigger="change"
+            hx-include="[name='window_ms']"
+            hx-swap="innerHTML">
+        <option value="">-- Select a provider --</option>
         {% for provider in providers %}
-        <option value="{{ provider.id }}" {% if selected_provider == provider.id %}selected{% endif %}>
-            {{ provider.id }} ({{ provider.type }})
+        <option value="{{ provider['provider_id'] }}" {% if selected_provider == provider['provider_id'] %}selected{% endif %}>
+            {{ provider['display_name'] }} ({{ provider['provider_type'] }})
         </option>
         {% endfor %}
     </select>
 
     <label for="window-select">Time Window:</label>
-    <select id="window-select" hx-get="/admin/health" hx-target="#health-content" hx-trigger="change">
+    <select id="window-select" name="window_ms"
+            hx-get="/admin/health"
+            hx-target="#health-content"
+            hx-trigger="change"
+            hx-include="[name='provider_id']"
+            hx-swap="innerHTML">
         <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
         <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
         <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
         <option value="604800000" {% if window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
     </select>
-</div>
+</form>
+{% else %}
+<article>
+    <p>No providers configured yet. <a href="/admin/providers">Add a provider</a> to view health history.</p>
+</article>
+{% endif %}
 
 <div id="health-content" hx-get="/admin/health?provider={{ selected_provider }}&window_ms={{ window_ms }}" hx-trigger="every 30s" hx-swap="innerHTML">
     {% if selected_provider %}

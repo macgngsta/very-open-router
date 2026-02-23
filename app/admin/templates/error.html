@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Error{% endblock %}
+
+{% block content %}
+<article style="background-color: var(--pico-del-color); border-color: var(--pico-del-color);">
+    <header>
+        <h2>Error</h2>
+    </header>
+    <p><strong>{{ error_message }}</strong></p>
+    <footer>
+        <a href="/admin" role="button" class="secondary">Back to Dashboard</a>
+    </footer>
+</article>
+{% endblock %}

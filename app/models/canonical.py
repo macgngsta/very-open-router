@@ -32,9 +32,10 @@ class CanonicalRequest(BaseModel):
     stop_sequences: Optional[List[str]] = None
 
     # Metadata
-    ingress_protocol: Literal["openai", "anthropic"]
+    ingress_protocol: Literal["openai", "anthropic", "openai_chat", "anthropic_messages"]  # v0.2: Support new protocol names
     forced_provider: Optional[str] = None  # Override routing
     forced_tier: Optional[str] = None  # Override tier selection
+    forced_mode: Optional[str] = None  # v0.2: Override routing mode (admin only)
 
 
 class CanonicalUsage(BaseModel):

@@ -1,12 +1,17 @@
-"""Database setup and queries for LLM Gateway."""
+"""Database setup and queries for Very Open Router."""
 import aiosqlite
 import time
 from typing import List, Dict, Any, Optional
+from pathlib import Path
 from app.config import settings
 
 
 async def init_db():
     """Initialize database with required tables."""
+    # Ensure the parent directory exists
+    db_path = Path(settings.database_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+
     async with aiosqlite.connect(settings.database_path) as db:
         # Enable WAL mode for better concurrency
         await db.execute("PRAGMA journal_mode=WAL")
@@ -53,9 +58,40 @@ async def init_db():
                 provider_completion_tokens INTEGER,
                 status TEXT,
                 error_type TEXT,
-                error_message TEXT
+                error_message TEXT,
+                routing_mode TEXT,
+                logical_model TEXT,
+                final_provider_id TEXT,
+                final_provider_model_id TEXT,
+                attempt_count INTEGER DEFAULT 1,
+                attempts_json TEXT,
+                classification_json TEXT
             )
         """)
+
+        # v0.2 migration: Add routing columns if they don't exist
+        try:
+            # Check if routing_mode column exists
+            cursor = await db.execute("PRAGMA table_info(request_log)")
+            columns = await cursor.fetchall()
+            column_names = [col[1] for col in columns]
+
+            if "routing_mode" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN routing_mode TEXT")
+            if "logical_model" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN logical_model TEXT")
+            if "final_provider_id" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN final_provider_id TEXT")
+            if "final_provider_model_id" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN final_provider_model_id TEXT")
+            if "attempt_count" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN attempt_count INTEGER DEFAULT 1")
+            if "attempts_json" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN attempts_json TEXT")
+            if "classification_json" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN classification_json TEXT")
+        except Exception:
+            pass  # Columns might already exist
 
         # Create app_settings table (key-value store for global settings)
         await db.execute("""
@@ -263,8 +299,10 @@ async def write_request_log(log_entry: Dict[str, Any]):
                 requested_model, routed_provider_id, routed_model_id, tier,
                 stream, prompt_tokens_est, completion_tokens_est,
                 provider_prompt_tokens, provider_completion_tokens,
-                status, error_type, error_message
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                status, error_type, error_message,
+                routing_mode, logical_model, final_provider_id, final_provider_model_id,
+                attempt_count, attempts_json, classification_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             log_entry.get('request_id'),
             log_entry.get('started_at'),
@@ -281,7 +319,15 @@ async def write_request_log(log_entry: Dict[str, Any]):
             log_entry.get('provider_completion_tokens'),
             log_entry.get('status'),
             log_entry.get('error_type'),
-            log_entry.get('error_message')
+            log_entry.get('error_message'),
+            # v0.2 fields
+            log_entry.get('routing_mode'),
+            log_entry.get('logical_model'),
+            log_entry.get('final_provider_id'),
+            log_entry.get('final_provider_model_id'),
+            log_entry.get('attempt_count', 1),
+            log_entry.get('attempts_json'),
+            log_entry.get('classification_json')
         ))
         await db.commit()
 
@@ -323,6 +369,47 @@ async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
                 'error_type': row['error_type'],
                 'error_message': row['error_message']
             } for row in rows]
+
+
+async def get_request_by_id(request_id: str) -> Optional[Dict[str, Any]]:
+    """Get a specific request log by ID."""
+    async with aiosqlite.connect(settings.database_path) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("""
+            SELECT
+                request_id, started_at, ended_at, ingress_protocol,
+                requested_model, routed_provider_id, routed_model_id, tier,
+                stream, prompt_tokens_est, completion_tokens_est,
+                provider_prompt_tokens, provider_completion_tokens,
+                status, error_type, error_message,
+                (ended_at - started_at) as latency_ms
+            FROM request_log
+            WHERE request_id = ?
+        """, (request_id,)) as cursor:
+            row = await cursor.fetchone()
+
+            if not row:
+                return None
+
+            return {
+                'request_id': row['request_id'],
+                'started_at': row['started_at'],
+                'ended_at': row['ended_at'],
+                'latency_ms': row['latency_ms'],
+                'ingress_protocol': row['ingress_protocol'],
+                'requested_model': row['requested_model'],
+                'routed_provider_id': row['routed_provider_id'],
+                'routed_model_id': row['routed_model_id'],
+                'tier': row['tier'],
+                'stream': bool(row['stream']),
+                'prompt_tokens_est': row['prompt_tokens_est'],
+                'completion_tokens_est': row['completion_tokens_est'],
+                'provider_prompt_tokens': row['provider_prompt_tokens'],
+                'provider_completion_tokens': row['provider_completion_tokens'],
+                'status': row['status'],
+                'error_type': row['error_type'],
+                'error_message': row['error_message']
+            }
 
 
 async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict[str, Any]:

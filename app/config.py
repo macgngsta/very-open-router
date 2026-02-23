@@ -1,4 +1,4 @@
-"""Configuration management for LLM Gateway."""
+"""Configuration management for Very Open Router."""
 import os
 from typing import Optional
 from pydantic_settings import BaseSettings
@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     # Database
-    database_path: str = "/data/router.sqlite"
+    database_path: str = "./data/router.sqlite"
 
     # Health check settings
     health_check_interval: float = 1.0
@@ -40,6 +40,10 @@ class Settings(BaseSettings):
 
     # Logging
     log_level: str = "INFO"
+
+    # Server
+    port: int = 5001
+    host: str = "0.0.0.0"
 
     # Admin authentication
     router_admin_token: Optional[str] = None

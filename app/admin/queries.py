@@ -306,3 +306,141 @@ async def create_dashboard_indexes():
         """)
 
         await db.commit()
+
+
+async def get_routing_mode_stats(window_ms: int) -> Dict[str, Any]:
+    """
+    Get v0.2 routing mode breakdown statistics.
+
+    Args:
+        window_ms: Time window in milliseconds to analyze
+
+    Returns:
+        Dict with counts and percentages for each routing mode
+    """
+    cutoff_time = int(time.time() * 1000) - window_ms
+
+    async with aiosqlite.connect(settings.database_path) as db:
+        db.row_factory = aiosqlite.Row
+
+        async with db.execute("""
+            SELECT
+                COUNT(*) as total_calls,
+                SUM(CASE WHEN routing_mode = 'smart' THEN 1 ELSE 0 END) as smart_count,
+                SUM(CASE WHEN routing_mode = 'failover' THEN 1 ELSE 0 END) as failover_count,
+                SUM(CASE WHEN routing_mode = 'passthrough' THEN 1 ELSE 0 END) as passthrough_count
+            FROM request_log
+            WHERE started_at >= ? AND routing_mode IS NOT NULL
+        """, (cutoff_time,)) as cursor:
+            row = await cursor.fetchone()
+
+            total_calls = row['total_calls'] or 0
+            smart_count = row['smart_count'] or 0
+            failover_count = row['failover_count'] or 0
+            passthrough_count = row['passthrough_count'] or 0
+
+            return {
+                'smart_count': smart_count,
+                'smart_pct': round((smart_count / total_calls * 100) if total_calls > 0 else 0, 1),
+                'failover_count': failover_count,
+                'failover_pct': round((failover_count / total_calls * 100) if total_calls > 0 else 0, 1),
+                'passthrough_count': passthrough_count,
+                'passthrough_pct': round((passthrough_count / total_calls * 100) if total_calls > 0 else 0, 1),
+            }
+
+
+async def get_smart_routing_stats(window_ms: int) -> Dict[str, Any]:
+    """
+    Get smart routing tier distribution and classifier usage statistics.
+
+    Args:
+        window_ms: Time window in milliseconds to analyze
+
+    Returns:
+        Dict with tier distribution and classifier usage stats
+    """
+    cutoff_time = int(time.time() * 1000) - window_ms
+
+    async with aiosqlite.connect(settings.database_path) as db:
+        db.row_factory = aiosqlite.Row
+
+        # Get tier distribution and classifier usage
+        async with db.execute("""
+            SELECT
+                COUNT(*) as total_smart_requests,
+                SUM(CASE WHEN logical_model = 'low' THEN 1 ELSE 0 END) as low_count,
+                SUM(CASE WHEN logical_model = 'mid' THEN 1 ELSE 0 END) as mid_count,
+                SUM(CASE WHEN logical_model = 'high' THEN 1 ELSE 0 END) as high_count,
+                SUM(
+                    CASE WHEN classification_json IS NOT NULL
+                    AND json_extract(classification_json, '$.used_classifier') = 1
+                    THEN 1 ELSE 0 END
+                ) as classifier_used_count
+            FROM request_log
+            WHERE started_at >= ? AND routing_mode = 'smart'
+        """, (cutoff_time,)) as cursor:
+            row = await cursor.fetchone()
+
+            total = row['total_smart_requests'] or 0
+            low_count = row['low_count'] or 0
+            mid_count = row['mid_count'] or 0
+            high_count = row['high_count'] or 0
+            classifier_used_count = row['classifier_used_count'] or 0
+
+            return {
+                'low_count': low_count,
+                'low_pct': round((low_count / total * 100) if total > 0 else 0, 1),
+                'mid_count': mid_count,
+                'mid_pct': round((mid_count / total * 100) if total > 0 else 0, 1),
+                'high_count': high_count,
+                'high_pct': round((high_count / total * 100) if total > 0 else 0, 1),
+                'classifier_used_count': classifier_used_count,
+                'classifier_used_pct': round((classifier_used_count / total * 100) if total > 0 else 0, 1),
+            }
+
+
+async def get_failover_stats(window_ms: int) -> Dict[str, Any]:
+    """
+    Get failover statistics including multi-attempt requests and reasons.
+
+    Args:
+        window_ms: Time window in milliseconds to analyze
+
+    Returns:
+        Dict with failover statistics and top reasons
+    """
+    cutoff_time = int(time.time() * 1000) - window_ms
+
+    async with aiosqlite.connect(settings.database_path) as db:
+        db.row_factory = aiosqlite.Row
+
+        # Get attempt statistics
+        async with db.execute("""
+            SELECT
+                COUNT(*) as total_requests,
+                SUM(CASE WHEN attempt_count > 1 THEN 1 ELSE 0 END) as multi_attempt_count,
+                AVG(CAST(attempt_count as FLOAT)) as avg_attempts,
+                MAX(attempt_count) as max_attempts
+            FROM request_log
+            WHERE started_at >= ? AND attempt_count IS NOT NULL
+        """, (cutoff_time,)) as cursor:
+            row = await cursor.fetchone()
+
+            total = row['total_requests'] or 0
+            multi_attempt_count = row['multi_attempt_count'] or 0
+            avg_attempts = row['avg_attempts'] or 1.0
+            max_attempts = row['max_attempts'] or 1
+
+        # Get top failover reasons (from attempts_json)
+        # This is a simplified version - in production you'd parse the JSON
+        top_reasons = []
+
+        stats = {
+            'multi_attempt_count': multi_attempt_count,
+            'multi_attempt_pct': round((multi_attempt_count / total * 100) if total > 0 else 0, 1),
+            'avg_attempts': round(avg_attempts, 2),
+            'max_attempts': max_attempts,
+            'top_reasons': top_reasons
+        }
+
+        return stats

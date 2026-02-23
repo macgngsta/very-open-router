@@ -143,9 +143,9 @@ WARNING:app.main:Admin console disabled: ROUTER_ADMIN_TOKEN not set
 
 ### Step 3: Test Admin Login
 
-1. Visit: http://localhost:8000/admin/login
+1. Visit: http://localhost:5001/admin/login
 2. Enter your `ROUTER_ADMIN_TOKEN`
-3. Should redirect to: http://localhost:8000/admin/dashboard
+3. Should redirect to: http://localhost:5001/admin/dashboard
 
 ### Step 4: Test Admin Dashboard
 
@@ -156,12 +156,12 @@ WARNING:app.main:Admin console disabled: ROUTER_ADMIN_TOKEN not set
    - Recent errors
 
 2. Check that static files load:
-   - CSS: http://localhost:8000/admin/static/style.css
-   - JS: http://localhost:8000/admin/static/admin.js
+   - CSS: http://localhost:5001/admin/static/style.css
+   - JS: http://localhost:5001/admin/static/admin.js
 
 ### Step 5: Test Configuration Hot-Reload
 
-1. Go to: http://localhost:8000/admin/providers
+1. Go to: http://localhost:5001/admin/providers
 2. Edit a provider (e.g., change priority or disable it)
 3. Check logs - should see within 2 seconds:
    ```
@@ -171,7 +171,7 @@ WARNING:app.main:Admin console disabled: ROUTER_ADMIN_TOKEN not set
 
 ### Step 6: Test Dynamic Routing
 
-1. Make a request to: http://localhost:8000/v1/chat/completions
+1. Make a request to: http://localhost:5001/v1/chat/completions
 2. Check logs - should show:
    - Request classified by tier
    - Candidates filtered from database config
@@ -181,13 +181,13 @@ WARNING:app.main:Admin console disabled: ROUTER_ADMIN_TOKEN not set
 
 ```bash
 # Health check
-curl http://localhost:8000/healthz
+curl http://localhost:5001/healthz
 
 # Provider health
-curl http://localhost:8000/health/strategies
+curl http://localhost:5001/health/strategies
 
 # Admin API (with session cookie)
-curl -H "Cookie: admin_session=..." http://localhost:8000/admin/api/settings
+curl -H "Cookie: admin_session=..." http://localhost:5001/admin/api/settings
 ```
 
 ## Common Issues & Solutions

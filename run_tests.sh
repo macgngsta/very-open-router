@@ -13,7 +13,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-BASE_URL="${BASE_URL:-http://localhost:8080}"
+BASE_URL="${BASE_URL:-http://localhost:5001}"
 ADMIN_TOKEN="${ROUTER_ADMIN_TOKEN}"
 
 echo -e "${BLUE}╔════════════════════════════════════════════════════════╗${NC}"
@@ -47,7 +47,7 @@ echo ""
 if ! curl -s ${BASE_URL}/healthz > /dev/null 2>&1; then
     echo -e "${RED}✗ Server is not running at ${BASE_URL}${NC}"
     echo "Please start the server first:"
-    echo "  uvicorn app.main:app --host 0.0.0.0 --port 8080"
+    echo "  uvicorn app.main:app --host 0.0.0.0 --port 5001"
     exit 1
 fi
 print_result 0 "Server is running"

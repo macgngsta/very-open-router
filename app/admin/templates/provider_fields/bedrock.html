@@ -4,7 +4,7 @@
     <label for="aws_access_key_id">
         AWS Access Key ID
         <input type="text" id="aws_access_key_id" name="aws_access_key_id"
-               value="{{ provider.config.aws_access_key_id if provider else '' }}"
+               value="{{ provider.get('config', {}).get('aws_access_key_id', '') if provider else '' }}"
                placeholder="AKIA..." required>
         <small>Your AWS access key ID</small>
     </label>
@@ -12,7 +12,7 @@
     <label for="aws_secret_access_key">
         AWS Secret Access Key
         <input type="password" id="aws_secret_access_key" name="aws_secret_access_key"
-               value="{{ provider.config.aws_secret_access_key if provider else '' }}"
+               value="{{ provider.get('config', {}).get('aws_secret_access_key', '') if provider else '' }}"
                placeholder="..." required>
         <small>Your AWS secret access key</small>
     </label>
@@ -20,7 +20,7 @@
     <label for="aws_region">
         AWS Region
         <input type="text" id="aws_region" name="aws_region"
-               value="{{ provider.config.aws_region if provider else 'us-east-1' }}"
+               value="{{ provider.get('config', {}).get('aws_region', 'us-east-1') if provider else 'us-east-1' }}"
                placeholder="us-east-1" required>
         <small>AWS region for Bedrock (e.g., us-east-1, us-west-2)</small>
     </label>
@@ -28,7 +28,7 @@
     <label for="aws_session_token">
         AWS Session Token (optional)
         <input type="password" id="aws_session_token" name="aws_session_token"
-               value="{{ provider.config.aws_session_token if provider else '' }}"
+               value="{{ provider.get('config', {}).get('aws_session_token', '') if provider else '' }}"
                placeholder="...">
         <small>Temporary session token for assumed roles</small>
     </label>

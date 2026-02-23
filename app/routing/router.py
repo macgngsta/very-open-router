@@ -44,60 +44,118 @@ MODEL_REGISTRY = {
         "claude-3-haiku-20240307": {"tier": "low", "cost_per_1k_tokens": 0.00025},
     },
     "ollama": {
-        "llama3.2:3b": {"tier": "low", "cost_per_1k_tokens": 0.0},
+        "llama3.2:latest": {"tier": "low", "cost_per_1k_tokens": 0.0},
         "llama3.1:8b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
     },
 }
 
 
-def create_adapter(provider_id: str, model_id: str) -> ProviderAdapter:
+def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Dict[str, Any]] = None) -> ProviderAdapter:
     """
     Create a provider adapter instance.
 
     Args:
         provider_id: Provider identifier
         model_id: Model identifier
+        provider_config: Optional provider configuration from database
 
     Returns:
         ProviderAdapter instance
     """
-    if provider_id == "openai":
+    import os
+
+    # Get provider config from config manager if not provided
+    if provider_config is None:
+        try:
+            config = get_config_manager().get_snapshot()
+            provider_obj = config.get_provider(provider_id)
+            if provider_obj:
+                provider_config = provider_obj.model_dump()
+        except (RuntimeError, AttributeError):
+            logger.warning(f"Could not load config for provider {provider_id}, using defaults")
+            provider_config = {}
+
+    # Helper to get API key from environment variable
+    def get_api_key(api_key_env: Optional[str], fallback_key: Optional[str] = None) -> Optional[str]:
+        """Get API key from environment variable name or fallback."""
+        if api_key_env:
+            key = os.getenv(api_key_env)
+            if key:
+                return key
+            logger.warning(f"Environment variable {api_key_env} not set")
+        return fallback_key
+
+    # Get provider type
+    provider_type = provider_config.get('provider_type', provider_id)
+
+    if provider_type == "openai":
+        api_key = get_api_key(
+            provider_config.get('api_key_env'),
+            settings.openai_api_key
+        )
+        base_url = provider_config.get('base_url') or settings.openai_base_url
+
         return OpenAIAdapter(
             provider_id=provider_id,
             model_id=model_id,
-            api_key=settings.openai_api_key,
-            base_url=settings.openai_base_url
+            api_key=api_key,
+            base_url=base_url
         )
-    elif provider_id == "anthropic":
+    elif provider_type == "anthropic":
+        api_key = get_api_key(
+            provider_config.get('api_key_env'),
+            settings.anthropic_api_key
+        )
+        base_url = provider_config.get('base_url') or settings.anthropic_base_url
+
         return AnthropicAdapter(
             provider_id=provider_id,
             model_id=model_id,
-            api_key=settings.anthropic_api_key,
-            base_url=settings.anthropic_base_url
+            api_key=api_key,
+            base_url=base_url
         )
-    elif provider_id == "ollama":
+    elif provider_type == "ollama":
+        base_url = provider_config.get('base_url') or settings.ollama_base_url
+
         return OllamaAdapter(
             provider_id=provider_id,
             model_id=model_id,
-            base_url=settings.ollama_base_url
+            base_url=base_url
         )
-    elif provider_id == "bedrock":
+    elif provider_type == "bedrock":
+        # For Bedrock, look for AWS credentials in provider config
+        aws_access_key_id = get_api_key(
+            provider_config.get('api_key_env', 'AWS_ACCESS_KEY_ID'),
+            settings.aws_access_key_id
+        )
+        aws_secret_key = os.getenv(
+            provider_config.get('api_key_env', 'AWS_SECRET_ACCESS_KEY').replace('_ID', '_KEY') if provider_config.get('api_key_env') else 'AWS_SECRET_ACCESS_KEY',
+            settings.aws_secret_access_key
+        )
+        region = provider_config.get('region') or settings.aws_region
+
         return BedrockAdapter(
             provider_id=provider_id,
             model_id=model_id,
-            aws_region=settings.aws_region,
-            aws_access_key_id=settings.aws_access_key_id,
-            aws_secret_access_key=settings.aws_secret_access_key
+            aws_region=region,
+            aws_access_key_id=aws_access_key_id,
+            aws_secret_access_key=aws_secret_key
         )
-    elif provider_id == "internal":
+    elif provider_type == "internal":
+        api_key = get_api_key(
+            provider_config.get('api_key_env'),
+            settings.internal_api_key
+        )
+        base_url = provider_config.get('base_url') or settings.internal_base_url
+
         return InternalAdapter(
             provider_id=provider_id,
             model_id=model_id,
-            api_key=settings.internal_api_key,
-            base_url=settings.internal_base_url
+            api_key=api_key,
+            base_url=base_url
         )
     else:
-        raise ValueError(f"Unknown provider: {provider_id}")
+        raise ValueError(f"Unknown provider type: {provider_type}")
 
 
 async def route_request(
@@ -139,7 +197,12 @@ async def route_request(
             raise ValueError(f"No models configured for provider: {request.forced_provider}")
         model_id = list(models.keys())[0]
         tier = models[model_id]["tier"]
-        adapter = create_adapter(request.forced_provider, model_id)
+
+        # Get provider config if available
+        provider_config_obj = config.get_provider(request.forced_provider) if config else None
+        provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
+
+        adapter = create_adapter(request.forced_provider, model_id, provider_config_dict)
         return adapter, request.forced_provider, tier
 
     # Check for forced tier override
@@ -203,8 +266,12 @@ async def route_request(
     best_score, best_provider, best_model = scored_candidates[0]
     logger.info(f"Selected {best_provider}/{best_model} (score: {best_score:.2f})")
 
+    # Get provider config if available
+    provider_config_obj = config.get_provider(best_provider) if config else None
+    provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
+
     # Create adapter
-    adapter = create_adapter(best_provider, best_model)
+    adapter = create_adapter(best_provider, best_model, provider_config_dict)
 
     return adapter, best_provider, tier
 
@@ -285,6 +352,162 @@ async def execute_with_fallback(
             provider_id="unknown",
             tier="unknown",
             error=f"Request failed: {str(e)}"
+        )
+
+
+async def execute_with_v02_routing(
+    request: CanonicalRequest
+) -> CanonicalResponse:
+    """
+    Execute request using v0.2 routing modes (passthrough/failover/smart).
+
+    Args:
+        request: Canonical request
+
+    Returns:
+        CanonicalResponse
+    """
+    from app.routing.modes import determine_routing_mode, RoutingMode
+    from app.routing.passthrough import route_passthrough
+    from app.routing.failover import route_failover
+    from app.routing.smart_routing import route_smart
+    from app.routing.executor import execute_passthrough, execute_failover, execute_smart
+    import json
+
+    started_at = int(time.time() * 1000)
+
+    try:
+        # Get config and settings
+        config = get_config_manager().get_snapshot()
+
+        # Build settings snapshot from config
+        # Config snapshot settings are already in native format (Dict[str, Any])
+        settings_snapshot = config.settings if config else {}
+
+        # Determine routing mode
+        routing_mode = await determine_routing_mode(request, settings_snapshot)
+        logger.info(f"Using routing mode: {routing_mode}")
+
+        # Get health states
+        health_states = await get_latest_states()
+
+        # Route and execute based on mode
+        execution_result = None
+        classification_json = None
+
+        if routing_mode == RoutingMode.PASSTHROUGH:
+            # Pass-through mode
+            provider_id, model_id, logical_model = await route_passthrough(
+                request, settings_snapshot, config
+            )
+            execution_result = await execute_passthrough(
+                provider_id, model_id, request, config, settings_snapshot
+            )
+
+        elif routing_mode == RoutingMode.FAILOVER:
+            # Failover mode
+            logical_model, first_provider, chain = await route_failover(
+                request, settings_snapshot, config, health_states
+            )
+            execution_result = await execute_failover(
+                chain, logical_model, request, config, settings_snapshot, health_states
+            )
+
+        elif routing_mode == RoutingMode.SMART:
+            # Smart routing mode
+            logical_model, scored_candidates, classification = await route_smart(
+                request, settings_snapshot, config, health_states
+            )
+            tier = classification.get("tier") if classification else "mid"
+            classification_json = json.dumps(classification) if classification else None
+
+            execution_result = await execute_smart(
+                scored_candidates, logical_model, tier, request,
+                config, settings_snapshot, health_states, classification
+            )
+
+        # Get response from result
+        response = execution_result.response if execution_result else None
+
+        if not response:
+            # All attempts failed
+            error_msg = "All routing attempts failed"
+            if execution_result and execution_result.attempts:
+                last_attempt = execution_result.attempts[-1]
+                error_msg = f"All attempts failed. Last error: {last_attempt.error_message}"
+
+            response = CanonicalResponse(
+                request_id=request.request_id,
+                content="",
+                model="unknown",
+                provider_id="unknown",
+                tier="unknown",
+                error=error_msg
+            )
+
+        # Set metadata on response
+        if execution_result:
+            response.provider_id = execution_result.final_provider_id or "unknown"
+            if hasattr(response, 'tier') and execution_result.logical_model:
+                response.tier = execution_result.logical_model
+
+        # Log request with v0.2 fields
+        ended_at = int(time.time() * 1000)
+        await write_request_log({
+            "request_id": request.request_id,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "ingress_protocol": request.ingress_protocol,
+            "requested_model": request.model,
+            "routed_provider_id": execution_result.final_provider_id if execution_result else None,
+            "routed_model_id": execution_result.final_model_id if execution_result else None,
+            "tier": execution_result.logical_model if execution_result else None,
+            "stream": request.stream,
+            "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
+            "completion_tokens_est": len(response.content) // 4 if response.content else 0,
+            "provider_prompt_tokens": response.usage.prompt_tokens if response.usage else None,
+            "provider_completion_tokens": response.usage.completion_tokens if response.usage else None,
+            "status": "error" if response.error else "success",
+            "error_type": "provider_error" if response.error else None,
+            "error_message": response.error,
+            # v0.2 fields
+            "routing_mode": routing_mode,
+            "logical_model": execution_result.logical_model if execution_result else None,
+            "final_provider_id": execution_result.final_provider_id if execution_result else None,
+            "final_provider_model_id": execution_result.final_model_id if execution_result else None,
+            "attempt_count": execution_result.attempt_count if execution_result else 0,
+            "attempts_json": execution_result.attempts_json if execution_result else None,
+            "classification_json": classification_json
+        })
+
+        return response
+
+    except Exception as e:
+        logger.error(f"v0.2 routing failed: {e}", exc_info=True)
+
+        # Log failure
+        ended_at = int(time.time() * 1000)
+        await write_request_log({
+            "request_id": request.request_id,
+            "started_at": started_at,
+            "ended_at": ended_at,
+            "ingress_protocol": request.ingress_protocol,
+            "requested_model": request.model,
+            "status": "error",
+            "error_type": "routing_error",
+            "error_message": str(e),
+            "routing_mode": "unknown",
+            "attempt_count": 0
+        })
+
+        # Return error response
+        return CanonicalResponse(
+            request_id=request.request_id,
+            content="",
+            model="unknown",
+            provider_id="unknown",
+            tier="unknown",
+            error=f"Routing failed: {str(e)}"
         )
 
 

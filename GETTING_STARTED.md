@@ -14,6 +14,24 @@ This is the official quick start guide for Very Open Router. Follow these steps 
 
 ## Step 1: Install Dependencies
 
+**Option A: Using uv (faster, recommended)**
+
+[uv](https://github.com/astral-sh/uv) is a fast Python package installer and resolver that's 10-100x faster than pip.
+
+```bash
+# Install uv if you haven't already
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Or on Windows: pip install uv
+
+# Create virtual environment and install dependencies
+cd /Users/gregtam/Documents/personal/very-open-router
+uv venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
+```
+
+**Option B: Using pip (traditional)**
+
 ```bash
 cd /Users/gregtam/Documents/personal/very-open-router
 pip install -r requirements.txt
@@ -62,7 +80,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 ## Step 3: Start the Application
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 ```
 
 **Expected startup logs:**
@@ -87,7 +105,7 @@ INFO:     Application startup complete.
 
 Open your browser and navigate to:
 
-**http://localhost:8080/admin**
+**http://localhost:5001/admin**
 
 You'll be redirected to the login page.
 
@@ -250,7 +268,7 @@ Adjust how the router scores candidates:
 ### OpenAI-compatible endpoint
 
 ```bash
-curl -X POST http://localhost:8080/v1/chat/completions \
+curl -X POST http://localhost:5001/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "auto",
@@ -261,7 +279,7 @@ curl -X POST http://localhost:8080/v1/chat/completions \
 ### Anthropic-compatible endpoint
 
 ```bash
-curl -X POST http://localhost:8080/v1/messages \
+curl -X POST http://localhost:5001/v1/messages \
   -H "Content-Type: application/json" \
   -H "anthropic-version: 2023-06-01" \
   -d '{

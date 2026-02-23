@@ -42,6 +42,102 @@
         </article>
     </section>
 
+    <!-- v0.2 Routing Metrics -->
+    <section>
+        <h2>Routing Modes (v0.2)</h2>
+        <div class="metrics-cards">
+            <article class="metric-card">
+                <header>Smart Routing</header>
+                <div class="metric-value">{{ routing_stats.smart_count }}</div>
+                <div class="metric-detail">{{ routing_stats.smart_pct }}%</div>
+            </article>
+
+            <article class="metric-card">
+                <header>Failover</header>
+                <div class="metric-value">{{ routing_stats.failover_count }}</div>
+                <div class="metric-detail">{{ routing_stats.failover_pct }}%</div>
+            </article>
+
+            <article class="metric-card">
+                <header>Pass-through</header>
+                <div class="metric-value">{{ routing_stats.passthrough_count }}</div>
+                <div class="metric-detail">{{ routing_stats.passthrough_pct }}%</div>
+            </article>
+        </div>
+    </section>
+
+    <!-- Smart Routing Details -->
+    <section>
+        <h2>Smart Routing Tier Distribution</h2>
+        <div class="metrics-cards">
+            <article class="metric-card">
+                <header>Low Tier</header>
+                <div class="metric-value">{{ smart_stats.low_count }}</div>
+                <div class="metric-detail">{{ smart_stats.low_pct }}% of smart requests</div>
+            </article>
+
+            <article class="metric-card">
+                <header>Mid Tier</header>
+                <div class="metric-value">{{ smart_stats.mid_count }}</div>
+                <div class="metric-detail">{{ smart_stats.mid_pct }}% of smart requests</div>
+            </article>
+
+            <article class="metric-card">
+                <header>High Tier</header>
+                <div class="metric-value">{{ smart_stats.high_count }}</div>
+                <div class="metric-detail">{{ smart_stats.high_pct }}% of smart requests</div>
+            </article>
+
+            <article class="metric-card">
+                <header>Classifier Usage</header>
+                <div class="metric-value">{{ smart_stats.classifier_used_count }}</div>
+                <div class="metric-detail">{{ smart_stats.classifier_used_pct }}% classified</div>
+            </article>
+        </div>
+    </section>
+
+    <!-- Failover Statistics -->
+    <section>
+        <h2>Failover Statistics</h2>
+        <div class="metrics-cards">
+            <article class="metric-card">
+                <header>Multi-Attempt Requests</header>
+                <div class="metric-value">{{ failover_stats.multi_attempt_count }}</div>
+                <div class="metric-detail">{{ failover_stats.multi_attempt_pct }}% had retries</div>
+            </article>
+
+            <article class="metric-card">
+                <header>Avg Attempts</header>
+                <div class="metric-value">{{ failover_stats.avg_attempts }}</div>
+                <div class="metric-detail">Max: {{ failover_stats.max_attempts }}</div>
+            </article>
+        </div>
+
+        {% if failover_stats.top_reasons %}
+        <h3>Top Failover Reasons</h3>
+        <figure>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Reason</th>
+                        <th>Count</th>
+                        <th>Percentage</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for reason in failover_stats.top_reasons %}
+                    <tr>
+                        <td><code>{{ reason.reason }}</code></td>
+                        <td>{{ reason.count }}</td>
+                        <td>{{ reason.pct }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+        {% endif %}
+    </section>
+
     <!-- Provider Health Table -->
     <section>
         <h2>Provider Health</h2>

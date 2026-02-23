@@ -111,13 +111,13 @@ pip install -r requirements.txt
 python3 quick_test.py
 
 # 4. Start server
-uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 
 # 5. Run tests (new terminal)
 ./run_tests.sh
 
 # 6. Open admin
-open http://localhost:8080/admin
+open http://localhost:5001/admin
 ```
 
 ---
@@ -129,7 +129,7 @@ open http://localhost:8080/admin
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 # Test API endpoint
-curl -X POST http://localhost:8080/v1/chat/completions \
+curl -X POST http://localhost:5001/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"auto","messages":[{"role":"user","content":"hi"}]}'
 

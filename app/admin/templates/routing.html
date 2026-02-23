@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block title %}Routing Configuration{% endblock %}
+
+{% block content %}
+<h1>Routing Configuration</h1>
+
+<p>Configure routing modes and behavior for v0.2. Changes take effect immediately without restart.</p>
+
+<!-- Mode Configuration -->
+<section>
+    <h2>Routing Modes</h2>
+
+    <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML">
+        <div class="grid">
+            <!-- Global Default Mode -->
+            <label>
+                Global Default Mode
+                <select name="routing.mode.global" required>
+                    <option value="passthrough" {% if config.routing.mode.global == 'passthrough' %}selected{% endif %}>Pass-through</option>
+                    <option value="failover" {% if config.routing.mode.global == 'failover' %}selected{% endif %}>Failover</option>
+                    <option value="smart" {% if config.routing.mode.global == 'smart' %}selected{% endif %}>Smart Routing</option>
+                </select>
+                <small>Fallback mode if ingress-specific mode not set</small>
+            </label>
+        </div>
+
+        <h3>Per-Ingress Modes</h3>
+        <div class="grid">
+            <!-- OpenAI Chat Mode -->
+            <label>
+                OpenAI Chat (<code>/v1/chat/completions</code>)
+                <select name="routing.mode.openai_chat">
+                    <option value="" {% if not config.routing.mode.by_ingress.get('openai_chat') %}selected{% endif %}>Use Global</option>
+                    <option value="passthrough" {% if config.routing.mode.by_ingress.get('openai_chat') == 'passthrough' %}selected{% endif %}>Pass-through</option>
+                    <option value="failover" {% if config.routing.mode.by_ingress.get('openai_chat') == 'failover' %}selected{% endif %}>Failover</option>
+                    <option value="smart" {% if config.routing.mode.by_ingress.get('openai_chat') == 'smart' %}selected{% endif %}>Smart Routing</option>
+                </select>
+            </label>
+
+            <!-- Anthropic Messages Mode -->
+            <label>
+                Anthropic Messages (<code>/v1/messages</code>)
+                <select name="routing.mode.anthropic_messages">
+                    <option value="" {% if not config.routing.mode.by_ingress.get('anthropic_messages') %}selected{% endif %}>Use Global</option>
+                    <option value="passthrough" {% if config.routing.mode.by_ingress.get('anthropic_messages') == 'passthrough' %}selected{% endif %}>Pass-through</option>
+                    <option value="failover" {% if config.routing.mode.by_ingress.get('anthropic_messages') == 'failover' %}selected{% endif %}>Failover</option>
+                    <option value="smart" {% if config.routing.mode.by_ingress.get('anthropic_messages') == 'smart' %}selected{% endif %}>Smart Routing</option>
+                </select>
+            </label>
+        </div>
+
+        <div id="mode-status"></div>
+        <button type="submit">Save Mode Configuration</button>
+    </form>
+</section>
+
+<!-- Default Logical Models -->
+<section>
+    <h2>Default Logical Models</h2>
+    <p>Default logical model per ingress when request doesn't specify a known logical model.</p>
+
+    <form id="logical-model-form" hx-post="/admin/api/routing/logical-models" hx-target="#logical-model-status" hx-swap="innerHTML">
+        <div class="grid">
+            <label>
+                OpenAI Chat Default
+                <select name="routing.default_logical_model.openai_chat" required>
+                    {% for model in logical_models %}
+                    <option value="{{ model }}" {% if config.routing.default_logical_model.by_ingress.get('openai_chat') == model %}selected{% endif %}>{{ model }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+
+            <label>
+                Anthropic Messages Default
+                <select name="routing.default_logical_model.anthropic_messages" required>
+                    {% for model in logical_models %}
+                    <option value="{{ model }}" {% if config.routing.default_logical_model.by_ingress.get('anthropic_messages') == model %}selected{% endif %}>{{ model }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+        </div>
+
+        <div id="logical-model-status"></div>
+        <button type="submit">Save Logical Models</button>
+    </form>
+</section>
+
+<!-- Pass-through Configuration -->
+<section>
+    <h2>Pass-through Configuration</h2>
+    <p>Configure which provider to forward requests to in pass-through mode.</p>
+
+    <form id="passthrough-form" hx-post="/admin/api/routing/passthrough" hx-target="#passthrough-status" hx-swap="innerHTML">
+        <div class="grid">
+            <label>
+                OpenAI Chat Provider
+                <select name="routing.passthrough.openai_chat" required>
+                    <option value="">Select provider...</option>
+                    {% for provider in providers %}
+                    <option value="{{ provider.provider_id }}" {% if config.routing.passthrough.provider_by_ingress.get('openai_chat') == provider.provider_id %}selected{% endif %}>
+                        {{ provider.display_name }} ({{ provider.provider_type }})
+                    </option>
+                    {% endfor %}
+                </select>
+                <small>Direct requests to this provider</small>
+            </label>
+
+            <label>
+                Anthropic Messages Provider
+                <select name="routing.passthrough.anthropic_messages" required>
+                    <option value="">Select provider...</option>
+                    {% for provider in providers %}
+                    <option value="{{ provider.provider_id }}" {% if config.routing.passthrough.provider_by_ingress.get('anthropic_messages') == provider.provider_id %}selected{% endif %}>
+                        {{ provider.display_name }} ({{ provider.provider_type }})
+                    </option>
+                    {% endfor %}
+                </select>
+                <small>Direct requests to this provider</small>
+            </label>
+        </div>
+
+        <div id="passthrough-status"></div>
+        <button type="submit">Save Pass-through Configuration</button>
+    </form>
+</section>
+
+<!-- Smart Routing Configuration -->
+<section>
+    <h2>Smart Routing Configuration</h2>
+
+    <form id="smart-form" hx-post="/admin/api/routing/smart" hx-target="#smart-status" hx-swap="innerHTML">
+        <h3>Classifier Settings</h3>
+        <div class="grid">
+            <label>
+                <input type="checkbox" name="routing.smart.classifier_enabled" {% if config.routing.smart.classifier_enabled %}checked{% endif %}>
+                Enable Classifier
+                <small>Use Ollama to classify request complexity</small>
+            </label>
+
+            <label>
+                Classifier Timeout (ms)
+                <input type="number" name="routing.smart.classifier_timeout_ms" value="{{ config.routing.smart.classifier_timeout_ms }}" min="100" max="5000" step="100">
+                <small>How long to wait for classifier</small>
+            </label>
+
+            <label>
+                Fallback Tier
+                <select name="routing.smart.fallback_tier_when_classifier_down">
+                    <option value="local" {% if config.routing.smart.fallback_tier_when_classifier_down == 'local' %}selected{% endif %}>Local</option>
+                    <option value="mid" {% if config.routing.smart.fallback_tier_when_classifier_down == 'mid' %}selected{% endif %}>Mid</option>
+                    <option value="premium" {% if config.routing.smart.fallback_tier_when_classifier_down == 'premium' %}selected{% endif %}>Premium</option>
+                </select>
+                <small>Tier to use when classifier is unavailable</small>
+            </label>
+        </div>
+
+        <h3>Scoring Weights</h3>
+        <p>Adjust weights for smart routing score calculation (should sum to ~1.0).</p>
+        <div class="grid">
+            <label>
+                Cost Weight
+                <input type="number" name="routing.smart.weights.cost" value="{{ config.routing.smart.weights.cost }}" min="0" max="1" step="0.1">
+                <small>Prefer lower cost models</small>
+            </label>
+
+            <label>
+                Latency Weight
+                <input type="number" name="routing.smart.weights.latency" value="{{ config.routing.smart.weights.latency }}" min="0" max="1" step="0.1">
+                <small>Prefer faster models</small>
+            </label>
+
+            <label>
+                Error Weight
+                <input type="number" name="routing.smart.weights.error" value="{{ config.routing.smart.weights.error }}" min="0" max="1" step="0.1">
+                <small>Avoid models with high error rates</small>
+            </label>
+        </div>
+
+        <div id="smart-status"></div>
+        <button type="submit">Save Smart Routing Configuration</button>
+    </form>
+</section>
+
+<!-- Failover Configuration -->
+<section>
+    <h2>Failover Configuration</h2>
+
+    <form id="failover-form" hx-post="/admin/api/routing/failover" hx-target="#failover-status" hx-swap="innerHTML">
+        <div class="grid">
+            <label>
+                Per-Attempt Timeout (ms)
+                <input type="number" name="routing.failover.per_attempt_timeout_ms" value="{{ config.routing.failover.per_attempt_timeout_ms }}" min="1000" max="300000" step="1000">
+                <small>Maximum time to wait for each attempt</small>
+            </label>
+
+            <label>
+                Max Attempts
+                <input type="number" name="routing.failover.max_attempts" value="{{ config.routing.failover.max_attempts }}" min="0" max="10">
+                <small>0 = try entire chain</small>
+            </label>
+        </div>
+
+        <h3>Retryable Status Codes</h3>
+        <p>HTTP status codes that trigger retry to next candidate.</p>
+        <label>
+            <input type="text" name="routing.failover.retryable_status_codes" value="{{ config.routing.failover.retryable_status_codes|join(',') }}" placeholder="429,500,502,503,504">
+            <small>Comma-separated list of status codes</small>
+        </label>
+
+        <h3>Non-Retryable Status Codes</h3>
+        <p>HTTP status codes that stop failover immediately.</p>
+        <label>
+            <input type="text" name="routing.failover.non_retryable_status_codes" value="{{ config.routing.failover.non_retryable_status_codes|join(',') }}" placeholder="400,401,403,404,422">
+            <small>Comma-separated list of status codes</small>
+        </label>
+
+        <div id="failover-status"></div>
+        <button type="submit">Save Failover Configuration</button>
+    </form>
+</section>
+
+<!-- Failover Chain Order -->
+<section>
+    <h2>Failover Chain Order</h2>
+    <p>Failover mode tries candidates in priority order. Lower priority numbers are tried first.</p>
+    <p><a href="/admin/models" role="button" class="secondary">Edit Model Priorities →</a></p>
+
+    <details>
+        <summary>Current Chain Preview</summary>
+        {% for logical_model, candidates in chain_preview.items() %}
+        <article>
+            <h4>{{ logical_model }}</h4>
+            <ol>
+                {% for candidate in candidates %}
+                <li>
+                    <strong>{{ candidate.provider_id }}</strong> / {{ candidate.provider_model_id }}
+                    <small>(Priority: {{ candidate.priority }}, Tier: {{ candidate.tier }})</small>
+                </li>
+                {% endfor %}
+            </ol>
+        </article>
+        {% endfor %}
+    </details>
+</section>
+
+<style>
+section {
+    margin-bottom: 2rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--muted-border-color);
+}
+
+section:last-child {
+    border-bottom: none;
+}
+
+#mode-status, #logical-model-status, #passthrough-status, #smart-status, #failover-status {
+    margin-top: 1rem;
+}
+
+details article {
+    margin-top: 0.5rem;
+}
+
+details ol {
+    margin-left: 1rem;
+}
+
+details ol li {
+    margin-bottom: 0.5rem;
+}
+</style>
+
+<script>
+// Auto-dismiss success messages
+document.body.addEventListener('htmx:afterSwap', function(event) {
+    const target = event.detail.target;
+    if (target.textContent.includes('✓') || target.textContent.includes('saved')) {
+        setTimeout(() => {
+            target.innerHTML = '';
+        }, 3000);
+    }
+});
+</script>
+{% endblock %}

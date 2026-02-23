@@ -1,0 +1,68 @@
+<div id="results-summary">
+    <p>Showing {{ requests | length }} of {{ total_count }} requests</p>
+</div>
+
+<figure>
+    <table id="requests-table">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Status</th>
+                <th>Provider</th>
+                <th>Model</th>
+                <th>Tier</th>
+                <th>Latency</th>
+                <th>Tokens</th>
+                <th>Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for req in requests %}
+            <tr class="request-row {% if req.status == 'error' %}error-row{% endif %}">
+                <td>
+                    <time class="timeago" datetime="{{ req.started_at }}">
+                        {{ req.started_at }}
+                    </time>
+                </td>
+                <td>
+                    <span class="status-badge status-{{ req.status }}">
+                        {{ req.status }}
+                    </span>
+                </td>
+                <td>{{ req.routed_provider_id or '-' }}</td>
+                <td><code>{{ req.routed_model_id or '-' }}</code></td>
+                <td>
+                    {% if req.tier %}
+                    <span class="tier-badge tier-{{ req.tier }}">{{ req.tier }}</span>
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>
+                    {% if req.latency_ms %}
+                    {{ req.latency_ms }}ms
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>
+                    {% if req.total_tokens %}
+                    {{ req.total_tokens }}
+                    <small>({{ req.prompt_tokens or 0 }}+{{ req.completion_tokens or 0 }})</small>
+                    {% else %}
+                    -
+                    {% endif %}
+                </td>
+                <td>
+                    <button class="secondary outline small"
+                            hx-get="/admin/api/requests/{{ req.request_id }}"
+                            hx-target="#request-details"
+                            hx-swap="innerHTML">
+                        View
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</figure>

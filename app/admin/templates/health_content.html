@@ -1,0 +1,77 @@
+{% if selected_provider %}
+<!-- Current Status -->
+<section>
+    <h2>Current Status for {{ selected_provider }}</h2>
+    {% if health_data %}
+    <article class="health-summary">
+        <div class="grid">
+            <div>
+                <h4>Health Status</h4>
+                <p>
+                    <span class="status-badge large">
+                        {{ "OK" if health_data else "Unknown" }}
+                    </span>
+                </p>
+            </div>
+            <div>
+                <h4>Last Check</h4>
+                <p>
+                    {% if health_data %}
+                    {{ health_data[0].checked_at if health_data|length > 0 else "Never" }}
+                    {% else %}
+                    Never
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </article>
+
+    <!-- Health Check History -->
+    <section>
+        <h2>Health Check History</h2>
+        <figure>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Latency</th>
+                        <th>Error Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for check in health_data %}
+                    <tr>
+                        <td>{{ check.checked_at }}</td>
+                        <td>
+                            <span class="status-badge {{ 'ok' if check.ok else 'error' }}">
+                                {{ 'OK' if check.ok else 'Error' }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if check.latency_ms %}
+                            {{ check.latency_ms }}ms
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td class="error-message">
+                            {{ check.error_message or '-' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+    </section>
+    {% else %}
+    <article>
+        <p>No health check data available for this provider yet.</p>
+    </article>
+    {% endif %}
+</section>
+{% else %}
+<article>
+    <p>Select a provider to view health history.</p>
+</article>
+{% endif %}

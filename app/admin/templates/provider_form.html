@@ -3,9 +3,9 @@
 {% block title %}{% if provider %}Edit Provider{% else %}Add Provider{% endif %}{% endblock %}
 
 {% block content %}
-<h1>{% if provider %}Edit Provider: {{ provider.id }}{% else %}Add New Provider{% endif %}</h1>
+<h1>{% if provider %}Edit Provider: {{ provider.get('provider_id', '') }}{% else %}Add New Provider{% endif %}</h1>
 
-<form hx-post="/admin/api/providers{% if provider %}/{{ provider.id }}{% endif %}"
+<form hx-post="/admin/api/providers{% if provider %}/{{ provider.get('provider_id', '') }}{% endif %}"
       hx-target="#form-container"
       hx-swap="outerHTML">
     <div id="form-container">
@@ -29,18 +29,18 @@
                     hx-swap="innerHTML"
                     {% if provider %}disabled{% endif %}>
                 <option value="">Select provider type...</option>
-                <option value="openai" {% if provider and provider.type == 'openai' %}selected{% endif %}>OpenAI</option>
-                <option value="anthropic" {% if provider and provider.type == 'anthropic' %}selected{% endif %}>Anthropic</option>
-                <option value="bedrock" {% if provider and provider.type == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
-                <option value="ollama" {% if provider and provider.type == 'ollama' %}selected{% endif %}>Ollama</option>
-                <option value="internal" {% if provider and provider.type == 'internal' %}selected{% endif %}>Internal OpenAI-compatible</option>
+                <option value="openai" {% if provider and provider.get('provider_type') == 'openai' %}selected{% endif %}>OpenAI</option>
+                <option value="anthropic" {% if provider and provider.get('provider_type') == 'anthropic' %}selected{% endif %}>Anthropic</option>
+                <option value="bedrock" {% if provider and provider.get('provider_type') == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
+                <option value="ollama" {% if provider and provider.get('provider_type') == 'ollama' %}selected{% endif %}>Ollama</option>
+                <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal OpenAI-compatible</option>
             </select>
         </label>
 
         <!-- Dynamic fields based on provider type -->
         <div id="provider-fields">
-            {% if provider %}
-                {% include 'provider_fields/' + provider.type + '.html' %}
+            {% if provider and provider.get('provider_type') %}
+                {% include 'provider_fields/' + provider.get('provider_type') + '.html' ignore missing %}
             {% endif %}
         </div>
 
@@ -49,14 +49,14 @@
             <h3>General Settings</h3>
 
             <label>
-                <input type="checkbox" name="enabled" {% if not provider or provider.enabled %}checked{% endif %}>
+                <input type="checkbox" name="enabled" {% if not provider or provider.get('enabled', True) %}checked{% endif %}>
                 Enable this provider
             </label>
 
             <label for="priority">
                 Priority
                 <input type="number" id="priority" name="priority"
-                       value="{{ provider.priority if provider else 100 }}"
+                       value="{{ provider.get('priority', 100) if provider else 100 }}"
                        min="0" max="1000">
                 <small>Higher priority providers are preferred (0-1000)</small>
             </label>
@@ -64,7 +64,7 @@
             <label for="timeout">
                 Request Timeout (seconds)
                 <input type="number" id="timeout" name="timeout"
-                       value="{{ provider.timeout if provider else 30 }}"
+                       value="{{ provider.get('timeout', 30) if provider else 30 }}"
                        min="1" max="300">
                 <small>Maximum time to wait for responses (1-300 seconds)</small>
             </label>
@@ -75,29 +75,29 @@
             <h3>Model Configuration</h3>
 
             <div id="models-list">
-                {% if provider and provider.models %}
-                    {% for model in provider.models %}
+                {% if provider and provider.get('models') %}
+                    {% for model in provider.get('models', []) %}
                     <fieldset class="model-entry">
                         <legend>Model {{ loop.index }}</legend>
 
                         <label>
                             Logical Model Name
                             <input type="text" name="models[{{ loop.index0 }}][logical_name]"
-                                   value="{{ model.logical_name }}" required>
+                                   value="{{ model.get('logical_name', '') if model is mapping else model }}" required>
                         </label>
 
                         <label>
                             Provider Model ID
                             <input type="text" name="models[{{ loop.index0 }}][provider_model]"
-                                   value="{{ model.provider_model }}" required>
+                                   value="{{ model.get('provider_model', '') if model is mapping else '' }}" required>
                         </label>
 
                         <label>
                             Tier
                             <select name="models[{{ loop.index0 }}][tier]" required>
-                                <option value="low" {% if model.tier == 'low' %}selected{% endif %}>Low</option>
-                                <option value="mid" {% if model.tier == 'mid' %}selected{% endif %}>Mid</option>
-                                <option value="high" {% if model.tier == 'high' %}selected{% endif %}>High</option>
+                                <option value="low" {% if (model.get('tier') if model is mapping else '') == 'low' %}selected{% endif %}>Low</option>
+                                <option value="mid" {% if (model.get('tier') if model is mapping else '') == 'mid' %}selected{% endif %}>Mid</option>
+                                <option value="high" {% if (model.get('tier') if model is mapping else '') == 'high' %}selected{% endif %}>High</option>
                             </select>
                         </label>
 
@@ -123,7 +123,7 @@
 {% block scripts %}
 <script>
 // Dynamic model addition
-let modelCount = {{ provider.models | length if provider and provider.models else 0 }};
+let modelCount = {{ provider.get('models', []) | length if provider and provider.get('models') else 0 }};
 
 document.getElementById('add-model').addEventListener('click', function() {
     const modelsList = document.getElementById('models-list');

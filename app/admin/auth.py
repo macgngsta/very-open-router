@@ -1,4 +1,4 @@
-"""Admin authentication system for LLM Gateway.
+"""Admin authentication system for Very Open Router.
 
 This module provides token-based authentication and session management for the admin interface.
 It uses environment variables for configuration and itsdangerous for secure cookie signing.

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Admin Dashboard{% endblock %} - LLM Gateway</title>
+    <title>{% block title %}Admin Dashboard{% endblock %} - Very Open Router</title>
 
     <!-- Pico.css for minimal styling -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
@@ -19,12 +19,13 @@
 <body>
     <nav class="container-fluid">
         <ul>
-            <li><strong>LLM Gateway Admin</strong></li>
+            <li><strong>Very Open Router Admin</strong></li>
         </ul>
         <ul>
-            <li><a href="/admin/dashboard" {% if request.url.path == '/admin/dashboard' %}class="active"{% endif %}>Dashboard</a></li>
+            <li><a href="/admin" {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="active"{% endif %}>Dashboard</a></li>
             <li><a href="/admin/providers" {% if request.url.path.startswith('/admin/providers') %}class="active"{% endif %}>Providers</a></li>
             <li><a href="/admin/models" {% if request.url.path == '/admin/models' %}class="active"{% endif %}>Models</a></li>
+            <li><a href="/admin/routing" {% if request.url.path == '/admin/routing' %}class="active"{% endif %}>Routing</a></li>
             <li><a href="/admin/settings" {% if request.url.path == '/admin/settings' %}class="active"{% endif %}>Settings</a></li>
             <li><a href="/admin/requests" {% if request.url.path == '/admin/requests' %}class="active"{% endif %}>Requests</a></li>
             <li><a href="/admin/health" {% if request.url.path == '/admin/health' %}class="active"{% endif %}>Health</a></li>
@@ -53,7 +54,7 @@
     </main>
 
     <footer class="container">
-        <p><small>LLM Gateway Admin &copy; 2026</small></p>
+        <p><small>Very Open Router Admin &copy; 2026</small></p>
     </footer>
 
     {% block scripts %}{% endblock %}

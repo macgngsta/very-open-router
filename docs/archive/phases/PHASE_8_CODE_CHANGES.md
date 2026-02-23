@@ -228,8 +228,8 @@ export ROUTER_ADMIN_TOKEN="your-secure-token"
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Test endpoints
-curl http://localhost:8000/healthz
-curl http://localhost:8000/admin/login
+curl http://localhost:5001/healthz
+curl http://localhost:5001/admin/login
 ```
 
 ## Verification Points
