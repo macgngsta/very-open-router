@@ -14,7 +14,7 @@ from app.models.openai import (
     Model, ModelListResponse
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
-from app.routing.router import execute_with_fallback, execute_stream_with_fallback
+from app.routing.router import execute_with_fallback, execute_stream_with_fallback, execute_with_v02_routing
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
         tools=tools,
         system=system_msg,
         stop_sequences=stop_sequences,
-        ingress_protocol="openai"
+        ingress_protocol="openai_chat"  # v0.2: Use consistent ingress protocol naming
     )
 
 
@@ -130,7 +130,8 @@ async def chat_completions(request: Request):
 
         # Non-streaming request
         else:
-            response = await execute_with_fallback(canonical_req)
+            # v0.2: Use new routing modes (passthrough/failover/smart)
+            response = await execute_with_v02_routing(canonical_req)
 
             # Check for errors
             if response.error:

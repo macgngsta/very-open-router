@@ -45,10 +45,16 @@
     <h2>Provider Model Candidates</h2>
     <p>These are the actual provider-specific models that can be used to fulfill requests for logical models.</p>
 
+    <div style="margin-bottom: 1rem;">
+        <button hx-get="/admin/models/candidates/new" hx-target="#candidate-modal" hx-swap="innerHTML">
+            Add Candidate
+        </button>
+    </div>
+
     <!-- Filter by tier -->
     <div class="filter-bar">
         <label for="tier-filter">Filter by tier:</label>
-        <select id="tier-filter" hx-get="/admin/models" hx-target="#candidates-table" hx-swap="innerHTML">
+        <select id="tier-filter" name="tier" hx-get="/admin/api/candidates/table-rows" hx-target="#candidates-table" hx-swap="innerHTML" hx-include="this">
             <option value="">All tiers</option>
             <option value="low" {% if tier_filter == 'low' %}selected{% endif %}>Low</option>
             <option value="mid" {% if tier_filter == 'mid' %}selected{% endif %}>Mid</option>
@@ -70,39 +76,27 @@
                     <th>Success Rate</th>
                 </tr>
             </thead>
-            <tbody id="candidates-table" hx-get="/admin/api/models/candidates" hx-trigger="load, every 30s" hx-swap="innerHTML">
+            <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">
                 {% for candidate in candidates %}
                 <tr>
-                    <td>{{ candidate.logical_name }}</td>
+                    <td>{{ candidate.logical_model }}</td>
                     <td>{{ candidate.provider_id }}</td>
-                    <td><code>{{ candidate.provider_model }}</code></td>
+                    <td><code>{{ candidate.provider_model_id }}</code></td>
                     <td><span class="tier-badge tier-{{ candidate.tier }}">{{ candidate.tier }}</span></td>
                     <td>
-                        {% if candidate.cost_per_1k_tokens %}
-                        ${{ "%.4f" | format(candidate.cost_per_1k_tokens) }}
+                        {% if candidate.cost_per_1k_prompt_tokens %}
+                        ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
                         {% else %}
                         N/A
                         {% endif %}
                     </td>
                     <td>
-                        <span class="status-badge status-{{ candidate.health }}">
-                            {{ candidate.health or 'unknown' }}
+                        <span class="status-badge status-ok">
+                            active
                         </span>
                     </td>
-                    <td>
-                        {% if candidate.avg_latency_ms %}
-                        {{ candidate.avg_latency_ms }}ms
-                        {% else %}
-                        N/A
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if candidate.success_rate is not none %}
-                        {{ candidate.success_rate }}%
-                        {% else %}
-                        N/A
-                        {% endif %}
-                    </td>
+                    <td>-</td>
+                    <td>-</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -133,4 +127,7 @@ Selected: openai-prod (lower cost, better health)</code></pre>
         </article>
     </details>
 </section>
+
+<!-- Modal container for add/edit candidate form -->
+<div id="candidate-modal"></div>
 {% endblock %}

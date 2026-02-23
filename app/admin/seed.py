@@ -43,7 +43,7 @@ async def seed_default_settings():
             "description": "Enable/disable request classification for tier selection"
         },
         "classifier.ollama_model": {
-            "value": "llama3.2:3b",
+            "value": "llama3.2:latest",
             "description": "Ollama model to use for request classification"
         },
         "classifier.timeout_ms": {
@@ -53,6 +53,75 @@ async def seed_default_settings():
         "classifier.fallback_tier": {
             "value": "mid",
             "description": "Fallback tier when classification fails or is disabled"
+        },
+        # v0.2: Routing mode settings
+        "routing.mode.global": {
+            "value": "smart",
+            "description": "Global routing mode: passthrough, failover, or smart"
+        },
+        "routing.mode.by_ingress": {
+            "value": {
+                "openai_chat": "smart",
+                "anthropic_messages": "smart"
+            },
+            "description": "Routing mode per ingress protocol"
+        },
+        "routing.default_logical_model.by_ingress": {
+            "value": {
+                "openai_chat": "auto",
+                "anthropic_messages": "auto"
+            },
+            "description": "Default logical model per ingress protocol"
+        },
+        "routing.passthrough.provider_by_ingress": {
+            "value": {
+                "openai_chat": "openai",
+                "anthropic_messages": "anthropic"
+            },
+            "description": "Pass-through provider per ingress protocol"
+        },
+        "routing.passthrough.model_map.by_ingress": {
+            "value": {
+                "anthropic_messages": {},
+                "openai_chat": {}
+            },
+            "description": "Optional model name mapping for pass-through mode"
+        },
+        "routing.failover.retryable_status_codes": {
+            "value": [429, 500, 502, 503, 504],
+            "description": "HTTP status codes that trigger failover retry"
+        },
+        "routing.failover.non_retryable_status_codes": {
+            "value": [400, 401, 403, 404, 422],
+            "description": "HTTP status codes that stop failover immediately"
+        },
+        "routing.failover.per_attempt_timeout_ms": {
+            "value": 120000,
+            "description": "Timeout per attempt in failover mode (milliseconds)"
+        },
+        "routing.failover.max_attempts": {
+            "value": 0,
+            "description": "Maximum failover attempts (0 = no limit, use chain length)"
+        },
+        "routing.smart.weights": {
+            "value": {"cost": 0.5, "latency": 0.3, "error": 0.2},
+            "description": "Weights for smart routing score calculation"
+        },
+        "routing.smart.tier_fallback_order": {
+            "value": ["local", "mid", "premium"],
+            "description": "Tier fallback order for smart routing"
+        },
+        "routing.smart.classifier_enabled": {
+            "value": True,
+            "description": "Enable classifier for smart routing tier selection"
+        },
+        "routing.smart.classifier_timeout_ms": {
+            "value": 400,
+            "description": "Classifier timeout for smart routing (milliseconds)"
+        },
+        "routing.smart.fallback_tier_when_classifier_down": {
+            "value": "mid",
+            "description": "Fallback tier when classifier is unavailable"
         }
     }
 
@@ -130,8 +199,10 @@ async def migrate_model_registry():
             "claude-3-haiku-20240307": {"tier": "low", "cost_per_1k_tokens": 0.00025},
         },
         "ollama": {
-            "llama3.2:3b": {"tier": "low", "cost_per_1k_tokens": 0.0},
-            "llama3.1:8b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
+            "gemma3:270m": {"tier": "low", "cost_per_1k_tokens": 0.0},
+            "qwen3:0.6b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
+            "gemma3:1b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
+            "llama3.2:latest": {"tier": "high", "cost_per_1k_tokens": 0.0},
         },
     }
 

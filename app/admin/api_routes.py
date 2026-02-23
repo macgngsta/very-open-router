@@ -1,4 +1,4 @@
-"""Admin API routes for LLM Gateway.
+"""Admin API routes for Very Open Router.
 
 This module provides JSON API endpoints for the admin dashboard, including:
 - Authentication (login/logout)
@@ -378,6 +378,102 @@ async def update_setting(key: str, update: SettingUpdate):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@api_router.post("/settings", dependencies=[Depends(require_auth)])
+async def update_settings_bulk(updates: dict):
+    """Update multiple settings at once from form submission.
+
+    Args:
+        updates: Dictionary of key-value pairs to update
+
+    Returns:
+        List of updated settings
+    """
+    try:
+        results = []
+
+        # Group nested keys like "routing.weights.cost" back into JSON structure
+        nested_updates = {}
+        simple_updates = {}
+
+        for key, value in updates.items():
+            # Handle nested keys (e.g., "routing.weights.cost")
+            parts = key.split('.')
+            if len(parts) == 3:  # e.g., "routing.weights.cost"
+                parent_key = f"{parts[0]}.{parts[1]}"  # "routing.weights"
+                child_key = parts[2]  # "cost"
+
+                if parent_key not in nested_updates:
+                    # Get existing value from database
+                    existing = await db.get_setting(parent_key)
+                    nested_updates[parent_key] = existing['value'] if existing else {}
+
+                # Convert string values to appropriate types
+                if isinstance(value, str):
+                    try:
+                        nested_updates[parent_key][child_key] = float(value)
+                    except ValueError:
+                        nested_updates[parent_key][child_key] = value
+                else:
+                    nested_updates[parent_key][child_key] = value
+            else:
+                # Simple key or 2-part nested key
+                simple_updates[key] = value
+
+        # Update simple settings
+        for key, value in simple_updates.items():
+            # Convert string values to appropriate types
+            if isinstance(value, str):
+                if value.lower() == 'true':
+                    value = True
+                elif value.lower() == 'false':
+                    value = False
+                elif value.lower() == 'on':
+                    value = True
+                else:
+                    try:
+                        value = float(value)
+                    except ValueError:
+                        pass  # Keep as string
+
+            await db.set_setting(key=key, value=value, updated_by="admin")
+
+            # Log audit entry
+            await db.write_audit_log(
+                action="update",
+                entity_type="setting",
+                entity_id=key,
+                changes={"value": value},
+                changed_by="admin"
+            )
+
+            results.append({"key": key, "updated": True})
+
+        # Update nested settings
+        for key, value in nested_updates.items():
+            await db.set_setting(key=key, value=value, updated_by="admin")
+
+            # Log audit entry
+            await db.write_audit_log(
+                action="update",
+                entity_type="setting",
+                entity_id=key,
+                changes={"value": value},
+                changed_by="admin"
+            )
+
+            results.append({"key": key, "updated": True})
+
+        # Increment config version for hot-reload
+        await db.increment_config_version()
+
+        logger.info(f"Bulk settings updated: {len(results)} settings")
+        return {"updated": results, "message": "Settings updated successfully"}
+
+    except Exception as e:
+        logger.error(f"Error updating settings: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ============================================================================
 # Provider Management Endpoints
 # ============================================================================
@@ -517,10 +613,7 @@ async def delete_provider(provider_id: str):
     )
 
     logger.info(f"Provider deleted: {provider_id}")
-    return {
-        "provider_id": provider_id,
-        "message": "Provider deleted successfully"
-    }
+    return Response(status_code=204)
 
 
 @api_router.post("/providers/{provider_id}/toggle", dependencies=[Depends(require_auth)])
@@ -625,6 +718,68 @@ async def get_candidates(
         enabled_only=enabled_only
     )
     return {"candidates": candidates}
+
+
+@api_router.get("/models/candidates", dependencies=[Depends(require_auth)])
+async def get_model_candidates_alias(
+    logical_model: Optional[str] = None,
+    provider_id: Optional[str] = None,
+    tier: Optional[str] = None,
+    enabled_only: bool = False
+):
+    """Alias for /candidates endpoint (for template compatibility).
+
+    Args:
+        logical_model: Filter by logical model name
+        provider_id: Filter by provider
+        tier: Filter by tier
+        enabled_only: If True, only return enabled candidates
+
+    Returns:
+        List of model candidates
+    """
+    return await get_candidates(logical_model, provider_id, tier, enabled_only)
+
+
+@api_router.get("/candidates/table-rows", dependencies=[Depends(require_auth)])
+async def get_candidates_table_rows(
+    request: Request,
+    logical_model: Optional[str] = None,
+    provider_id: Optional[str] = None,
+    tier: Optional[str] = None,
+    enabled_only: bool = False
+):
+    """Get model candidates as HTML table rows for HTMX.
+
+    Args:
+        request: FastAPI request object
+        logical_model: Filter by logical model name
+        provider_id: Filter by provider
+        tier: Filter by tier
+        enabled_only: If True, only return enabled candidates
+
+    Returns:
+        HTML table rows
+    """
+    from fastapi.templating import Jinja2Templates
+    from pathlib import Path
+
+    templates = Jinja2Templates(
+        directory=str(Path(__file__).parent / "templates")
+    )
+
+    candidates = await db.get_candidates(
+        logical_model=logical_model,
+        provider_id=provider_id,
+        tier=tier,
+        enabled_only=enabled_only
+    )
+
+    # Return just the table rows HTML
+    return templates.TemplateResponse(
+        "candidates_table_rows.html",
+        {"request": request, "candidates": candidates}
+    )
 
 
 @api_router.post("/candidates", dependencies=[Depends(require_auth)])
@@ -780,6 +935,239 @@ async def get_requests(
         requests = [r for r in requests if r.get('routed_provider_id') == provider_id]
 
     return {"requests": requests}
+
+
+@api_router.get("/requests/{request_id}", dependencies=[Depends(require_auth)])
+async def get_request_detail(request_id: str):
+    """Get detailed information for a specific request.
+
+    Args:
+        request_id: Request identifier
+
+    Returns:
+        Request details
+
+    Raises:
+        HTTPException: 404 if request not found
+    """
+    request = await db.get_request_by_id(request_id)
+    if not request:
+        raise HTTPException(status_code=404, detail=f"Request not found: {request_id}")
+
+    return request
+
+
+# ============================================================================
+# Routing Configuration (v0.2)
+# ============================================================================
+
+@api_router.post("/routing/modes", dependencies=[Depends(require_auth)])
+async def update_routing_modes(request: Request):
+    """Update routing mode configuration."""
+    try:
+        form_data = await request.form()
+
+        # Update global mode
+        global_mode = form_data.get("routing.mode.global")
+        if global_mode:
+            await db.set_setting(
+                "routing.mode.global",
+                global_mode,
+                description="Global routing mode",
+                updated_by="admin"
+            )
+
+        # Update per-ingress modes
+        by_ingress = {}
+        openai_mode = form_data.get("routing.mode.openai_chat")
+        anthropic_mode = form_data.get("routing.mode.anthropic_messages")
+
+        if openai_mode:
+            by_ingress["openai_chat"] = openai_mode
+        if anthropic_mode:
+            by_ingress["anthropic_messages"] = anthropic_mode
+
+        await db.set_setting(
+            "routing.mode.by_ingress",
+            by_ingress,
+            description="Routing mode per ingress protocol",
+            updated_by="admin"
+        )
+
+        return {"status": "success", "message": "✓ Routing modes saved"}
+    except Exception as e:
+        logger.error(f"Failed to update routing modes: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/routing/logical-models", dependencies=[Depends(require_auth)])
+async def update_default_logical_models(request: Request):
+    """Update default logical models per ingress."""
+    try:
+        form_data = await request.form()
+
+        by_ingress = {}
+        openai_model = form_data.get("routing.default_logical_model.openai_chat")
+        anthropic_model = form_data.get("routing.default_logical_model.anthropic_messages")
+
+        if openai_model:
+            by_ingress["openai_chat"] = openai_model
+        if anthropic_model:
+            by_ingress["anthropic_messages"] = anthropic_model
+
+        await db.set_setting(
+            "routing.default_logical_model.by_ingress",
+            by_ingress,
+            description="Default logical model per ingress protocol",
+            updated_by="admin"
+        )
+
+        return {"status": "success", "message": "✓ Default logical models saved"}
+    except Exception as e:
+        logger.error(f"Failed to update logical models: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/routing/passthrough", dependencies=[Depends(require_auth)])
+async def update_passthrough_config(request: Request):
+    """Update pass-through provider configuration."""
+    try:
+        form_data = await request.form()
+
+        by_ingress = {}
+        openai_provider = form_data.get("routing.passthrough.openai_chat")
+        anthropic_provider = form_data.get("routing.passthrough.anthropic_messages")
+
+        if openai_provider:
+            by_ingress["openai_chat"] = openai_provider
+        if anthropic_provider:
+            by_ingress["anthropic_messages"] = anthropic_provider
+
+        await db.set_setting(
+            "routing.passthrough.provider_by_ingress",
+            by_ingress,
+            description="Pass-through provider per ingress protocol",
+            updated_by="admin"
+        )
+
+        return {"status": "success", "message": "✓ Pass-through configuration saved"}
+    except Exception as e:
+        logger.error(f"Failed to update passthrough config: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/routing/smart", dependencies=[Depends(require_auth)])
+async def update_smart_routing_config(request: Request):
+    """Update smart routing configuration."""
+    try:
+        form_data = await request.form()
+
+        # Classifier settings
+        classifier_enabled = "routing.smart.classifier_enabled" in form_data
+        await db.set_setting(
+            "routing.smart.classifier_enabled",
+            classifier_enabled,
+            description="Enable classifier for smart routing",
+            updated_by="admin"
+        )
+
+        classifier_timeout = form_data.get("routing.smart.classifier_timeout_ms")
+        if classifier_timeout:
+            await db.set_setting(
+                "routing.smart.classifier_timeout_ms",
+                int(classifier_timeout),
+                description="Classifier timeout (milliseconds)",
+                updated_by="admin"
+            )
+
+        fallback_tier = form_data.get("routing.smart.fallback_tier_when_classifier_down")
+        if fallback_tier:
+            await db.set_setting(
+                "routing.smart.fallback_tier_when_classifier_down",
+                fallback_tier,
+                description="Fallback tier when classifier unavailable",
+                updated_by="admin"
+            )
+
+        # Weights
+        weights = {}
+        cost_weight = form_data.get("routing.smart.weights.cost")
+        latency_weight = form_data.get("routing.smart.weights.latency")
+        error_weight = form_data.get("routing.smart.weights.error")
+
+        if cost_weight:
+            weights["cost"] = float(cost_weight)
+        if latency_weight:
+            weights["latency"] = float(latency_weight)
+        if error_weight:
+            weights["error"] = float(error_weight)
+
+        if weights:
+            await db.set_setting(
+                "routing.smart.weights",
+                weights,
+                description="Smart routing scoring weights",
+                updated_by="admin"
+            )
+
+        return {"status": "success", "message": "✓ Smart routing configuration saved"}
+    except Exception as e:
+        logger.error(f"Failed to update smart routing config: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/routing/failover", dependencies=[Depends(require_auth)])
+async def update_failover_config(request: Request):
+    """Update failover configuration."""
+    try:
+        form_data = await request.form()
+
+        # Timeout
+        timeout = form_data.get("routing.failover.per_attempt_timeout_ms")
+        if timeout:
+            await db.set_setting(
+                "routing.failover.per_attempt_timeout_ms",
+                int(timeout),
+                description="Per-attempt timeout (milliseconds)",
+                updated_by="admin"
+            )
+
+        # Max attempts
+        max_attempts = form_data.get("routing.failover.max_attempts")
+        if max_attempts is not None:
+            await db.set_setting(
+                "routing.failover.max_attempts",
+                int(max_attempts),
+                description="Maximum failover attempts (0 = unlimited)",
+                updated_by="admin"
+            )
+
+        # Retryable codes
+        retryable = form_data.get("routing.failover.retryable_status_codes")
+        if retryable:
+            codes = [int(c.strip()) for c in retryable.split(",") if c.strip()]
+            await db.set_setting(
+                "routing.failover.retryable_status_codes",
+                codes,
+                description="Retryable HTTP status codes",
+                updated_by="admin"
+            )
+
+        # Non-retryable codes
+        non_retryable = form_data.get("routing.failover.non_retryable_status_codes")
+        if non_retryable:
+            codes = [int(c.strip()) for c in non_retryable.split(",") if c.strip()]
+            await db.set_setting(
+                "routing.failover.non_retryable_status_codes",
+                codes,
+                description="Non-retryable HTTP status codes",
+                updated_by="admin"
+            )
+
+        return {"status": "success", "message": "✓ Failover configuration saved"}
+    except Exception as e:
+        logger.error(f"Failed to update failover config: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # Export router for compatibility with main.py imports

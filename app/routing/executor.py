@@ -1,0 +1,285 @@
+"""Execution engine for routing with attempt tracking."""
+import logging
+import time
+import json
+from typing import Dict, Any, List, Tuple, Optional
+from app.models.canonical import CanonicalRequest, CanonicalResponse
+from app.providers.base import ProviderAdapter
+from app.routing.failover import is_retryable_error
+
+logger = logging.getLogger(__name__)
+
+
+class ExecutionAttempt:
+    """Record of a single routing attempt."""
+
+    def __init__(self, provider_id: str, model_id: str):
+        self.provider_id = provider_id
+        self.model_id = model_id
+        self.started_at = time.time()
+        self.ended_at: Optional[float] = None
+        self.ok = False
+        self.status_code: Optional[int] = None
+        self.error_message: Optional[str] = None
+        self.latency_ms: Optional[float] = None
+
+    def finish(self, ok: bool, status_code: Optional[int] = None, error_message: Optional[str] = None):
+        """Mark attempt as finished."""
+        self.ended_at = time.time()
+        self.ok = ok
+        self.status_code = status_code
+        self.error_message = error_message
+        self.latency_ms = (self.ended_at - self.started_at) * 1000
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary for logging."""
+        return {
+            "provider_id": self.provider_id,
+            "model_id": self.model_id,
+            "ok": self.ok,
+            "status_code": self.status_code,
+            "latency_ms": round(self.latency_ms, 2) if self.latency_ms else None,
+            "error_message": self.error_message
+        }
+
+
+class ExecutionResult:
+    """Result of executing a routing plan."""
+
+    def __init__(self, routing_mode: str, logical_model: Optional[str] = None):
+        self.routing_mode = routing_mode
+        self.logical_model = logical_model
+        self.attempts: List[ExecutionAttempt] = []
+        self.response: Optional[CanonicalResponse] = None
+        self.final_provider_id: Optional[str] = None
+        self.final_model_id: Optional[str] = None
+
+    def add_attempt(self, attempt: ExecutionAttempt):
+        """Add an attempt record."""
+        self.attempts.append(attempt)
+
+    @property
+    def attempt_count(self) -> int:
+        """Get total number of attempts."""
+        return len(self.attempts)
+
+    @property
+    def attempts_json(self) -> str:
+        """Get attempts as JSON string for logging."""
+        return json.dumps([attempt.to_dict() for attempt in self.attempts])
+
+
+async def execute_single_attempt(
+    provider_id: str,
+    model_id: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any],
+    timeout_ms: Optional[int] = None
+) -> Tuple[Optional[CanonicalResponse], ExecutionAttempt]:
+    """
+    Execute a single routing attempt.
+
+    Args:
+        provider_id: Provider to use
+        model_id: Model to use
+        request: Request to execute
+        config_snapshot: Config snapshot
+        settings_snapshot: Settings snapshot
+        timeout_ms: Optional per-attempt timeout
+
+    Returns:
+        Tuple of (response, attempt_record)
+        Response is None if attempt failed
+    """
+    from app.routing.router import create_adapter
+
+    attempt = ExecutionAttempt(provider_id, model_id)
+
+    try:
+        # Get provider config
+        provider_config_obj = config_snapshot.get_provider(provider_id) if config_snapshot else None
+        provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
+
+        # Create adapter
+        adapter = create_adapter(provider_id, model_id, provider_config_dict)
+
+        # Execute request
+        # TODO: Apply timeout_ms if provided
+        response = await adapter.execute(request)
+
+        # Check if response has error
+        if response.error:
+            attempt.finish(ok=False, status_code=500, error_message=response.error)
+            return None, attempt
+        else:
+            attempt.finish(ok=True, status_code=200)
+            return response, attempt
+
+    except Exception as e:
+        logger.error(f"Attempt failed for {provider_id}/{model_id}: {e}")
+        attempt.finish(ok=False, error_message=str(e))
+        return None, attempt
+
+
+async def execute_passthrough(
+    provider_id: str,
+    model_id: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any]
+) -> ExecutionResult:
+    """
+    Execute pass-through routing (single attempt, no retry).
+
+    Args:
+        provider_id: Provider to use
+        model_id: Model to use
+        request: Request to execute
+        config_snapshot: Config snapshot
+        settings_snapshot: Settings snapshot
+
+    Returns:
+        ExecutionResult with response and attempt info
+    """
+    result = ExecutionResult(routing_mode="passthrough")
+
+    # Single attempt
+    response, attempt = await execute_single_attempt(
+        provider_id, model_id, request, config_snapshot, settings_snapshot
+    )
+
+    result.add_attempt(attempt)
+    result.response = response
+    result.final_provider_id = provider_id
+    result.final_model_id = model_id
+
+    return result
+
+
+async def execute_failover(
+    chain: List[Tuple[str, str]],
+    logical_model: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any],
+    health_states: Dict[str, Any]
+) -> ExecutionResult:
+    """
+    Execute failover routing (try chain in order until success).
+
+    Args:
+        chain: Ordered list of (provider_id, model_id) tuples
+        logical_model: Logical model name
+        request: Request to execute
+        config_snapshot: Config snapshot
+        settings_snapshot: Settings snapshot
+        health_states: Provider health states
+
+    Returns:
+        ExecutionResult with response and attempt info
+    """
+    result = ExecutionResult(routing_mode="failover", logical_model=logical_model)
+
+    max_attempts = settings_snapshot.get("routing.failover.max_attempts", 0)
+    per_attempt_timeout_ms = settings_snapshot.get("routing.failover.per_attempt_timeout_ms", 120000)
+
+    for idx, (provider_id, model_id) in enumerate(chain):
+        # Check if we've hit max attempts
+        if max_attempts > 0 and idx >= max_attempts:
+            logger.info(f"Hit max_attempts limit ({max_attempts}), stopping failover")
+            break
+
+        # Skip unhealthy providers (but allow if it's the last option)
+        health = health_states.get(provider_id, {})
+        if not health.get("ok") and idx < len(chain) - 1:
+            logger.debug(f"Skipping unhealthy provider {provider_id}")
+            continue
+
+        logger.info(f"Failover attempt {idx + 1}/{len(chain)}: {provider_id}/{model_id}")
+
+        # Execute attempt
+        response, attempt = await execute_single_attempt(
+            provider_id, model_id, request, config_snapshot,
+            settings_snapshot, per_attempt_timeout_ms
+        )
+
+        result.add_attempt(attempt)
+
+        if response:
+            # Success!
+            result.response = response
+            result.final_provider_id = provider_id
+            result.final_model_id = model_id
+            logger.info(f"Failover succeeded on attempt {idx + 1}")
+            return result
+
+        # Check if error is retryable
+        if not is_retryable_error(attempt.status_code, None, settings_snapshot):
+            logger.info(f"Non-retryable error, stopping failover: {attempt.error_message}")
+            break
+
+        logger.info(f"Retryable error, trying next candidate: {attempt.error_message}")
+
+    # All attempts failed
+    logger.error(f"All failover attempts failed ({result.attempt_count} attempts)")
+    return result
+
+
+async def execute_smart(
+    candidates: List[Tuple[str, str, float]],
+    logical_model: str,
+    tier: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any],
+    health_states: Dict[str, Any],
+    classification: Optional[Dict[str, Any]] = None
+) -> ExecutionResult:
+    """
+    Execute smart routing (try scored candidates with tier fallback).
+
+    Args:
+        candidates: List of (provider_id, model_id, score) tuples, ordered by score
+        logical_model: Logical model name
+        tier: Selected tier
+        request: Request to execute
+        config_snapshot: Config snapshot
+        settings_snapshot: Settings snapshot
+        health_states: Provider health states
+        classification: Optional classification result for logging
+
+    Returns:
+        ExecutionResult with response and attempt info
+    """
+    result = ExecutionResult(routing_mode="smart", logical_model=logical_model)
+
+    # Try candidates in order (best score first)
+    for idx, (provider_id, model_id, score) in enumerate(candidates):
+        logger.info(f"Smart routing attempt {idx + 1}/{len(candidates)}: {provider_id}/{model_id} (score: {score:.2f})")
+
+        # Execute attempt
+        response, attempt = await execute_single_attempt(
+            provider_id, model_id, request, config_snapshot, settings_snapshot
+        )
+
+        result.add_attempt(attempt)
+
+        if response:
+            # Success!
+            result.response = response
+            result.final_provider_id = provider_id
+            result.final_model_id = model_id
+            logger.info(f"Smart routing succeeded on attempt {idx + 1}")
+            return result
+
+        # Check if error is retryable
+        if not is_retryable_error(attempt.status_code, None, settings_snapshot):
+            logger.info(f"Non-retryable error, stopping: {attempt.error_message}")
+            break
+
+        logger.info(f"Retryable error, trying next candidate: {attempt.error_message}")
+
+    # All attempts failed
+    logger.error(f"All smart routing attempts failed ({result.attempt_count} attempts)")
+    return result

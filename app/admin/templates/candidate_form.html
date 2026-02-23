@@ -1,0 +1,106 @@
+<dialog open>
+    <article>
+        <header>
+            <h3>Add Model Candidate</h3>
+            <button aria-label="Close" rel="prev" onclick="this.closest('dialog').close(); this.closest('dialog').remove();"></button>
+        </header>
+        <form hx-post="/admin/api/candidates" hx-target="#candidates-table" hx-swap="outerHTML">
+            <label>
+                Logical Model
+                <select name="logical_model" required>
+                    {% for model in logical_models %}
+                    <option value="{{ model.model_name }}">{{ model.display_name }} ({{ model.tier }})</option>
+                    {% endfor %}
+                </select>
+                <small>The logical model name this candidate provides</small>
+            </label>
+
+            <label>
+                Provider
+                <select name="provider_id" required>
+                    {% for provider in providers %}
+                    <option value="{{ provider.provider_id }}">{{ provider.display_name }}</option>
+                    {% endfor %}
+                </select>
+                <small>Which provider hosts this model</small>
+            </label>
+
+            <label>
+                Provider Model ID
+                <input type="text" name="provider_model_id" required placeholder="e.g., gpt-4, claude-3-opus-20240229">
+                <small>The exact model ID used by the provider's API</small>
+            </label>
+
+            <label>
+                Tier
+                <select name="tier" required>
+                    <option value="low">Low (fast, cheap models)</option>
+                    <option value="mid">Mid (balanced models)</option>
+                    <option value="high">High (best quality)</option>
+                </select>
+                <small>Performance tier for routing decisions</small>
+            </label>
+
+            <div class="grid">
+                <label>
+                    Cost per 1k Prompt Tokens
+                    <input type="number" step="0.0001" name="cost_per_1k_prompt_tokens" placeholder="0.0000">
+                    <small>Optional cost information</small>
+                </label>
+                <label>
+                    Cost per 1k Completion Tokens
+                    <input type="number" step="0.0001" name="cost_per_1k_completion_tokens" placeholder="0.0000">
+                    <small>Optional cost information</small>
+                </label>
+            </div>
+
+            <label>
+                Priority
+                <input type="number" name="priority" value="100" min="1" max="1000" required>
+                <small>Higher priority candidates are preferred (1-1000)</small>
+            </label>
+
+            <div class="grid">
+                <label>
+                    <input type="checkbox" name="enabled" checked>
+                    Enabled
+                </label>
+                <label>
+                    <input type="checkbox" name="supports_streaming" checked>
+                    Supports Streaming
+                </label>
+            </div>
+
+            <div class="grid">
+                <label>
+                    <input type="checkbox" name="supports_tools">
+                    Supports Tools
+                </label>
+                <label>
+                    <input type="checkbox" name="supports_vision">
+                    Supports Vision
+                </label>
+            </div>
+
+            <footer>
+                <button type="button" class="secondary" onclick="this.closest('dialog').close(); this.closest('dialog').remove();">Cancel</button>
+                <button type="submit">Add Candidate</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<script>
+// Close dialog and refresh candidates table on success
+document.body.addEventListener('htmx:afterRequest', function(event) {
+    if (event.detail.successful && event.detail.target.id === 'candidates-table') {
+        const dialog = document.querySelector('#candidate-modal dialog');
+        if (dialog) {
+            dialog.close();
+            dialog.remove();
+        }
+        // Refresh the candidates table
+        htmx.trigger('#candidates-table', 'load');
+    }
+});
+</script>

@@ -4,7 +4,7 @@
     <label for="base_url">
         Base URL
         <input type="url" id="base_url" name="base_url"
-               value="{{ provider.config.base_url if provider else 'http://localhost:11434' }}"
+               value="{{ provider.get('config', {}).get('base_url', 'http://localhost:11434') if provider else 'http://localhost:11434' }}"
                placeholder="http://localhost:11434" required>
         <small>URL of your Ollama instance</small>
     </label>
@@ -12,7 +12,7 @@
     <label for="timeout">
         Request Timeout (seconds)
         <input type="number" id="timeout" name="timeout"
-               value="{{ provider.config.timeout if provider else 120 }}"
+               value="{{ provider.get('config', {}).get('timeout', 120) if provider else 120 }}"
                min="10" max="600">
         <small>Ollama can be slow for large models (10-600 seconds)</small>
     </label>

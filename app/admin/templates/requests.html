@@ -6,7 +6,7 @@
 <h1>Request Logs</h1>
 
 <!-- Filters -->
-<form id="filter-form" class="filter-bar" hx-get="/admin/requests" hx-target="#requests-table" hx-trigger="change">
+<form id="filter-form" class="filter-bar" hx-get="/admin/requests" hx-target="#requests-content" hx-trigger="change" hx-swap="innerHTML">
     <div class="grid">
         <label>
             Status
@@ -73,7 +73,7 @@
 </form>
 
 <!-- Results -->
-<section>
+<section id="requests-content">
     <div id="results-summary">
         <p>Showing {{ requests | length }} of {{ total_count }} requests</p>
     </div>

@@ -1,4 +1,4 @@
-"""Main FastAPI application for LLM Gateway."""
+"""Main FastAPI application for Very Open Router."""
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -63,7 +63,7 @@ async def health_loop():
 async def lifespan(app: FastAPI):
     """Manage application lifespan (startup and shutdown)."""
     # Startup
-    logger.info("Starting LLM Gateway")
+    logger.info("Starting Very Open Router")
 
     # Initialize database
     await init_db()
@@ -84,7 +84,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
-    logger.info("Shutting down LLM Gateway")
+    logger.info("Shutting down Very Open Router")
 
     # Cancel background tasks
     if health_task:
@@ -107,7 +107,7 @@ async def lifespan(app: FastAPI):
 
 # Create FastAPI app
 app = FastAPI(
-    title="LLM Gateway",
+    title="Very Open Router",
     description="Intelligent routing for multiple LLM providers",
     version="0.1.0",
     lifespan=lifespan
@@ -152,7 +152,7 @@ async def health_strategies():
 async def root():
     """Root endpoint with API info."""
     return {
-        "name": "LLM Gateway",
+        "name": "Very Open Router",
         "version": "0.1.0",
         "endpoints": {
             "health": "/healthz",

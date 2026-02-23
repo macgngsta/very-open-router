@@ -13,7 +13,7 @@ from app.models.anthropic import (
     ModelInfo, ModelListResponse
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
-from app.routing.router import execute_with_fallback, execute_stream_with_fallback
+from app.routing.router import execute_with_fallback, execute_stream_with_fallback, execute_with_v02_routing
 from app.routing.classifier import estimate_tokens
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ def anthropic_to_canonical(anthropic_req: MessageRequest) -> CanonicalRequest:
         tools=tools,
         system=system_msg,
         stop_sequences=anthropic_req.stop_sequences,
-        ingress_protocol="anthropic"
+        ingress_protocol="anthropic_messages"  # v0.2: Use consistent ingress protocol naming
     )
 
 
@@ -174,7 +174,8 @@ async def create_message(
 
         # Non-streaming request
         else:
-            response = await execute_with_fallback(canonical_req)
+            # v0.2: Use new routing modes (passthrough/failover/smart)
+            response = await execute_with_v02_routing(canonical_req)
 
             # Check for errors
             if response.error:

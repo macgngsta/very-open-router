@@ -4,7 +4,7 @@
     <label for="api_key">
         API Key
         <input type="password" id="api_key" name="api_key"
-               value="{{ provider.config.api_key if provider else '' }}"
+               value="{{ provider.get('config', {}).get('api_key', '') if provider else '' }}"
                placeholder="sk-...">
         <small>Your OpenAI API key</small>
     </label>
@@ -12,7 +12,7 @@
     <label for="base_url">
         Base URL (optional)
         <input type="url" id="base_url" name="base_url"
-               value="{{ provider.config.base_url if provider else 'https://api.openai.com/v1' }}"
+               value="{{ provider.get('config', {}).get('base_url', 'https://api.openai.com/v1') if provider else 'https://api.openai.com/v1' }}"
                placeholder="https://api.openai.com/v1">
         <small>Custom base URL for OpenAI-compatible endpoints</small>
     </label>
@@ -20,7 +20,7 @@
     <label for="organization">
         Organization ID (optional)
         <input type="text" id="organization" name="organization"
-               value="{{ provider.config.organization if provider else '' }}"
+               value="{{ provider.get('config', {}).get('organization', '') if provider else '' }}"
                placeholder="org-...">
         <small>Your OpenAI organization ID</small>
     </label>
