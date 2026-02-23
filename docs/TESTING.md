@@ -1,6 +1,6 @@
-# Testing the LLM Gateway v0.1
+# Testing Documentation
 
-Quick guide to testing the newly implemented admin console and dashboard.
+This is the main testing documentation for Very Open Router. Use this guide for quick testing, then see [TESTING_GUIDE.md](TESTING_GUIDE.md) for comprehensive manual testing procedures.
 
 ---
 
@@ -135,7 +135,7 @@ Explore:
 ✓ View request logs
 ✓ Check hot-reload (wait 2 seconds)
 
-**Use:** TESTING_GUIDE.md Phases 6-10
+**Use:** [TESTING_GUIDE.md](TESTING_GUIDE.md) Phases 6-10
 
 ### Level 3: Integration Tests (30 minutes)
 ✓ Make 100+ API requests
@@ -145,7 +145,7 @@ Explore:
 ✓ Check error handling
 ✓ Test session management
 
-**Use:** TESTING_GUIDE.md Phases 11-16
+**Use:** [TESTING_GUIDE.md](TESTING_GUIDE.md) Phases 11-16
 
 ### Level 4: Stress Tests (1 hour)
 ✓ Load test with 1000+ requests
@@ -154,7 +154,7 @@ Explore:
 ✓ Mobile responsive testing
 ✓ Database verification
 
-**Use:** TESTING_GUIDE.md Phases 17-20
+**Use:** [TESTING_GUIDE.md](TESTING_GUIDE.md) Phases 17-20
 
 ---
 
@@ -197,7 +197,7 @@ python3 quick_test.py
 
 ---
 
-### 3. Comprehensive Guide (`TESTING_GUIDE.md`)
+### 3. Comprehensive Guide ([TESTING_GUIDE.md](TESTING_GUIDE.md))
 **Purpose:** Complete manual testing walkthrough
 
 **Covers:**
@@ -370,11 +370,12 @@ curl https://api.openai.com/v1/models
 
 ## 📚 Documentation Map
 
-- **TESTING_README.md** (this file) - Quick testing overview
-- **TESTING_GUIDE.md** - Comprehensive manual testing (20 phases)
-- **QUICKSTART_V0.1.md** - Quick start guide for first-time use
-- **V0.1_IMPLEMENTATION_COMPLETE.md** - Full implementation details
-- **app/admin/README_ADMIN_CONSOLE.md** - Admin console user guide
+- **docs/TESTING.md** (this file) - Quick testing overview
+- **[docs/TESTING_GUIDE.md](TESTING_GUIDE.md)** - Comprehensive manual testing (20 phases)
+- **[GETTING_STARTED.md](../GETTING_STARTED.md)** - Quick start guide for first-time setup
+- **[docs/IMPLEMENTATION.md](IMPLEMENTATION.md)** - v0.1 implementation details
+- **[docs/admin/CONSOLE_GUIDE.md](admin/CONSOLE_GUIDE.md)** - Admin console user guide
+- **[docs/TROUBLESHOOTING.md](TROUBLESHOOTING.md)** - Common issues and solutions
 
 ---
 
@@ -419,8 +420,10 @@ curl https://api.openai.com/v1/models
 Once all tests pass:
 
 1. **Read the docs:**
-   - User guide: `app/admin/README_ADMIN_CONSOLE.md`
-   - Full details: `V0.1_IMPLEMENTATION_COMPLETE.md`
+   - Admin console guide: [docs/admin/CONSOLE_GUIDE.md](admin/CONSOLE_GUIDE.md)
+   - Implementation details: [docs/IMPLEMENTATION.md](IMPLEMENTATION.md)
+   - Operations guide: [docs/OPERATIONS.md](OPERATIONS.md)
+   - Complete reference: [KNOWLEDGE_BASE.md](../KNOWLEDGE_BASE.md)
 
 2. **Configure for your use case:**
    - Add your production providers
@@ -434,7 +437,7 @@ Once all tests pass:
    - Track cost metrics
 
 4. **Plan next steps:**
-   - See "Future Enhancements" in implementation docs
+   - See "Future Enhancements" in [docs/IMPLEMENTATION.md](IMPLEMENTATION.md)
    - Consider v0.2 features
    - Gather user feedback
 
