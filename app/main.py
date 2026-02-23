@@ -1,0 +1,166 @@
+"""Main FastAPI application for LLM Gateway."""
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from app.config import settings
+from app.db import init_db, write_health, get_latest_states
+from app.health import check_all
+from app.api.openai_routes import router as openai_router
+from app.api.anthropic_routes import router as anthropic_router
+from app.config_manager import ConfigManager
+
+# Configure logging
+logging.basicConfig(
+    level=getattr(logging, settings.log_level.upper()),
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# Global instances
+config_manager = ConfigManager(db_path=settings.database_path)
+
+# Background task handles
+health_task = None
+config_watch_task = None
+
+
+async def health_loop():
+    """Background task that continuously checks provider health."""
+    logger.info("Starting health check loop")
+
+    while True:
+        try:
+            # Check all providers
+            results = await check_all()
+
+            # Write results to database
+            for provider_id, result in results.items():
+                await write_health(
+                    provider_id=provider_id,
+                    ok=result['ok'],
+                    latency_ms=result['latency_ms'],
+                    error_message=result['error_message']
+                )
+
+            # Log summary
+            healthy = sum(1 for r in results.values() if r['ok'])
+            logger.debug(f"Health check completed: {healthy}/{len(results)} providers healthy")
+
+        except Exception as e:
+            logger.error(f"Error in health check loop: {e}", exc_info=True)
+
+        # Wait for next interval
+        await asyncio.sleep(settings.health_check_interval)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Manage application lifespan (startup and shutdown)."""
+    # Startup
+    logger.info("Starting LLM Gateway")
+
+    # Initialize database
+    await init_db()
+    logger.info("Database initialized")
+
+    # Load configuration
+    await config_manager.load_config()
+    logger.info("Configuration loaded")
+
+    # Start background tasks
+    global health_task, config_watch_task
+    health_task = asyncio.create_task(health_loop())
+    logger.info("Health check loop started")
+
+    config_watch_task = asyncio.create_task(config_manager.start_watch_loop())
+    logger.info("Configuration watch loop started")
+
+    yield
+
+    # Shutdown
+    logger.info("Shutting down LLM Gateway")
+
+    # Cancel background tasks
+    if health_task:
+        health_task.cancel()
+        try:
+            await health_task
+        except asyncio.CancelledError:
+            pass
+
+    if config_watch_task:
+        config_manager.stop_watch()
+        config_watch_task.cancel()
+        try:
+            await config_watch_task
+        except asyncio.CancelledError:
+            pass
+
+    logger.info("Shutdown complete")
+
+
+# Create FastAPI app
+app = FastAPI(
+    title="LLM Gateway",
+    description="Intelligent routing for multiple LLM providers",
+    version="0.1.0",
+    lifespan=lifespan
+)
+
+# Register API routes
+app.include_router(openai_router, tags=["OpenAI"])
+app.include_router(anthropic_router, tags=["Anthropic"])
+
+# Register admin routes if token is configured
+if settings.router_admin_token:
+    from app.admin.api_routes import router as admin_api_router
+    from app.admin.web_routes import router as admin_web_router
+
+    app.include_router(admin_api_router, prefix="/admin/api", tags=["Admin API"])
+    app.include_router(admin_web_router, prefix="/admin", tags=["Admin Web"])
+    logger.info("Admin console enabled at /admin")
+
+    # Mount static files for admin console
+    import os
+    static_dir = os.path.join(os.path.dirname(__file__), "admin", "static")
+    if os.path.exists(static_dir):
+        app.mount("/admin/static", StaticFiles(directory=static_dir), name="admin_static")
+else:
+    logger.warning("Admin console disabled: ROUTER_ADMIN_TOKEN not set")
+
+
+@app.get("/healthz")
+async def healthz():
+    """Health check endpoint for the gateway itself."""
+    return {"status": "ok"}
+
+
+@app.get("/health/strategies")
+async def health_strategies():
+    """Get latest health status for all providers."""
+    states = await get_latest_states()
+    return states
+
+
+@app.get("/")
+async def root():
+    """Root endpoint with API info."""
+    return {
+        "name": "LLM Gateway",
+        "version": "0.1.0",
+        "endpoints": {
+            "health": "/healthz",
+            "provider_health": "/health/strategies",
+            "openai_chat": "/v1/chat/completions",
+            "openai_models": "/v1/models",
+            "anthropic_messages": "/v1/messages",
+            "anthropic_count_tokens": "/v1/messages/count_tokens",
+            "anthropic_models": "/v1/models"
+        }
+    }

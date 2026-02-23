@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Admin Dashboard{% endblock %} - LLM Gateway</title>
+
+    <!-- Pico.css for minimal styling -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+
+    <!-- HTMX for dynamic interactions -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/admin/static/style.css">
+
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <nav class="container-fluid">
+        <ul>
+            <li><strong>LLM Gateway Admin</strong></li>
+        </ul>
+        <ul>
+            <li><a href="/admin/dashboard" {% if request.url.path == '/admin/dashboard' %}class="active"{% endif %}>Dashboard</a></li>
+            <li><a href="/admin/providers" {% if request.url.path.startswith('/admin/providers') %}class="active"{% endif %}>Providers</a></li>
+            <li><a href="/admin/models" {% if request.url.path == '/admin/models' %}class="active"{% endif %}>Models</a></li>
+            <li><a href="/admin/settings" {% if request.url.path == '/admin/settings' %}class="active"{% endif %}>Settings</a></li>
+            <li><a href="/admin/requests" {% if request.url.path == '/admin/requests' %}class="active"{% endif %}>Requests</a></li>
+            <li><a href="/admin/health" {% if request.url.path == '/admin/health' %}class="active"{% endif %}>Health</a></li>
+            <li>
+                <form action="/admin/logout" method="post" style="margin: 0;">
+                    <button type="submit" class="secondary outline">Logout</button>
+                </form>
+            </li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        {% if error %}
+        <article class="error">
+            <p><strong>Error:</strong> {{ error }}</p>
+        </article>
+        {% endif %}
+
+        {% if success %}
+        <article class="success">
+            <p><strong>Success:</strong> {{ success }}</p>
+        </article>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="container">
+        <p><small>LLM Gateway Admin &copy; 2026</small></p>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

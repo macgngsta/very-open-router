@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Request Logs{% endblock %}
+
+{% block content %}
+<h1>Request Logs</h1>
+
+<!-- Filters -->
+<form id="filter-form" class="filter-bar" hx-get="/admin/requests" hx-target="#requests-table" hx-trigger="change">
+    <div class="grid">
+        <label>
+            Status
+            <select name="status">
+                <option value="">All</option>
+                <option value="success" {% if filters.status == 'success' %}selected{% endif %}>Success</option>
+                <option value="error" {% if filters.status == 'error' %}selected{% endif %}>Error</option>
+            </select>
+        </label>
+
+        <label>
+            Provider
+            <select name="provider">
+                <option value="">All Providers</option>
+                {% for provider in available_providers %}
+                <option value="{{ provider }}" {% if filters.provider == provider %}selected{% endif %}>{{ provider }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>
+            Model
+            <select name="model">
+                <option value="">All Models</option>
+                {% for model in available_models %}
+                <option value="{{ model }}" {% if filters.model == model %}selected{% endif %}>{{ model }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>
+            Tier
+            <select name="tier">
+                <option value="">All Tiers</option>
+                <option value="low" {% if filters.tier == 'low' %}selected{% endif %}>Low</option>
+                <option value="mid" {% if filters.tier == 'mid' %}selected{% endif %}>Mid</option>
+                <option value="high" {% if filters.tier == 'high' %}selected{% endif %}>High</option>
+            </select>
+        </label>
+
+        <label>
+            Time Window
+            <select name="window_ms">
+                <option value="3600000" {% if filters.window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
+                <option value="21600000" {% if filters.window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
+                <option value="86400000" {% if filters.window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
+                <option value="604800000" {% if filters.window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
+            </select>
+        </label>
+
+        <label>
+            Limit
+            <select name="limit">
+                <option value="50" {% if filters.limit == 50 %}selected{% endif %}>50</option>
+                <option value="100" {% if filters.limit == 100 %}selected{% endif %}>100</option>
+                <option value="500" {% if filters.limit == 500 %}selected{% endif %}>500</option>
+            </select>
+        </label>
+    </div>
+
+    <button type="button" onclick="document.getElementById('filter-form').reset(); htmx.trigger('#filter-form', 'change');" class="secondary outline">
+        Clear Filters
+    </button>
+</form>
+
+<!-- Results -->
+<section>
+    <div id="results-summary">
+        <p>Showing {{ requests | length }} of {{ total_count }} requests</p>
+    </div>
+
+    <figure>
+        <table id="requests-table">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Provider</th>
+                    <th>Model</th>
+                    <th>Tier</th>
+                    <th>Latency</th>
+                    <th>Tokens</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for request in requests %}
+                <tr class="request-row {% if request.status == 'error' %}error-row{% endif %}">
+                    <td>
+                        <time class="timeago" datetime="{{ request.started_at }}">
+                            {{ request.started_at | format_timestamp }}
+                        </time>
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ request.status }}">
+                            {{ request.status }}
+                        </span>
+                    </td>
+                    <td>{{ request.routed_provider_id or '-' }}</td>
+                    <td><code>{{ request.routed_model_id or '-' }}</code></td>
+                    <td>
+                        {% if request.tier %}
+                        <span class="tier-badge tier-{{ request.tier }}">{{ request.tier }}</span>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if request.latency_ms %}
+                        {{ request.latency_ms }}ms
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if request.total_tokens %}
+                        {{ request.total_tokens | format_number }}
+                        <small>({{ request.prompt_tokens or 0 }}+{{ request.completion_tokens or 0 }})</small>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="secondary outline small"
+                                hx-get="/admin/api/requests/{{ request.request_id }}"
+                                hx-target="#request-details"
+                                hx-swap="innerHTML">
+                            View
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <nav class="pagination">
+        {% if page > 1 %}
+        <a href="/admin/requests?page={{ page - 1 }}" role="button" class="secondary">Previous</a>
+        {% endif %}
+
+        <span>Page {{ page }} of {{ total_pages }}</span>
+
+        {% if page < total_pages %}
+        <a href="/admin/requests?page={{ page + 1 }}" role="button" class="secondary">Next</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+</section>
+
+<!-- Request Details Modal (populated via HTMX) -->
+<dialog id="request-details-modal">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="document.getElementById('request-details-modal').close()"></button>
+            <h3>Request Details</h3>
+        </header>
+        <div id="request-details"></div>
+    </article>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Auto-open modal when details are loaded
+document.body.addEventListener('htmx:afterSwap', function(event) {
+    if (event.detail.target.id === 'request-details') {
+        document.getElementById('request-details-modal').showModal();
+    }
+});
+</script>
+{% endblock %}

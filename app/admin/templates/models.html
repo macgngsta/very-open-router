@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Models{% endblock %}
+
+{% block content %}
+<h1>Model Configuration</h1>
+
+<!-- Logical Models Section -->
+<section>
+    <h2>Logical Models</h2>
+    <p>Logical models are the model names your applications use. Each logical model maps to one or more provider-specific models.</p>
+
+    <figure>
+        <table>
+            <thead>
+                <tr>
+                    <th>Logical Name</th>
+                    <th>Tier</th>
+                    <th>Candidates</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for model in logical_models %}
+                <tr>
+                    <td><strong>{{ model.name }}</strong></td>
+                    <td><span class="tier-badge tier-{{ model.tier }}">{{ model.tier }}</span></td>
+                    <td>{{ model.candidate_count }} providers</td>
+                    <td>
+                        {% if model.active_candidates > 0 %}
+                        <span class="status-badge status-ok">{{ model.active_candidates }} active</span>
+                        {% else %}
+                        <span class="status-badge status-error">No active candidates</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+</section>
+
+<!-- Provider Model Candidates -->
+<section>
+    <h2>Provider Model Candidates</h2>
+    <p>These are the actual provider-specific models that can be used to fulfill requests for logical models.</p>
+
+    <!-- Filter by tier -->
+    <div class="filter-bar">
+        <label for="tier-filter">Filter by tier:</label>
+        <select id="tier-filter" hx-get="/admin/models" hx-target="#candidates-table" hx-swap="innerHTML">
+            <option value="">All tiers</option>
+            <option value="low" {% if tier_filter == 'low' %}selected{% endif %}>Low</option>
+            <option value="mid" {% if tier_filter == 'mid' %}selected{% endif %}>Mid</option>
+            <option value="high" {% if tier_filter == 'high' %}selected{% endif %}>High</option>
+        </select>
+    </div>
+
+    <figure>
+        <table>
+            <thead>
+                <tr>
+                    <th>Logical Model</th>
+                    <th>Provider</th>
+                    <th>Provider Model ID</th>
+                    <th>Tier</th>
+                    <th>Cost (per 1k)</th>
+                    <th>Health</th>
+                    <th>Avg Latency</th>
+                    <th>Success Rate</th>
+                </tr>
+            </thead>
+            <tbody id="candidates-table" hx-get="/admin/api/models/candidates" hx-trigger="load, every 30s" hx-swap="innerHTML">
+                {% for candidate in candidates %}
+                <tr>
+                    <td>{{ candidate.logical_name }}</td>
+                    <td>{{ candidate.provider_id }}</td>
+                    <td><code>{{ candidate.provider_model }}</code></td>
+                    <td><span class="tier-badge tier-{{ candidate.tier }}">{{ candidate.tier }}</span></td>
+                    <td>
+                        {% if candidate.cost_per_1k_tokens %}
+                        ${{ "%.4f" | format(candidate.cost_per_1k_tokens) }}
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="status-badge status-{{ candidate.health }}">
+                            {{ candidate.health or 'unknown' }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if candidate.avg_latency_ms %}
+                        {{ candidate.avg_latency_ms }}ms
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if candidate.success_rate is not none %}
+                        {{ candidate.success_rate }}%
+                        {% else %}
+                        N/A
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </figure>
+</section>
+
+<!-- Model Mapping Explanation -->
+<section>
+    <details>
+        <summary>How model mapping works</summary>
+        <article>
+            <h4>Logical Models</h4>
+            <p>Your application requests a logical model like "gpt-4" or "claude-3-opus".</p>
+
+            <h4>Routing</h4>
+            <p>The gateway classifies the request complexity (low/mid/high) and finds all provider models that match both the logical name and tier.</p>
+
+            <h4>Selection</h4>
+            <p>The router scores each candidate based on cost, latency, error rate, and health status, then selects the best option.</p>
+
+            <h4>Example</h4>
+            <pre><code>Request: model="gpt-4", complexity="high"
+Candidates:
+  - openai-prod: gpt-4 (high tier)
+  - openai-backup: gpt-4 (high tier)
+Selected: openai-prod (lower cost, better health)</code></pre>
+        </article>
+    </details>
+</section>
+{% endblock %}

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}{% if provider %}Edit Provider{% else %}Add Provider{% endif %}{% endblock %}
+
+{% block content %}
+<h1>{% if provider %}Edit Provider: {{ provider.id }}{% else %}Add New Provider{% endif %}</h1>
+
+<form hx-post="/admin/api/providers{% if provider %}/{{ provider.id }}{% endif %}"
+      hx-target="#form-container"
+      hx-swap="outerHTML">
+    <div id="form-container">
+        <!-- Provider ID (only for new providers) -->
+        {% if not provider %}
+        <label for="provider_id">
+            Provider ID
+            <input type="text" id="provider_id" name="provider_id" required
+                   pattern="[a-zA-Z0-9_-]+"
+                   placeholder="my-provider-1">
+            <small>Unique identifier (alphanumeric, dashes, underscores)</small>
+        </label>
+        {% endif %}
+
+        <!-- Provider Type -->
+        <label for="provider_type">
+            Provider Type
+            <select id="provider_type" name="provider_type" required
+                    hx-get="/admin/providers/form-fields"
+                    hx-target="#provider-fields"
+                    hx-swap="innerHTML"
+                    {% if provider %}disabled{% endif %}>
+                <option value="">Select provider type...</option>
+                <option value="openai" {% if provider and provider.type == 'openai' %}selected{% endif %}>OpenAI</option>
+                <option value="anthropic" {% if provider and provider.type == 'anthropic' %}selected{% endif %}>Anthropic</option>
+                <option value="bedrock" {% if provider and provider.type == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
+                <option value="ollama" {% if provider and provider.type == 'ollama' %}selected{% endif %}>Ollama</option>
+                <option value="internal" {% if provider and provider.type == 'internal' %}selected{% endif %}>Internal OpenAI-compatible</option>
+            </select>
+        </label>
+
+        <!-- Dynamic fields based on provider type -->
+        <div id="provider-fields">
+            {% if provider %}
+                {% include 'provider_fields/' + provider.type + '.html' %}
+            {% endif %}
+        </div>
+
+        <!-- Common fields -->
+        <section>
+            <h3>General Settings</h3>
+
+            <label>
+                <input type="checkbox" name="enabled" {% if not provider or provider.enabled %}checked{% endif %}>
+                Enable this provider
+            </label>
+
+            <label for="priority">
+                Priority
+                <input type="number" id="priority" name="priority"
+                       value="{{ provider.priority if provider else 100 }}"
+                       min="0" max="1000">
+                <small>Higher priority providers are preferred (0-1000)</small>
+            </label>
+
+            <label for="timeout">
+                Request Timeout (seconds)
+                <input type="number" id="timeout" name="timeout"
+                       value="{{ provider.timeout if provider else 30 }}"
+                       min="1" max="300">
+                <small>Maximum time to wait for responses (1-300 seconds)</small>
+            </label>
+        </section>
+
+        <!-- Model Configuration -->
+        <section>
+            <h3>Model Configuration</h3>
+
+            <div id="models-list">
+                {% if provider and provider.models %}
+                    {% for model in provider.models %}
+                    <fieldset class="model-entry">
+                        <legend>Model {{ loop.index }}</legend>
+
+                        <label>
+                            Logical Model Name
+                            <input type="text" name="models[{{ loop.index0 }}][logical_name]"
+                                   value="{{ model.logical_name }}" required>
+                        </label>
+
+                        <label>
+                            Provider Model ID
+                            <input type="text" name="models[{{ loop.index0 }}][provider_model]"
+                                   value="{{ model.provider_model }}" required>
+                        </label>
+
+                        <label>
+                            Tier
+                            <select name="models[{{ loop.index0 }}][tier]" required>
+                                <option value="low" {% if model.tier == 'low' %}selected{% endif %}>Low</option>
+                                <option value="mid" {% if model.tier == 'mid' %}selected{% endif %}>Mid</option>
+                                <option value="high" {% if model.tier == 'high' %}selected{% endif %}>High</option>
+                            </select>
+                        </label>
+
+                        <button type="button" class="remove-model secondary outline">Remove</button>
+                    </fieldset>
+                    {% endfor %}
+                {% else %}
+                    <p>No models configured. Add models below.</p>
+                {% endif %}
+            </div>
+
+            <button type="button" id="add-model" class="secondary">Add Model</button>
+        </section>
+
+        <div class="button-group">
+            <button type="submit">{% if provider %}Update{% else %}Create{% endif %} Provider</button>
+            <a href="/admin/providers" role="button" class="secondary outline">Cancel</a>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Dynamic model addition
+let modelCount = {{ provider.models | length if provider and provider.models else 0 }};
+
+document.getElementById('add-model').addEventListener('click', function() {
+    const modelsList = document.getElementById('models-list');
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'model-entry';
+    fieldset.innerHTML = `
+        <legend>Model ${modelCount + 1}</legend>
+        <label>
+            Logical Model Name
+            <input type="text" name="models[${modelCount}][logical_name]" required>
+        </label>
+        <label>
+            Provider Model ID
+            <input type="text" name="models[${modelCount}][provider_model]" required>
+        </label>
+        <label>
+            Tier
+            <select name="models[${modelCount}][tier]" required>
+                <option value="low">Low</option>
+                <option value="mid" selected>Mid</option>
+                <option value="high">High</option>
+            </select>
+        </label>
+        <button type="button" class="remove-model secondary outline">Remove</button>
+    `;
+    modelsList.appendChild(fieldset);
+    modelCount++;
+
+    // Add remove handler
+    fieldset.querySelector('.remove-model').addEventListener('click', function() {
+        fieldset.remove();
+    });
+});
+
+// Remove model handlers for existing models
+document.querySelectorAll('.remove-model').forEach(button => {
+    button.addEventListener('click', function() {
+        this.closest('.model-entry').remove();
+    });
+});
+</script>
+{% endblock %}

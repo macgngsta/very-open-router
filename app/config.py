@@ -1,0 +1,55 @@
+"""Configuration management for LLM Gateway."""
+import os
+from typing import Optional
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    # Database
+    database_path: str = "/data/router.sqlite"
+
+    # Health check settings
+    health_check_interval: float = 1.0
+    health_check_timeout: float = 0.6
+
+    # OpenAI
+    openai_api_key: Optional[str] = None
+    openai_base_url: str = "https://api.openai.com/v1"
+
+    # Anthropic
+    anthropic_api_key: Optional[str] = None
+    anthropic_base_url: str = "https://api.anthropic.com"
+
+    # AWS Bedrock
+    aws_region: str = "us-east-1"
+    aws_access_key_id: Optional[str] = None
+    aws_secret_access_key: Optional[str] = None
+
+    # Ollama
+    ollama_base_url: str = "http://localhost:11434"
+
+    # Internal endpoint
+    internal_base_url: Optional[str] = None
+    internal_api_key: Optional[str] = None
+
+    # Routing settings
+    classifier_model: str = "llama3.2:3b"
+    classifier_enabled: bool = True
+
+    # Logging
+    log_level: str = "INFO"
+
+    # Admin authentication
+    router_admin_token: Optional[str] = None
+    router_cookie_secret: Optional[str] = None
+
+    class Config:
+        env_file = ".env"
+        env_file_encoding = "utf-8"
+        case_sensitive = False
+
+
+# Global settings instance
+settings = Settings()
