@@ -29,8 +29,8 @@ from app import db
 
 logger = logging.getLogger(__name__)
 
-# Create API router
-api_router = APIRouter(prefix="/admin/api", tags=["admin-api"])
+# Create API router (prefix added in main.py when including)
+api_router = APIRouter(tags=["admin-api"])
 
 
 # ============================================================================
@@ -780,3 +780,7 @@ async def get_requests(
         requests = [r for r in requests if r.get('routed_provider_id') == provider_id]
 
     return {"requests": requests}
+
+
+# Export router for compatibility with main.py imports
+router = api_router
