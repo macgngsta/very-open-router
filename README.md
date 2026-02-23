@@ -1,10 +1,12 @@
-# LLM Gateway
+# Very Open Router
 
-An intelligent HTTP gateway that routes LLM requests across multiple providers (OpenAI, Anthropic, AWS Bedrock, Ollama, and internal endpoints) with automatic complexity classification, health monitoring, and cost optimization.
+An intelligent HTTP gateway that routes LLM requests across multiple providers (OpenAI, Anthropic, AWS Bedrock, Ollama, and internal endpoints) with automatic complexity classification, health monitoring, cost optimization, and a web-based admin console.
 
 ## Features
 
 - **Multi-Provider Support**: OpenAI, Anthropic, AWS Bedrock, Ollama, and internal OpenAI-compatible endpoints
+- **Admin Console**: Web-based UI for configuration, monitoring, and management (v0.1+)
+- **Hot-Reload Configuration**: Database-driven config with 2-second reload (no restarts needed)
 - **Dual Ingress**: Accepts both OpenAI Chat Completions and Anthropic Messages API formats
 - **Intelligent Routing**: Automatic complexity classification (heuristics + optional Ollama) with tier-based routing
 - **Health Monitoring**: Continuous health checks (1s interval) with SQLite persistence
@@ -14,9 +16,11 @@ An intelligent HTTP gateway that routes LLM requests across multiple providers (
 
 ## Quick Start
 
+**For detailed setup instructions, see [GETTING_STARTED.md](GETTING_STARTED.md)**
+
 ### Prerequisites
 
-- Docker (recommended) or Python 3.12+
+- Docker (recommended) or Python 3.9+
 - API keys for desired providers (OpenAI, Anthropic, AWS)
 - Optional: Ollama for enhanced complexity classification
 
@@ -35,6 +39,10 @@ cp .env.example .env
 
 3. Edit `.env` with your API keys:
 ```bash
+# Admin Console (Required for v0.1+)
+ROUTER_ADMIN_TOKEN=<generate-secure-token>
+ROUTER_COOKIE_SECRET=<generate-secure-secret>
+
 # Required for OpenAI provider
 OPENAI_API_KEY=sk-...
 
@@ -47,6 +55,12 @@ AWS_SECRET_ACCESS_KEY=...
 
 # Optional: Ollama (for complexity classification)
 OLLAMA_BASE_URL=http://host.docker.internal:11434
+```
+
+Generate secure tokens:
+```bash
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"  # For ROUTER_ADMIN_TOKEN
+python3 -c "import secrets; print(secrets.token_hex(32))"      # For ROUTER_COOKIE_SECRET
 ```
 
 4. Build and run:
@@ -65,6 +79,11 @@ docker run -d \
 curl http://localhost:8080/healthz
 ```
 
+6. Access the admin console:
+   - Open **http://localhost:8080/admin** in your browser
+   - Login with your `ROUTER_ADMIN_TOKEN`
+   - Explore the dashboard, configure providers, and monitor requests
+
 ### Local Development
 
 1. Install dependencies:
@@ -78,6 +97,31 @@ pip install -r requirements.txt
 ```bash
 uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
 ```
+
+## Documentation
+
+### Getting Started
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide for v0.1 (10 minutes)
+- **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - One-page cheat sheet
+
+### Admin Console
+- **[docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md)** - Using the admin console
+- **[docs/admin/AUTHENTICATION.md](docs/admin/AUTHENTICATION.md)** - Authentication module details
+- **[docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md)** - Template reference
+
+### Operations & Guides
+- **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment and maintenance
+- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues and solutions
+- **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating from v0 to v0.1
+- **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** - Complete API documentation
+
+### Testing
+- **[docs/TESTING.md](docs/TESTING.md)** - Testing overview and quick start
+- **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** - Comprehensive testing procedures
+
+### Reference
+- **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete system architecture and reference
+- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation details
 
 ## Usage
 
@@ -252,16 +296,36 @@ Lower score = better candidate
 - `POST /v1/messages/count_tokens` - Count tokens
 - `GET /v1/models` - List available models
 
+### Admin Console (v0.1+)
+- `GET /admin` - Admin dashboard (requires authentication)
+- `GET /admin/login` - Login page
+- `POST /admin/login` - Authenticate
+- `POST /admin/logout` - Logout
+- `GET /admin/api/*` - Admin API endpoints (metrics, providers, models, settings)
+
+For complete API documentation, see [docs/API_REFERENCE.md](docs/API_REFERENCE.md).
+
 ## Configuration
+
+### v0.1: Database-Driven Configuration
+
+Very Open Router v0.1 uses database-driven configuration with hot-reload (no restarts needed). Configure the system via:
+
+1. **Admin Console** (Recommended) - Web-based UI at `/admin`
+2. **Admin API** - Programmatic configuration via REST API
+3. **Environment Variables** - Provider credentials and system settings
 
 ### Environment Variables
 
 See `.env.example` for all available options.
 
-**Required (at least one provider):**
-- `OPENAI_API_KEY`
-- `ANTHROPIC_API_KEY`
-- `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`
+**Required:**
+- `ROUTER_ADMIN_TOKEN` - Admin console authentication token
+- `ROUTER_COOKIE_SECRET` - Session cookie signing secret
+- At least one provider API key:
+  - `OPENAI_API_KEY`
+  - `ANTHROPIC_API_KEY`
+  - `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`
 
 **Optional:**
 - `DATABASE_PATH` (default: `/data/router.sqlite`)
@@ -270,20 +334,30 @@ See `.env.example` for all available options.
 - `CLASSIFIER_MODEL` (default: `llama3.2:3b`)
 - `LOG_LEVEL` (default: `INFO`)
 
-### Future: YAML Configuration
-
-See `config.example.yaml` for the planned YAML-based configuration structure (not yet implemented in v0).
+For detailed configuration options, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Monitoring
 
-### View Health Status
+### Admin Console Dashboard (Recommended)
 
+Access the web-based dashboard at **http://localhost:8080/admin**
+
+Features:
+- Real-time metrics (request count, success rate, latency P50/P95)
+- Provider health status (auto-refreshes every 10 seconds)
+- Top models usage statistics
+- Recent errors with details
+- Request logs with filtering
+- Configuration management
+
+### Command-Line Monitoring
+
+**View Health Status:**
 ```bash
 curl http://localhost:8080/health/strategies
 ```
 
-### Query Request Logs
-
+**Query Request Logs:**
 ```bash
 sqlite3 data/router.sqlite
 
@@ -307,52 +381,61 @@ WHERE started_at > (strftime('%s', 'now') - 3600) * 1000
 GROUP BY routed_provider_id;
 ```
 
+For detailed monitoring setup, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ## Troubleshooting
+
+**For comprehensive troubleshooting, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)**
+
+### Quick Diagnostics
+
+Run the pre-flight check script:
+```bash
+python3 quick_test.py
+```
 
 ### Gateway won't start
 
 Check logs:
 ```bash
 docker logs llm-gateway
+# or for local development:
+# Check console output
 ```
 
 Common issues:
-- Missing API keys
+- Missing `ROUTER_ADMIN_TOKEN` or `ROUTER_COOKIE_SECRET` (v0.1+)
+- Missing provider API keys
 - Port 8080 already in use
 - Database permissions
 
 ### Requests failing
 
-1. Check provider health:
+1. Check provider health in admin console: **http://localhost:8080/admin**
+
+2. Or check via API:
 ```bash
 curl http://localhost:8080/health/strategies
 ```
 
-2. Check request logs:
+3. Check request logs in admin console or database:
 ```bash
 sqlite3 data/router.sqlite "SELECT * FROM request_log ORDER BY started_at DESC LIMIT 5;"
 ```
 
-3. Check detailed logs:
+### Admin console not accessible
+
+**Symptom:** `/admin` returns 404
+
+**Solution:**
 ```bash
-docker logs llm-gateway -f
+# Ensure ROUTER_ADMIN_TOKEN is set in .env
+cat .env | grep ROUTER_ADMIN_TOKEN
+
+# Restart server
 ```
 
-### Ollama classifier not working
-
-This is expected and graceful. The gateway will:
-1. Log a warning
-2. Fall back to heuristics only
-3. Default to "mid" tier when uncertain
-
-To fix, ensure Ollama is running and accessible:
-```bash
-# Test Ollama connectivity
-curl http://localhost:11434/api/tags
-
-# If using Docker, use host.docker.internal
-OLLAMA_BASE_URL=http://host.docker.internal:11434
-```
+For more issues and solutions, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Development
 
@@ -375,26 +458,32 @@ pytest
 
 ## Roadmap
 
-### v0.1 (Current)
-- ✅ Multi-provider support
-- ✅ Dual ingress (OpenAI + Anthropic)
-- ✅ Complexity classification
-- ✅ Health monitoring
-- ✅ Request logging
+### v0.1 (Current - Completed)
+- ✅ Multi-provider support (OpenAI, Anthropic, Bedrock, Ollama)
+- ✅ Dual ingress (OpenAI + Anthropic APIs)
+- ✅ Complexity classification with tier-based routing
+- ✅ Health monitoring with SQLite persistence
+- ✅ Request logging and analytics
+- ✅ **Admin Console** - Web-based management UI
+- ✅ **Hot-Reload Configuration** - Database-driven, no restarts
+- ✅ **Provider Management** - Add, edit, toggle providers dynamically
+- ✅ **Real-Time Dashboard** - Metrics, health, errors
+- ✅ **Token-Based Authentication** - Secure admin access
 
 ### v0.2 (Planned)
-- YAML-based configuration
 - Token counting improvements (tiktoken)
 - Enhanced fallback logic
 - Rate limiting
-- API key authentication
+- API key authentication for gateway
+- Custom routing rules
+- Prometheus metrics export
 
 ### v0.3 (Future)
-- Prometheus metrics
-- Admin UI
-- Cost tracking dashboard
-- Custom routing rules
+- Cost tracking dashboard with historical analysis
 - A/B testing support
+- Multi-tenancy support
+- Advanced alerting
+- Performance optimizations
 
 ## License
 

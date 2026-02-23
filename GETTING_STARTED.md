@@ -1,6 +1,6 @@
-# LLM Gateway v0.1 - Quick Start Guide
+# Very Open Router v0.1 - Getting Started
 
-This guide will get you up and running with the new admin console in 5 minutes.
+This is the official quick start guide for Very Open Router. Follow these steps to get up and running with the admin console in under 10 minutes.
 
 ---
 
@@ -431,10 +431,14 @@ All API endpoints require authentication (session cookie).
 
 ## Next Steps
 
-- Read full documentation: `app/admin/README_ADMIN_CONSOLE.md`
-- Explore templates: `app/admin/templates/README.md`
-- Review implementation: `V0.1_IMPLEMENTATION_COMPLETE.md`
-- Check integration: `PHASE_8_INTEGRATION_SUMMARY.md`
+- **Quick Reference**: [QUICK_REFERENCE.md](QUICK_REFERENCE.md) - One-page cheat sheet
+- **Admin Console Guide**: [docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md) - Detailed admin documentation
+- **Admin Templates**: [docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md) - Template reference
+- **Testing Guide**: [docs/TESTING.md](docs/TESTING.md) - How to test the system
+- **Operations**: [docs/OPERATIONS.md](docs/OPERATIONS.md) - Production deployment guide
+- **Troubleshooting**: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) - Common issues and solutions
+- **Knowledge Base**: [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md) - Complete system reference
+- **Implementation Details**: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) - v0.1 implementation summary
 
 ---
 
@@ -442,8 +446,9 @@ All API endpoints require authentication (session cookie).
 
 For issues or questions:
 - Check troubleshooting section above
+- See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for comprehensive troubleshooting
 - Review log files for error details
-- Consult comprehensive documentation in `app/admin/`
+- Consult [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md) for complete reference
 
 ---
 

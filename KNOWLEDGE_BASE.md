@@ -1,11 +1,11 @@
-# LLM Gateway - Complete Knowledge Base
+# Very Open Router - Complete Knowledge Base
 
-**Project:** Very Open Router (LLM Gateway)
+**Project:** Very Open Router
 **Versions:** v0 (base) → v0.1 (admin console)
 **Created:** February 2026
 **Status:** Production Ready
 
-This document captures all architectural decisions, implementation patterns, and learnings from building the LLM Gateway from scratch through v0.1.
+This document captures all architectural decisions, implementation patterns, and learnings from building Very Open Router from scratch through v0.1.
 
 ---
 
@@ -22,6 +22,7 @@ This document captures all architectural decisions, implementation patterns, and
 9. [Performance Characteristics](#performance-characteristics)
 10. [Production Lessons](#production-lessons)
 11. [Future Roadmap](#future-roadmap)
+12. [Documentation Resources](#documentation-resources)
 
 ---
 
@@ -1110,7 +1111,7 @@ async def init_db():
 - **When:** After starting server
 - **Output:** Pass/fail for 10 critical tests
 
-**3. TESTING_GUIDE.md**
+**3. [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)**
 - **Type:** Manual test procedures
 - **Speed:** 30-60 minutes (comprehensive)
 - **Coverage:** 20 testing phases covering all features
@@ -1538,9 +1539,40 @@ find /backup -name "router-*.sqlite" -mtime +30 -delete
 
 ---
 
+## Documentation Resources
+
+For specific topics, refer to these companion documents:
+
+### Getting Started
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 minutes)
+- **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - One-page cheat sheet
+- **[README.md](README.md)** - Project overview
+
+### Admin Console
+- **[docs/admin/README.md](docs/admin/README.md)** - Admin documentation index
+- **[docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md)** - Using the admin console
+- **[docs/admin/AUTHENTICATION.md](docs/admin/AUTHENTICATION.md)** - Authentication module details
+- **[docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md)** - Template reference
+
+### Operations
+- **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment and maintenance
+- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues and solutions
+- **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating from v0 to v0.1
+- **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** - Complete API documentation
+
+### Testing
+- **[docs/TESTING.md](docs/TESTING.md)** - Testing overview and quick start
+- **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** - Comprehensive testing procedures
+
+### Implementation
+- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation summary
+- **KNOWLEDGE_BASE.md** (this document) - Complete architecture reference
+
+---
+
 ## Conclusion
 
-The LLM Gateway project demonstrates that you can build production-ready infrastructure with:
+The Very Open Router project demonstrates that you can build production-ready infrastructure with:
 - Clean architecture
 - Pragmatic technology choices
 - Incremental development (v0 → v0.1)
@@ -1556,7 +1588,7 @@ The LLM Gateway project demonstrates that you can build production-ready infrast
 4. Comprehensive testing approach
 5. Documentation as you go
 
-This knowledge base should enable anyone to understand, maintain, and extend the LLM Gateway. 🚀
+This knowledge base should enable anyone to understand, maintain, and extend Very Open Router. 🚀
 
 ---
 

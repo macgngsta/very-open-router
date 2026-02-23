@@ -1,6 +1,6 @@
-# LLM Gateway - Quick Reference
+# Very Open Router - Quick Reference
 
-One-page reference for the most important information.
+One-page reference for the most important information about v0.1.
 
 ---
 
@@ -197,13 +197,30 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 
 ## 📚 Documentation Map
 
+**Main Documentation:**
 - **QUICK_REFERENCE.md** (this) - One-page overview
-- **KNOWLEDGE_BASE.md** - Complete deep dive (11 sections)
-- **TESTING_README.md** - Testing quick start
-- **TESTING_GUIDE.md** - 20-phase comprehensive testing
-- **QUICKSTART_V0.1.md** - 5-minute quick start
-- **V0.1_IMPLEMENTATION_COMPLETE.md** - Implementation summary
-- **app/admin/README_ADMIN_CONSOLE.md** - Admin console user guide
+- **[README.md](README.md)** - Project overview and quick start
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 min)
+- **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete deep dive (11 sections)
+
+**Admin Console:**
+- **[docs/admin/README.md](docs/admin/README.md)** - Admin docs index
+- **[docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md)** - Using the admin console
+- **[docs/admin/AUTHENTICATION.md](docs/admin/AUTHENTICATION.md)** - Auth module details
+- **[docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md)** - Template reference
+
+**Operational Guides:**
+- **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment & maintenance
+- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues & solutions
+- **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating from v0 to v0.1
+- **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** - Complete API documentation
+
+**Testing:**
+- **[docs/TESTING.md](docs/TESTING.md)** - Testing quick start
+- **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** - 20-phase comprehensive testing
+
+**Reference:**
+- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation summary
 
 ---
 
