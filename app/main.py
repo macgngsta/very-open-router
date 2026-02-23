@@ -123,7 +123,7 @@ if settings.router_admin_token:
     from app.admin.web_routes import router as admin_web_router
 
     app.include_router(admin_api_router, prefix="/admin/api", tags=["Admin API"])
-    app.include_router(admin_web_router, prefix="/admin", tags=["Admin Web"])
+    app.include_router(admin_web_router, tags=["Admin Web"])  # Routes already include /admin prefix
     logger.info("Admin console enabled at /admin")
 
     # Mount static files for admin console
