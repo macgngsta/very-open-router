@@ -8,11 +8,15 @@ An intelligent HTTP gateway that routes LLM requests across multiple providers (
 - **Admin Console**: Web-based UI for configuration, monitoring, and management (v0.1+)
 - **Hot-Reload Configuration**: Database-driven config with 2-second reload (no restarts needed)
 - **Dual Ingress**: Accepts both OpenAI Chat Completions and Anthropic Messages API formats
-- **Intelligent Routing**: Automatic complexity classification (heuristics + optional Ollama) with tier-based routing
+- **v0.2 Advanced Routing**: Three routing modes with per-request/per-ingress/global configuration
+  - **Smart Mode**: Intelligent tier-based routing with optional complexity classification
+  - **Failover Mode**: Priority-ordered provider chains with automatic retry
+  - **Passthrough Mode**: Direct provider routing for specific use cases
 - **Health Monitoring**: Continuous health checks (1s interval) with SQLite persistence
 - **Cost Optimization**: Score-based provider selection considering cost, latency, error rate, and health
 - **Streaming Support**: Full streaming for both OpenAI (SSE) and Anthropic (SSE with typed events) formats
-- **Request Logging**: Comprehensive SQLite logging for analytics and debugging
+- **Request Logging**: Comprehensive SQLite logging with v0.2 routing metadata
+- **Comprehensive Testing**: 36 unit/integration tests + end-to-end validation
 
 ## Quick Start
 
@@ -87,6 +91,20 @@ curl http://localhost:8080/healthz
 ### Local Development
 
 1. Install dependencies:
+
+**Option A: Using uv (faster, recommended)**
+```bash
+# Install uv if you haven't already
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Or: pip install uv
+
+# Create virtual environment and install dependencies
+uv venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
+```
+
+**Option B: Using pip (traditional)**
 ```bash
 pip install -r requirements.txt
 ```
@@ -95,7 +113,7 @@ pip install -r requirements.txt
 
 3. Run the server:
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
+uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 ```
 
 ## Documentation
@@ -185,21 +203,28 @@ with client.messages.stream(
         print(text, end="")
 ```
 
-### Model Selection
+### Model Selection (v0.2)
 
-You can use `"auto"` to let the gateway automatically select the best provider, or specify a model:
+You can use tier names, logical models, or let the gateway auto-select:
 
 ```python
-# Auto-select (recommended)
+# Explicit tier routing (v0.2) - recommended for predictable costs
+model="low"   # Routes to smallest/cheapest models (e.g., gemma3:270m)
+model="mid"   # Routes to medium models (e.g., gemma3:1b, qwen3:0.6b)
+model="high"  # Routes to largest models (e.g., llama3.2, gpt-4, claude-3-opus)
+
+# Auto-select (uses default logical model for ingress protocol)
 model="auto"
 
-# Force a specific model
+# Specific model names fall back to default logical model
 model="gpt-4o"
 model="claude-3-5-sonnet-20241022"
-
-# Force a tier (header override - not yet implemented in v0)
-# Will route to best provider in that tier
 ```
+
+**Routing behavior:**
+- **Smart mode**: Tier → scored candidate selection
+- **Failover mode**: Tier → priority-ordered chain
+- **Passthrough mode**: Direct provider (ignores tier)
 
 ### Token Counting (Anthropic)
 
@@ -215,43 +240,74 @@ curl -X POST http://localhost:8080/v1/messages/count_tokens \
 
 ## Architecture
 
-### Request Flow
+### Request Flow (v0.2)
 
 ```
 Client (OpenAI/Anthropic)
   → Gateway Ingress (normalize to canonical format)
-  → Complexity Classifier (heuristics + optional Ollama)
-  → Router (tier selection + candidate scoring)
+  → Mode Selector (per-request → per-ingress → global)
+  → Routing Mode:
+     ├─ Smart: Classifier → Tier Selection → Scored Candidates
+     ├─ Failover: Logical Model → Priority-Ordered Chain
+     └─ Passthrough: Direct Provider Selection
   → Provider Adapter (OpenAI/Anthropic/Bedrock/Internal/Ollama)
   → Upstream LLM
+  → Response + Logging (with v0.2 metadata)
 ```
 
-### Complexity Classification
+### v0.2 Routing Modes
 
-**Stage A: Heuristics (always runs)**
-- Token count estimation
-- Message count
-- Tool usage detection
-- Keyword analysis
+**Smart Mode** (default)
+- Automatic complexity classification (explicit tier or classifier)
+- Tier-based candidate selection (low/mid/high)
+- Score-based provider selection (cost, latency, error rate, health)
+- Intelligent fallback when classifier unavailable
 
-**Stage B: Ollama (runs if confidence < 0.7)**
-- Uses local Ollama model for classification
-- Fallback: defaults to "mid" tier
+**Failover Mode**
+- Priority-ordered provider chains
+- Automatic retry on retryable errors (429, 5xx, network issues)
+- Configurable per-attempt timeouts and max attempts
+- Health-aware chain building
+
+**Passthrough Mode**
+- Direct provider routing (bypass intelligence)
+- Optional model name mapping
+- Per-ingress provider configuration
+- Useful for dedicated deployments
+
+**Mode Precedence:** Per-request override → Per-ingress setting → Global default
+
+### Complexity Classification (Smart Mode)
+
+**Explicit Tier Requests:**
+- Client sends model="low", "mid", or "high"
+- Classifier skipped, direct tier mapping
+- Fast path for known complexity
+
+**Auto Classification:**
+- **Stage A: Heuristics** (fast, always runs)
+  - Token count estimation
+  - Message count and history length
+  - Tool usage detection
+  - Keyword analysis
+- **Stage B: Ollama Classifier** (optional, if confidence < 0.7)
+  - Uses local Ollama model for classification
+  - Fallback: defaults to "mid" tier
 
 **Tiers:**
-- **Low**: Simple tasks (summaries, lists, basic questions)
-- **Mid**: Standard tasks (explanations, code writing)
-- **High**: Complex tasks (research, detailed analysis, architecture)
+- **Low**: Simple tasks (summaries, lists, basic questions) → small models
+- **Mid**: Standard tasks (explanations, code writing) → medium models
+- **High**: Complex tasks (research, detailed analysis) → large models
 
-### Provider Scoring
+### Provider Scoring (Smart Mode)
 
 Lower score = better candidate
 
 **Components:**
-- Cost (40%): Cost per 1k tokens
+- Cost (50%): Cost per 1k tokens
 - Latency (30%): Recent average latency
 - Error Rate (20%): Failure rate in last hour
-- Health (10%): Current health status
+- Health penalty: 1000 added if unhealthy
 
 ### Health Checks
 
@@ -274,11 +330,20 @@ Lower score = better candidate
 - provider_id, ok, latency_ms, checked_at, error_message
 
 ### `request_log` (all requests)
+**v0.1 fields:**
 - request_id, started_at, ended_at, ingress_protocol
 - requested_model, routed_provider_id, routed_model_id, tier
 - stream, prompt_tokens_est, completion_tokens_est
 - provider_prompt_tokens, provider_completion_tokens
 - status, error_type, error_message
+
+**v0.2 fields (routing metadata):**
+- routing_mode (smart/failover/passthrough)
+- logical_model (resolved logical model name)
+- final_provider_id, final_provider_model_id (actual endpoint used)
+- attempt_count (number of provider attempts)
+- attempts_json (detailed attempt history for failover)
+- classification_json (classifier metadata: tier, confidence, used_classifier, explicit_tier)
 
 ## API Endpoints
 
@@ -439,26 +504,58 @@ For more issues and solutions, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTIN
 
 ## Development
 
-### Run Tests (future)
+### Run Tests
 
+**Unit and Integration Tests (36 tests):**
 ```bash
-pytest
+# All routing tests
+pytest tests/test_routing*.py -v
+
+# Specific test suites
+pytest tests/test_routing_modes.py -v       # Mode detection (5 tests)
+pytest tests/test_routing_smart.py -v       # Smart routing (7 tests)
+pytest tests/test_routing_failover.py -v    # Failover routing (10 tests)
+pytest tests/test_routing_passthrough.py -v # Passthrough routing (8 tests)
+pytest tests/test_routing_integration.py -v # Integration tests (6 tests)
+
+# With coverage
+pytest tests/test_routing*.py --cov=app.routing --cov-report=html
 ```
+
+**End-to-End Tests:**
+```bash
+# Start server first
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# Run E2E tests
+python test_e2e.py
+```
+
+See [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) for comprehensive testing procedures.
 
 ### Code Structure
 
 - `app/main.py` - FastAPI application
 - `app/config.py` - Configuration management
+- `app/config_manager.py` - v0.2 configuration snapshot system
 - `app/db.py` - Database operations
 - `app/health.py` - Health check probes
 - `app/models/` - Pydantic models (canonical, OpenAI, Anthropic)
 - `app/providers/` - Provider adapters
-- `app/routing/` - Classification and routing logic
+- `app/routing/` - v0.2 routing system
+  - `modes.py` - Mode detection and defaults
+  - `smart_routing.py` - Smart mode implementation
+  - `failover.py` - Failover mode implementation
+  - `passthrough.py` - Passthrough mode implementation
+  - `router.py` - Main routing orchestration
+  - `executor.py` - Request execution with retry logic
 - `app/api/` - API route handlers
+- `app/admin/` - Admin console (web routes, API routes, templates)
+- `tests/` - Test suite (36 tests for v0.2 routing)
 
 ## Roadmap
 
-### v0.1 (Current - Completed)
+### v0.1 (Completed)
 - ✅ Multi-provider support (OpenAI, Anthropic, Bedrock, Ollama)
 - ✅ Dual ingress (OpenAI + Anthropic APIs)
 - ✅ Complexity classification with tier-based routing
@@ -470,20 +567,33 @@ pytest
 - ✅ **Real-Time Dashboard** - Metrics, health, errors
 - ✅ **Token-Based Authentication** - Secure admin access
 
-### v0.2 (Planned)
-- Token counting improvements (tiktoken)
-- Enhanced fallback logic
-- Rate limiting
-- API key authentication for gateway
-- Custom routing rules
-- Prometheus metrics export
+### v0.2 (Completed - 2026-02-23)
+- ✅ **Three Routing Modes** - Smart, Failover, Passthrough
+- ✅ **Mode Configuration** - Per-request, per-ingress, global levels
+- ✅ **Smart Routing** - Tier-based with classifier integration
+- ✅ **Failover Routing** - Priority chains with automatic retry
+- ✅ **Passthrough Routing** - Direct provider selection
+- ✅ **Enhanced Database Schema** - v0.2 routing metadata fields
+- ✅ **Comprehensive Testing** - 36 unit/integration tests
+- ✅ **End-to-End Validation** - Live request testing
+- ✅ **Admin Routing UI** - Routing configuration page
+- ✅ **Dashboard Metrics** - v0.2 routing mode statistics
 
-### v0.3 (Future)
+### v0.3 (Planned)
+- Token counting improvements (tiktoken)
+- Rate limiting per client/API key
+- API key authentication for gateway
+- Custom routing rules engine
+- Prometheus metrics export
+- Streaming support for v0.2 routing
 - Cost tracking dashboard with historical analysis
+
+### v0.4 (Future)
 - A/B testing support
 - Multi-tenancy support
 - Advanced alerting
 - Performance optimizations
+- Load balancing across regions
 
 ## License
 
