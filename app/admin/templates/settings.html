@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<h1>Gateway Settings</h1>
+
+<form hx-post="/admin/api/settings" hx-swap="outerHTML" hx-target="#settings-form">
+    <div id="settings-form">
+        <!-- Health Check Settings -->
+        <section>
+            <h2>Health Checks</h2>
+
+            <label for="health_check_interval">
+                Health Check Interval (seconds)
+                <input type="number" id="health_check_interval" name="health_check_interval"
+                       value="{{ config.health_check_interval or 1 }}" min="1" max="300" required>
+                <small>How often to check provider health (1-300 seconds)</small>
+            </label>
+
+            <label for="health_check_timeout">
+                Health Check Timeout (seconds)
+                <input type="number" id="health_check_timeout" name="health_check_timeout"
+                       value="{{ config.health_check_timeout or 10 }}" min="1" max="60" required>
+                <small>Maximum time to wait for health check response (1-60 seconds)</small>
+            </label>
+        </section>
+
+        <!-- Routing Settings -->
+        <section>
+            <h2>Routing Configuration</h2>
+
+            <fieldset>
+                <legend>Scoring Weights</legend>
+
+                <label for="weight_cost">
+                    Cost Weight
+                    <input type="number" id="weight_cost" name="weight_cost"
+                           value="{{ config.scoring_weights.cost or 40 }}" min="0" max="100" step="1" required>
+                    <small>Weight for cost optimization (0-100)</small>
+                </label>
+
+                <label for="weight_latency">
+                    Latency Weight
+                    <input type="number" id="weight_latency" name="weight_latency"
+                           value="{{ config.scoring_weights.latency or 30 }}" min="0" max="100" step="1" required>
+                    <small>Weight for latency optimization (0-100)</small>
+                </label>
+
+                <label for="weight_error_rate">
+                    Error Rate Weight
+                    <input type="number" id="weight_error_rate" name="weight_error_rate"
+                           value="{{ config.scoring_weights.error_rate or 20 }}" min="0" max="100" step="1" required>
+                    <small>Weight for error rate consideration (0-100)</small>
+                </label>
+
+                <label for="weight_health">
+                    Health Weight
+                    <input type="number" id="weight_health" name="weight_health"
+                           value="{{ config.scoring_weights.health or 10 }}" min="0" max="100" step="1" required>
+                    <small>Weight for health status (0-100)</small>
+                </label>
+            </fieldset>
+        </section>
+
+        <!-- Classifier Settings -->
+        <section>
+            <h2>Complexity Classifier</h2>
+
+            <label>
+                <input type="checkbox" id="use_classifier" name="use_classifier"
+                       {% if config.classifier_enabled %}checked{% endif %}>
+                Enable Ollama-based classifier
+                <small>Use Ollama for advanced complexity classification (requires Ollama setup)</small>
+            </label>
+
+            <label for="classifier_model">
+                Classifier Model
+                <input type="text" id="classifier_model" name="classifier_model"
+                       value="{{ config.classifier_model or 'llama2' }}"
+                       placeholder="llama2">
+                <small>Ollama model to use for classification</small>
+            </label>
+
+            <label for="default_tier">
+                Default Tier (when classifier unavailable)
+                <select id="default_tier" name="default_tier" required>
+                    <option value="low" {% if config.default_tier == 'low' %}selected{% endif %}>Low</option>
+                    <option value="mid" {% if config.default_tier == 'mid' %}selected{% endif %}>Mid</option>
+                    <option value="high" {% if config.default_tier == 'high' %}selected{% endif %}>High</option>
+                </select>
+                <small>Fallback tier when classifier is unavailable</small>
+            </label>
+        </section>
+
+        <!-- Request Logging -->
+        <section>
+            <h2>Request Logging</h2>
+
+            <label>
+                <input type="checkbox" id="log_requests" name="log_requests"
+                       {% if config.log_requests %}checked{% endif %}>
+                Log all requests
+                <small>Store request details in database for analytics</small>
+            </label>
+
+            <label>
+                <input type="checkbox" id="log_request_bodies" name="log_request_bodies"
+                       {% if config.log_request_bodies %}checked{% endif %}>
+                Log request bodies
+                <small>Include full request/response bodies in logs (may contain sensitive data)</small>
+            </label>
+
+            <label for="log_retention_days">
+                Log Retention (days)
+                <input type="number" id="log_retention_days" name="log_retention_days"
+                       value="{{ config.log_retention_days or 30 }}" min="1" max="365" required>
+                <small>How long to keep request logs (1-365 days)</small>
+            </label>
+        </section>
+
+        <button type="submit">Save Settings</button>
+    </div>
+</form>
+
+<div id="settings-status" style="margin-top: 1rem;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Show success/error messages
+document.body.addEventListener('htmx:afterSwap', function(event) {
+    if (event.detail.target.id === 'settings-form') {
+        const statusDiv = document.getElementById('settings-status');
+        statusDiv.innerHTML = '<article class="success"><p>Settings saved successfully!</p></article>';
+        setTimeout(() => statusDiv.innerHTML = '', 3000);
+    }
+});
+
+// Handle errors
+document.body.addEventListener('htmx:responseError', function(event) {
+    const statusDiv = document.getElementById('settings-status');
+    statusDiv.innerHTML = '<article class="error"><p>Failed to save settings. Please try again.</p></article>';
+});
+</script>
+{% endblock %}

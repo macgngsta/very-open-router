@@ -1,0 +1,116 @@
+# LLM Gateway Configuration Example
+# For v0, most settings are still configured via environment variables (.env)
+# This file shows the future YAML-based configuration structure
+
+# Database settings
+database:
+  path: /data/router.sqlite
+  wal_mode: true
+
+# Health check settings
+health:
+  interval_seconds: 1
+  timeout_seconds: 0.6
+
+# Provider configurations
+providers:
+  openai:
+    enabled: true
+    base_url: https://api.openai.com/v1
+    api_key: ${OPENAI_API_KEY}
+    models:
+      gpt-4o:
+        tier: high
+        cost_per_1k_tokens: 0.005
+        max_tokens: 128000
+      gpt-4o-mini:
+        tier: mid
+        cost_per_1k_tokens: 0.00015
+        max_tokens: 128000
+      gpt-3.5-turbo:
+        tier: low
+        cost_per_1k_tokens: 0.0005
+        max_tokens: 16384
+
+  anthropic:
+    enabled: true
+    base_url: https://api.anthropic.com
+    api_key: ${ANTHROPIC_API_KEY}
+    models:
+      claude-3-opus-20240229:
+        tier: high
+        cost_per_1k_tokens: 0.015
+        max_tokens: 200000
+      claude-3-5-sonnet-20241022:
+        tier: mid
+        cost_per_1k_tokens: 0.003
+        max_tokens: 200000
+      claude-3-haiku-20240307:
+        tier: low
+        cost_per_1k_tokens: 0.00025
+        max_tokens: 200000
+
+  bedrock:
+    enabled: false
+    region: us-east-1
+    aws_access_key_id: ${AWS_ACCESS_KEY_ID}
+    aws_secret_access_key: ${AWS_SECRET_ACCESS_KEY}
+    models:
+      anthropic.claude-3-opus-20240229-v1:0:
+        tier: high
+        cost_per_1k_tokens: 0.015
+      anthropic.claude-3-sonnet-20240229-v1:0:
+        tier: mid
+        cost_per_1k_tokens: 0.003
+
+  ollama:
+    enabled: true
+    base_url: http://localhost:11434
+    models:
+      llama3.2:3b:
+        tier: low
+        cost_per_1k_tokens: 0.0
+      llama3.1:8b:
+        tier: mid
+        cost_per_1k_tokens: 0.0
+
+  internal:
+    enabled: false
+    base_url: ${INTERNAL_BASE_URL}
+    api_key: ${INTERNAL_API_KEY}
+    models:
+      custom-model:
+        tier: mid
+        cost_per_1k_tokens: 0.001
+
+# Routing configuration
+routing:
+  # Complexity classifier settings
+  classifier:
+    enabled: true
+    ollama_model: llama3.2:3b
+    confidence_threshold: 0.7
+
+  # Scoring weights (must sum to 1.0)
+  weights:
+    cost: 0.4
+    latency: 0.3
+    error_rate: 0.2
+    health: 0.1
+
+  # Tier definitions
+  tiers:
+    low:
+      max_cost_per_1k: 0.001
+      target_latency_ms: 500
+    mid:
+      max_cost_per_1k: 0.005
+      target_latency_ms: 1000
+    high:
+      max_cost_per_1k: 0.02
+      target_latency_ms: 2000
+
+# Logging
+logging:
+  level: INFO
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

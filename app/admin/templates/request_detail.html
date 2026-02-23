@@ -1,0 +1,122 @@
+<!-- Request Detail Partial (loaded via HTMX) -->
+<div class="request-detail">
+    <section>
+        <h4>Request Information</h4>
+        <dl>
+            <dt>Request ID</dt>
+            <dd><code>{{ request.request_id }}</code></dd>
+
+            <dt>Started At</dt>
+            <dd>{{ request.started_at | format_timestamp }}</dd>
+
+            <dt>Ended At</dt>
+            <dd>{{ request.ended_at | format_timestamp if request.ended_at else 'N/A' }}</dd>
+
+            <dt>Status</dt>
+            <dd><span class="status-badge status-{{ request.status }}">{{ request.status }}</span></dd>
+
+            <dt>Tier</dt>
+            <dd>
+                {% if request.tier %}
+                <span class="tier-badge tier-{{ request.tier }}">{{ request.tier }}</span>
+                {% else %}
+                N/A
+                {% endif %}
+            </dd>
+
+            <dt>Latency</dt>
+            <dd>
+                {% if request.ended_at and request.started_at %}
+                {{ request.ended_at - request.started_at }}ms
+                {% else %}
+                N/A
+                {% endif %}
+            </dd>
+        </dl>
+    </section>
+
+    <section>
+        <h4>Routing Information</h4>
+        <dl>
+            <dt>Requested Model</dt>
+            <dd><code>{{ request.requested_model or 'N/A' }}</code></dd>
+
+            <dt>Routed Provider</dt>
+            <dd>{{ request.routed_provider_id or 'N/A' }}</dd>
+
+            <dt>Routed Model</dt>
+            <dd><code>{{ request.routed_model_id or 'N/A' }}</code></dd>
+
+            <dt>Fallback Count</dt>
+            <dd>{{ request.fallback_count or 0 }}</dd>
+
+            <dt>Classifier Score</dt>
+            <dd>{{ request.classifier_score or 'N/A' }}</dd>
+        </dl>
+    </section>
+
+    <section>
+        <h4>Token Usage</h4>
+        <dl>
+            <dt>Prompt Tokens (estimated)</dt>
+            <dd>{{ request.prompt_tokens_est or 0 }}</dd>
+
+            <dt>Completion Tokens (estimated)</dt>
+            <dd>{{ request.completion_tokens_est or 0 }}</dd>
+
+            <dt>Provider Prompt Tokens</dt>
+            <dd>{{ request.provider_prompt_tokens or 'N/A' }}</dd>
+
+            <dt>Provider Completion Tokens</dt>
+            <dd>{{ request.provider_completion_tokens or 'N/A' }}</dd>
+
+            <dt>Total</dt>
+            <dd>
+                {% if request.provider_prompt_tokens and request.provider_completion_tokens %}
+                {{ request.provider_prompt_tokens + request.provider_completion_tokens }}
+                {% else %}
+                {{ (request.prompt_tokens_est or 0) + (request.completion_tokens_est or 0) }}
+                {% endif %}
+            </dd>
+        </dl>
+    </section>
+
+    {% if request.error_type or request.error_message %}
+    <section>
+        <h4>Error Details</h4>
+        <dl>
+            <dt>Error Type</dt>
+            <dd><code>{{ request.error_type or 'unknown' }}</code></dd>
+
+            <dt>Error Message</dt>
+            <dd class="error-message" style="max-width: none; white-space: normal;">
+                {{ request.error_message or 'No details available' }}
+            </dd>
+        </dl>
+    </section>
+    {% endif %}
+
+    {% if request.request_body and show_bodies %}
+    <section>
+        <h4>Request Body</h4>
+        <details>
+            <summary>Show request body</summary>
+            <pre><code>{{ request.request_body | tojson(indent=2) }}</code></pre>
+        </details>
+    </section>
+    {% endif %}
+
+    {% if request.response_body and show_bodies %}
+    <section>
+        <h4>Response Body</h4>
+        <details>
+            <summary>Show response body</summary>
+            <pre><code>{{ request.response_body | tojson(indent=2) }}</code></pre>
+        </details>
+    </section>
+    {% endif %}
+
+    <footer>
+        <button type="button" onclick="document.getElementById('request-details-modal').close()">Close</button>
+    </footer>
+</div>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - LLM Gateway</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="stylesheet" href="/admin/static/style.css">
+</head>
+<body>
+    <main class="container">
+        <article class="login-container">
+            <header>
+                <h1>LLM Gateway Admin</h1>
+                <p>Enter your admin token to continue</p>
+            </header>
+
+            {% if error %}
+            <div class="error-message">
+                <p>{{ error }}</p>
+            </div>
+            {% endif %}
+
+            <form action="/admin/login" method="post">
+                <label for="token">
+                    Admin Token
+                    <input
+                        type="password"
+                        id="token"
+                        name="token"
+                        placeholder="Enter your admin token"
+                        required
+                        autocomplete="off"
+                        autofocus>
+                </label>
+
+                <button type="submit">Login</button>
+            </form>
+
+            <footer>
+                <small>Contact your administrator if you need access.</small>
+            </footer>
+        </article>
+    </main>
+</body>
+</html>

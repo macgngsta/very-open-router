@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Provider Health{% endblock %}
+
+{% block content %}
+<h1>Provider Health History</h1>
+
+<!-- Provider Selector -->
+<div class="filter-bar">
+    <label for="provider-select">Select Provider:</label>
+    <select id="provider-select" hx-get="/admin/health" hx-target="#health-content" hx-trigger="change">
+        {% for provider in providers %}
+        <option value="{{ provider.id }}" {% if selected_provider == provider.id %}selected{% endif %}>
+            {{ provider.id }} ({{ provider.type }})
+        </option>
+        {% endfor %}
+    </select>
+
+    <label for="window-select">Time Window:</label>
+    <select id="window-select" hx-get="/admin/health" hx-target="#health-content" hx-trigger="change">
+        <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
+        <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
+        <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
+        <option value="604800000" {% if window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
+    </select>
+</div>
+
+<div id="health-content" hx-get="/admin/health?provider={{ selected_provider }}&window_ms={{ window_ms }}" hx-trigger="every 30s" hx-swap="innerHTML">
+    {% if selected_provider %}
+    <!-- Current Status -->
+    <section>
+        <h2>Current Status</h2>
+        <article class="health-summary">
+            <div class="grid">
+                <div>
+                    <h4>Health Status</h4>
+                    <p>
+                        <span class="status-badge status-{{ current_health.status }} large">
+                            {{ current_health.status or 'unknown' }}
+                        </span>
+                    </p>
+                </div>
+                <div>
+                    <h4>Last Check</h4>
+                    <p>
+                        {% if current_health.last_check %}
+                        <time class="timeago" datetime="{{ current_health.last_check }}">
+                            {{ current_health.last_check | format_timestamp }}
+                        </time>
+                        {% else %}
+                        Never
+                        {% endif %}
+                    </p>
+                </div>
+                <div>
+                    <h4>Uptime</h4>
+                    <p>{{ current_health.uptime_percentage or 0 }}%</p>
+                </div>
+                <div>
+                    <h4>Avg Response Time</h4>
+                    <p>{{ current_health.avg_response_ms or 0 }}ms</p>
+                </div>
+            </div>
+
+            {% if current_health.last_error %}
+            <div class="error-box">
+                <strong>Last Error:</strong>
+                <p>{{ current_health.last_error }}</p>
+            </div>
+            {% endif %}
+        </article>
+    </section>
+
+    <!-- Health Check History -->
+    <section>
+        <h2>Health Check History</h2>
+        <figure>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Latency</th>
+                        <th>Error Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for check in health_checks %}
+                    <tr>
+                        <td>
+                            <time class="timeago" datetime="{{ check.checked_at }}">
+                                {{ check.checked_at | format_timestamp }}
+                            </time>
+                        </td>
+                        <td>
+                            <span class="status-badge status-{{ 'ok' if check.ok else 'error' }}">
+                                {{ 'ok' if check.ok else 'error' }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if check.latency_ms %}
+                            {{ check.latency_ms }}ms
+                            {% else %}
+                            -
+                            {% endif %}
+                        </td>
+                        <td class="error-message">
+                            {{ check.error_message or '-' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </figure>
+    </section>
+
+    <!-- Health Statistics -->
+    <section>
+        <h2>Statistics ({{ window_label }})</h2>
+        <div class="grid">
+            <article class="stat-card">
+                <h4>Total Checks</h4>
+                <p class="stat-value">{{ stats.total_checks }}</p>
+            </article>
+            <article class="stat-card">
+                <h4>Successful</h4>
+                <p class="stat-value">{{ stats.successful_checks }}</p>
+            </article>
+            <article class="stat-card">
+                <h4>Failed</h4>
+                <p class="stat-value">{{ stats.failed_checks }}</p>
+            </article>
+            <article class="stat-card">
+                <h4>Uptime</h4>
+                <p class="stat-value">{{ stats.uptime_percentage }}%</p>
+            </article>
+            <article class="stat-card">
+                <h4>Avg Latency</h4>
+                <p class="stat-value">{{ stats.avg_latency_ms }}ms</p>
+            </article>
+            <article class="stat-card">
+                <h4>P95 Latency</h4>
+                <p class="stat-value">{{ stats.p95_latency_ms }}ms</p>
+            </article>
+        </div>
+    </section>
+
+    <!-- Timeline Visualization (Simple ASCII for now) -->
+    <section>
+        <details>
+            <summary>Health Timeline</summary>
+            <article>
+                <pre class="health-timeline">{{ health_timeline }}</pre>
+                <p><small>✓ = healthy, ✗ = error, - = no data</small></p>
+            </article>
+        </details>
+    </section>
+    {% else %}
+    <p>Select a provider to view health history.</p>
+    {% endif %}
+</div>
+{% endblock %}
