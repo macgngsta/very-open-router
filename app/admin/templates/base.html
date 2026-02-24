@@ -20,6 +20,15 @@
     <nav class="container-fluid">
         <ul>
             <li><strong>Very Open Router Admin</strong></li>
+            <li>
+                <div class="routing-mode-widget"
+                     hx-get="/admin/api/routing/current-mode"
+                     hx-trigger="every 10s"
+                     hx-swap="outerHTML">
+                    <span class="routing-mode-label">Mode:</span>
+                    <span class="routing-mode-value mode-loading">Loading...</span>
+                </div>
+            </li>
         </ul>
         <ul>
             <li><a href="/admin" {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="active"{% endif %}>Dashboard</a></li>

@@ -51,6 +51,12 @@ ROUTER_COOKIE_SECRET=your-generated-secret
 
 ### 1.2 Install Dependencies
 
+**Using uv (faster, recommended):**
+```bash
+uv pip install -r requirements.txt
+```
+
+**Using pip (traditional):**
 ```bash
 pip install -r requirements.txt
 ```
@@ -131,7 +137,7 @@ INFO:     Static files mounted at /admin/static
 ```
 
 **If you see errors:**
-- Missing dependencies → Run `pip install -r requirements.txt`
+- Missing dependencies → Run `uv pip install -r requirements.txt` (or `pip install -r requirements.txt`)
 - Database errors → Check `DATABASE_PATH` directory exists
 - Config errors → Verify `.env` file is correct
 

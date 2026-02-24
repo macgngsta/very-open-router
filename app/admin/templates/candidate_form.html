@@ -19,7 +19,10 @@
                 Provider
                 <select name="provider_id" required>
                     {% for provider in providers %}
-                    <option value="{{ provider.provider_id }}">{{ provider.display_name }}</option>
+                    <option value="{{ provider.provider_id }}"
+                            {% if provider.provider_id == prefill_provider_id %}selected{% endif %}>
+                        {{ provider.display_name }}
+                    </option>
                     {% endfor %}
                 </select>
                 <small>Which provider hosts this model</small>
@@ -27,7 +30,9 @@
 
             <label>
                 Provider Model ID
-                <input type="text" name="provider_model_id" required placeholder="e.g., gpt-4, claude-3-opus-20240229">
+                <input type="text" name="provider_model_id" required
+                       value="{{ prefill_model_id or '' }}"
+                       placeholder="e.g., gpt-4, claude-3-opus-20240229">
                 <small>The exact model ID used by the provider's API</small>
             </label>
 

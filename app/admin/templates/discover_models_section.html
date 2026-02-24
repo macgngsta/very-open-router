@@ -1,0 +1,33 @@
+<details class="discovery-section">
+    <summary><strong>🔍 Discover Models from Providers</strong></summary>
+    <article>
+        <p>Query a provider to see available models, then add them as candidates.</p>
+
+        <form id="discover-form" hx-boost="false">
+            <label>
+                Select Provider
+                <select name="provider_id" id="discover-provider" required>
+                    <option value="">Choose a provider...</option>
+                    {% for provider in providers %}
+                    {% if provider.enabled %}
+                    <option value="{{ provider.provider_id }}">
+                        {{ provider.display_name }} ({{ provider.provider_type }})
+                    </option>
+                    {% endif %}
+                    {% endfor %}
+                </select>
+            </label>
+
+            <button type="button"
+                    hx-get="/admin/api/discover-models"
+                    hx-include="#discover-provider"
+                    hx-target="#discovery-results"
+                    hx-indicator="#discovery-spinner">
+                <span id="discovery-spinner" class="htmx-indicator">⏳ Querying...</span>
+                <span>🔍 Query Models</span>
+            </button>
+        </form>
+
+        <div id="discovery-results"></div>
+    </article>
+</details>

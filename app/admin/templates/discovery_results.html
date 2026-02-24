@@ -1,0 +1,45 @@
+<div class="discovery-results">
+    {% if error %}
+    <article class="error-message">
+        <strong>Error:</strong> {{ error }}
+    </article>
+    {% elif models %}
+    <p><strong>Found {{ models|length }} models from {{ provider.display_name }}</strong></p>
+    <table>
+        <thead>
+            <tr>
+                <th>Model ID</th>
+                <th>Details</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for model in models[:50] %}
+            <tr>
+                <td><code>{{ model.id }}</code></td>
+                <td>
+                    {% if model.owned_by %}
+                    <small>Owner: {{ model.owned_by }}</small>
+                    {% elif model.size %}
+                    <small>Size: {{ "%.2f"|format(model.size / (1024**3)) }} GB</small>
+                    {% elif model.provider_name %}
+                    <small>Provider: {{ model.provider_name }}</small>
+                    {% endif %}
+                </td>
+                <td>
+                    <button class="small"
+                            onclick="window.location.href='/admin/models/candidates/new?provider_id={{ provider.provider_id }}&model_id={{ model.id }}'">
+                        ➕ Add as Candidate
+                    </button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if models|length > 50 %}
+    <p><small>Showing first 50 of {{ models|length }} models</small></p>
+    {% endif %}
+    {% else %}
+    <p>No models found.</p>
+    {% endif %}
+</div>

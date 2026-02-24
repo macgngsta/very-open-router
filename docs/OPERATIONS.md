@@ -29,7 +29,9 @@ WORKDIR /app
 
 # Install dependencies
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install uv for faster package installation (optional, or use pip)
+RUN pip install uv && uv pip install --no-cache-dir -r requirements.txt
+# Alternative: RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
 COPY . .
@@ -90,12 +92,14 @@ docker-compose logs -f
 git clone <repository-url>
 cd very-open-router
 
-# Create virtual environment
-python3 -m venv venv
-source venv/bin/activate
+# Create virtual environment (using uv - faster)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv venv
+source .venv/bin/activate
 
 # Install dependencies
-pip install -r requirements.txt
+uv pip install -r requirements.txt
+# Or: pip install -r requirements.txt  # Traditional method
 
 # Create data directory
 mkdir -p data
@@ -723,10 +727,13 @@ Create `/etc/logrotate.d/very-open-router`:
 #### Security Updates
 
 ```bash
-# Update Python packages
-pip install --upgrade pip
-pip list --outdated
-pip install --upgrade <package>
+# Update Python packages (using uv)
+uv pip install --upgrade <package>
+# Or: pip install --upgrade <package>
+
+# List outdated packages
+uv pip list --outdated
+# Or: pip list --outdated
 
 # Test after updates
 ./run_tests.sh
@@ -736,7 +743,8 @@ pip install --upgrade <package>
 
 ```bash
 # Install safety
-pip install safety
+uv pip install safety
+# Or: pip install safety
 
 # Scan for known vulnerabilities
 safety check

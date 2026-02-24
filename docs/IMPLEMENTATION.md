@@ -308,6 +308,12 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 
 ### 2. Install Dependencies
 
+**Using uv (faster, recommended):**
+```bash
+uv pip install -r requirements.txt
+```
+
+**Using pip (traditional):**
 ```bash
 pip install -r requirements.txt
 ```

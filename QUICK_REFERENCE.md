@@ -104,8 +104,11 @@ cp .env.example .env
 python3 -c "import secrets; print('ROUTER_ADMIN_TOKEN='+secrets.token_urlsafe(32))" >> .env
 echo "OPENAI_API_KEY=sk-your-key" >> .env
 
-# 2. Install
-pip install -r requirements.txt
+# 2. Install dependencies (using uv - faster)
+curl -LsSf https://astral.sh/uv/install.sh | sh  # Install uv if needed
+uv venv && source .venv/bin/activate
+uv pip install -r requirements.txt
+# Or: pip install -r requirements.txt  # Traditional method
 
 # 3. Test setup
 python3 quick_test.py

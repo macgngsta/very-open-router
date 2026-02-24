@@ -298,7 +298,7 @@ python3 quick_test.py
 # Setup
 cp .env.example .env           # Create env file
 python3 quick_test.py          # Check setup
-pip install -r requirements.txt # Install deps
+uv pip install -r requirements.txt # Install deps (or: pip install -r requirements.txt)
 
 # Run
 uvicorn app.main:app --reload  # Start server
@@ -383,7 +383,7 @@ curl https://api.openai.com/v1/models
 
 ### Before You Start
 - [ ] Python 3.9+ installed
-- [ ] Dependencies installed (`pip install -r requirements.txt`)
+- [ ] Dependencies installed (`uv pip install -r requirements.txt` or `pip install -r requirements.txt`)
 - [ ] `.env` file configured with tokens
 - [ ] At least one provider API key set
 - [ ] `data/` directory exists

@@ -263,7 +263,9 @@ uvicorn app.main:app --reload
 FROM python:3.14
 WORKDIR /app
 COPY . .
-RUN pip install -r requirements.txt
+# Install uv for faster package installation (optional, or use pip)
+RUN pip install uv && uv pip install -r requirements.txt
+# Alternative: RUN pip install -r requirements.txt
 
 # Don't copy .env file!
 # Use environment variables from docker-compose

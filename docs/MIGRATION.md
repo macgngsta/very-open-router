@@ -146,7 +146,8 @@ No longer support:
 
 4. **Check dependencies:**
    ```bash
-   pip install -r requirements.txt
+   uv pip install -r requirements.txt
+   # Or: pip install -r requirements.txt
    ```
 
    New dependencies in v0.1:
@@ -183,14 +184,16 @@ git checkout v0.1
 
 ```bash
 # Activate virtual environment (if using one)
-source venv/bin/activate
+source .venv/bin/activate
 
-# Install/update dependencies
-pip install -r requirements.txt
+# Install/update dependencies (using uv - faster)
+uv pip install -r requirements.txt
+# Or: pip install -r requirements.txt
 
 # Verify new packages
-pip list | grep jinja2
-pip list | grep fastapi
+uv pip list | grep jinja2
+uv pip list | grep fastapi
+# Or: pip list | grep jinja2
 ```
 
 ### Step 4: Add New Environment Variables
