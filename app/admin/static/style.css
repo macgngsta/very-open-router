@@ -161,7 +161,32 @@ a[role="button"].small {
 .button-group {
     display: flex;
     gap: 0.5rem;
-    margin-top: 1rem;
+    flex-wrap: wrap;
+}
+
+.htmx-indicator {
+    display: none;
+}
+
+.htmx-request .htmx-indicator {
+    display: inline;
+}
+
+.htmx-request.htmx-indicator {
+    display: inline;
+}
+
+.test-result {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+}
+
+.test-result-success {
+    color: #10b981;
+}
+
+.test-result-error {
+    color: #ef4444;
 }
 
 /* Toggle Switch */
@@ -317,7 +342,7 @@ input:checked + .slider:before {
 /* HTMX Indicators */
 .htmx-swapping {
     opacity: 0;
-    transition: opacity 0.2s;
+    transition: opacity 1s ease-out;
 }
 
 .htmx-settling {
@@ -363,6 +388,60 @@ code {
     font-size: 0.875rem;
 }
 
+/* Routing Mode Widget */
+.routing-mode-widget {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    background: var(--card-background-color);
+    border-radius: 0.25rem;
+}
+
+.routing-mode-label {
+    font-size: 0.875rem;
+    color: var(--muted-color);
+}
+
+.routing-mode-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.25rem;
+    text-transform: uppercase;
+}
+
+.mode-passthrough {
+    background: #3b82f6;
+    color: white;
+}
+
+.mode-failover {
+    background: #f97316;
+    color: white;
+}
+
+.mode-smart {
+    background: #10b981;
+    color: white;
+}
+
+.mode-loading {
+    background: #6b7280;
+    color: white;
+}
+
+.routing-mode-link {
+    font-size: 0.875rem;
+    text-decoration: none;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.routing-mode-link:hover {
+    opacity: 1;
+}
+
 /* Request Details Modal */
 #request-details-modal {
     max-width: 800px;
@@ -371,4 +450,29 @@ code {
 #request-details pre {
     max-height: 400px;
     overflow: auto;
+}
+
+/* Discovery Section */
+.discovery-section {
+    margin-bottom: 2rem;
+}
+
+.discovery-results {
+    margin-top: 1rem;
+}
+
+.discovery-results table {
+    font-size: 0.875rem;
+}
+
+.discovery-results code {
+    background: var(--code-background-color);
+    padding: 0.125rem 0.25rem;
+    border-radius: 0.25rem;
+}
+
+.error-message {
+    background: #fee;
+    border-left: 4px solid #ef4444;
+    padding: 1rem;
 }

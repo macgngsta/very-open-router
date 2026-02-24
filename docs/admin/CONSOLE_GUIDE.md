@@ -51,6 +51,12 @@ openssl rand -base64 32
 
 The admin console requires Jinja2 for templating:
 
+**Using uv (faster, recommended):**
+```bash
+uv pip install -r requirements.txt
+```
+
+**Using pip (traditional):**
 ```bash
 pip install -r requirements.txt
 ```
@@ -451,7 +457,7 @@ server {
 **Solutions:**
 1. Verify the application is running: `curl http://localhost:8080/health`
 2. Check that admin routes are registered in `app/main.py`
-3. Ensure all dependencies are installed: `pip install -r requirements.txt`
+3. Ensure all dependencies are installed: `uv pip install -r requirements.txt` (or `pip install -r requirements.txt`)
 
 ### Login Fails
 

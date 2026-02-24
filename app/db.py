@@ -894,6 +894,15 @@ async def update_candidate(candidate_id: int, updates: Dict[str, Any]) -> bool:
         return cursor.rowcount > 0
 
 
+async def get_candidate(candidate_id: int) -> Optional[Dict[str, Any]]:
+    """Get a single model candidate by ID."""
+    candidates = await get_candidates()
+    for candidate in candidates:
+        if candidate['id'] == candidate_id:
+            return candidate
+    return None
+
+
 async def delete_candidate(candidate_id: int) -> bool:
     """Delete a model candidate. Returns True if deleted, False if not found."""
     async with aiosqlite.connect(settings.database_path) as db:

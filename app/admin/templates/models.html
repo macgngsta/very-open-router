@@ -42,6 +42,8 @@
 
 <!-- Provider Model Candidates -->
 <section>
+    {% include "discover_models_section.html" %}
+
     <h2>Provider Model Candidates</h2>
     <p>These are the actual provider-specific models that can be used to fulfill requests for logical models.</p>
 
@@ -74,6 +76,7 @@
                     <th>Health</th>
                     <th>Avg Latency</th>
                     <th>Success Rate</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">

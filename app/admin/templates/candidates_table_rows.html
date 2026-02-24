@@ -1,5 +1,5 @@
 {% for candidate in candidates %}
-<tr>
+<tr id="candidate-row-{{ candidate.id }}">
     <td>{{ candidate.logical_model }}</td>
     <td>{{ candidate.provider_id }}</td>
     <td><code>{{ candidate.provider_model_id }}</code></td>
@@ -16,5 +16,25 @@
     </td>
     <td>-</td>
     <td>-</td>
+    <td>
+        <div class="button-group">
+            <button class="small"
+                    hx-post="/admin/api/candidates/{{ candidate.id }}/test"
+                    hx-target="#test-result-{{ candidate.id }}"
+                    hx-swap="innerHTML"
+                    hx-indicator="#test-spinner-{{ candidate.id }}">
+                <span id="test-spinner-{{ candidate.id }}" class="htmx-indicator">⏳</span>
+                <span>🔍 Test</span>
+            </button>
+            <button class="small secondary"
+                    hx-delete="/admin/api/candidates/{{ candidate.id }}"
+                    hx-confirm="Delete {{ candidate.provider_model_id }} from {{ candidate.logical_model }}?"
+                    hx-target="#candidate-row-{{ candidate.id }}"
+                    hx-swap="outerHTML swap:1s">
+                🗑️ Delete
+            </button>
+        </div>
+        <div id="test-result-{{ candidate.id }}" class="test-result"></div>
+    </td>
 </tr>
 {% endfor %}

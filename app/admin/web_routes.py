@@ -538,6 +538,9 @@ async def models_list(
         # Fetch logical models
         logical_models = await get_logical_models()
 
+        # Fetch providers for discovery section
+        providers = await get_providers()
+
         # Fetch ALL candidates for initial display
         candidates = await get_candidates()
 
@@ -560,6 +563,7 @@ async def models_list(
                 "request": request,
                 "logical_models": models_with_counts,
                 "candidates": candidates,
+                "providers": providers,
             }
         )
     except Exception as e:
@@ -613,8 +617,10 @@ async def model_candidates(
 async def new_candidate_form(
     request: Request,
     admin_session: Optional[str] = Cookie(None),
+    provider_id: Optional[str] = None,
+    model_id: Optional[str] = None,
 ):
-    """Render form for adding a new model candidate."""
+    """Render form for adding a new model candidate (optionally pre-filled)."""
     # Check authentication
     if not await check_auth(request, admin_session):
         return RedirectResponse(url="/admin/login", status_code=303)
@@ -630,6 +636,8 @@ async def new_candidate_form(
                 "request": request,
                 "logical_models": logical_models,
                 "providers": providers,
+                "prefill_provider_id": provider_id,
+                "prefill_model_id": model_id,
             }
         )
     except Exception as e:

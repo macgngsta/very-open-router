@@ -856,6 +856,116 @@ async def update_candidate(candidate_id: int, updates: CandidateUpdate):
     }
 
 
+@api_router.get("/discover-models", dependencies=[Depends(require_auth)])
+async def discover_models(provider_id: str, request: Request):
+    """Discover available models from a provider.
+
+    Args:
+        provider_id: Provider ID to query
+        request: FastAPI request object
+
+    Returns:
+        HTML template with discovered models
+    """
+    from app.admin.discovery import discover_provider_models
+    from app.db import get_provider
+    from fastapi.templating import Jinja2Templates
+    from pathlib import Path
+
+    templates = Jinja2Templates(
+        directory=str(Path(__file__).parent / "templates")
+    )
+
+    try:
+        provider = await get_provider(provider_id)
+        if not provider:
+            return templates.TemplateResponse(
+                "discovery_results.html",
+                {
+                    "request": request,
+                    "error": "Provider not found",
+                    "models": [],
+                    "provider": {}
+                }
+            )
+
+        models = await discover_provider_models(provider)
+
+        return templates.TemplateResponse(
+            "discovery_results.html",
+            {
+                "request": request,
+                "models": models,
+                "provider": provider,
+                "error": None
+            }
+        )
+    except ValueError as e:
+        logger.error(f"Discovery error for {provider_id}: {e}")
+        return templates.TemplateResponse(
+            "discovery_results.html",
+            {
+                "request": request,
+                "error": str(e),
+                "models": [],
+                "provider": {"display_name": provider_id}
+            }
+        )
+    except Exception as e:
+        logger.error(f"Unexpected error discovering models: {e}")
+        return templates.TemplateResponse(
+            "discovery_results.html",
+            {
+                "request": request,
+                "error": f"Failed to query provider: {str(e)}",
+                "models": [],
+                "provider": {"display_name": provider_id}
+            }
+        )
+
+
+@api_router.post("/candidates/{candidate_id}/test", dependencies=[Depends(require_auth)])
+async def test_candidate(candidate_id: int, request: Request):
+    """Test if a candidate model exists on its provider.
+
+    Args:
+        candidate_id: Candidate ID
+        request: FastAPI request object
+
+    Returns:
+        HTML template with test result
+    """
+    from app.admin.model_validator import validate_model
+    from fastapi.templating import Jinja2Templates
+    from pathlib import Path
+
+    templates = Jinja2Templates(
+        directory=str(Path(__file__).parent / "templates")
+    )
+
+    try:
+        result = await validate_model(candidate_id)
+
+        return templates.TemplateResponse(
+            "test_result_inline.html",
+            {
+                "request": request,
+                "result": result,
+                "candidate_id": candidate_id
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error testing candidate {candidate_id}: {e}")
+        return templates.TemplateResponse(
+            "test_result_inline.html",
+            {
+                "request": request,
+                "result": {"ok": False, "message": str(e), "latency_ms": 0},
+                "candidate_id": candidate_id
+            }
+        )
+
+
 @api_router.delete("/candidates/{candidate_id}", dependencies=[Depends(require_auth)])
 async def delete_candidate(candidate_id: int):
     """Delete a model candidate.
@@ -883,10 +993,7 @@ async def delete_candidate(candidate_id: int):
     )
 
     logger.info(f"Candidate deleted: {candidate_id}")
-    return {
-        "candidate_id": candidate_id,
-        "message": "Candidate deleted successfully"
-    }
+    return Response(content="", status_code=200)
 
 
 # ============================================================================
@@ -960,6 +1067,44 @@ async def get_request_detail(request_id: str):
 # ============================================================================
 # Routing Configuration (v0.2)
 # ============================================================================
+
+@api_router.get("/routing/current-mode", dependencies=[Depends(require_auth)])
+async def get_current_routing_mode(request: Request):
+    """Get current routing mode as HTML badge for navigation display."""
+    from app.main import config_manager
+
+    snapshot = config_manager.get_snapshot()
+
+    # Get global mode
+    global_mode = snapshot.get_setting("routing.mode.global", "smart")
+
+    # Get per-ingress modes
+    by_ingress = snapshot.get_setting("routing.mode.by_ingress", {})
+
+    # Determine display (show global unless all ingress override)
+    if by_ingress:
+        modes_set = set(by_ingress.values())
+        if len(modes_set) == 1 and list(modes_set)[0] != global_mode:
+            display_mode = list(modes_set)[0]
+            mode_label = f"{display_mode} (all)"
+        else:
+            display_mode = global_mode
+            mode_label = f"{display_mode} (global)"
+    else:
+        display_mode = global_mode
+        mode_label = global_mode
+
+    html = f'''<div class="routing-mode-widget"
+         hx-get="/admin/api/routing/current-mode"
+         hx-trigger="every 10s"
+         hx-swap="outerHTML">
+    <span class="routing-mode-label">Mode:</span>
+    <span class="routing-mode-value mode-{display_mode}">{mode_label}</span>
+    <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+</div>'''
+
+    return Response(content=html, media_type="text/html")
+
 
 @api_router.post("/routing/modes", dependencies=[Depends(require_auth)])
 async def update_routing_modes(request: Request):
