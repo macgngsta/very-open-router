@@ -18,7 +18,7 @@ ollama serve
 ollama pull qwen3:0.6b
 ollama pull gemma3:270m
 ollama pull gemma3:1b
-ollama pull llama3.2
+ollama pull llama3.2:1b
 ```
 
 ### 2. Get Gemini API Key (Required)
