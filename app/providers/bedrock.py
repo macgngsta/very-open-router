@@ -147,19 +147,24 @@ class BedrockAdapter(ProviderAdapter):
             # Process the event stream
             stream = response['body']
 
-            # Stream is an iterator, process in thread pool
-            def read_stream():
-                events = []
-                for event in stream:
+            # Stream is an iterator, process incrementally
+            def get_next_chunk():
+                """Get next chunk from stream iterator."""
+                try:
+                    event = next(stream)
                     if 'chunk' in event:
-                        chunk = json.loads(event['chunk']['bytes'].decode())
-                        events.append(chunk)
-                return events
+                        return json.loads(event['chunk']['bytes'].decode())
+                    return None
+                except StopIteration:
+                    return 'DONE'
 
-            events = await loop.run_in_executor(None, read_stream)
-
-            # Yield chunks
-            for chunk in events:
+            # Yield chunks as they arrive
+            while True:
+                chunk = await loop.run_in_executor(None, get_next_chunk)
+                if chunk == 'DONE':
+                    break
+                if chunk is None:
+                    continue
                 # Handle content_block_delta
                 if chunk.get("type") == "content_block_delta":
                     delta = chunk.get("delta", {})

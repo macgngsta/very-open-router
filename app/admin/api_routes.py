@@ -405,7 +405,7 @@ async def update_settings_bulk(updates: dict):
                 if parent_key not in nested_updates:
                     # Get existing value from database
                     existing = await db.get_setting(parent_key)
-                    nested_updates[parent_key] = existing['value'] if existing else {}
+                    nested_updates[parent_key] = existing if existing else {}
 
                 # Convert string values to appropriate types
                 if isinstance(value, str):
@@ -462,9 +462,6 @@ async def update_settings_bulk(updates: dict):
             )
 
             results.append({"key": key, "updated": True})
-
-        # Increment config version for hot-reload
-        await db.increment_config_version()
 
         logger.info(f"Bulk settings updated: {len(results)} settings")
         return {"updated": results, "message": "Settings updated successfully"}

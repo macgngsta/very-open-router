@@ -2,8 +2,8 @@
 import logging
 import time
 import json
-from typing import Dict, Any, List, Tuple, Optional
-from app.models.canonical import CanonicalRequest, CanonicalResponse
+from typing import Dict, Any, List, Tuple, Optional, AsyncGenerator
+from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 from app.providers.base import ProviderAdapter
 from app.routing.failover import is_retryable_error
 
