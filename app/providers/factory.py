@@ -9,7 +9,7 @@ import logging
 from typing import Dict, Any, Optional
 
 from app.providers.registry import get_provider_class, get_provider_schema
-from app.config.settings import settings
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 

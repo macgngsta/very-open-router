@@ -5,7 +5,7 @@ all registered providers that don't have records yet.
 """
 
 import logging
-import sqlite3
+import aiosqlite
 from typing import Set
 from pathlib import Path
 
@@ -40,60 +40,60 @@ async def auto_initialize_providers(db_path: str) -> None:
         logger.error(f"Database file not found: {db_path}")
         return
 
-    conn = sqlite3.connect(str(db_file))
-    conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
+    async with aiosqlite.connect(str(db_file)) as db:
+        db.row_factory = aiosqlite.Row
 
-    try:
-        # Get existing provider types from database
-        existing_types = _get_existing_provider_types(cursor)
-        logger.debug(f"Existing provider types in DB: {existing_types}")
+        try:
+            # Get existing provider types from database
+            existing_types = await _get_existing_provider_types(db)
+            logger.debug(f"Existing provider types in DB: {existing_types}")
 
-        # Create records for new providers
-        created_count = 0
-        for provider_type in provider_types:
-            if provider_type not in existing_types:
-                try:
-                    _create_provider_record(cursor, provider_type)
-                    created_count += 1
-                    logger.info(f"Created database record for provider: {provider_type}")
-                except Exception as e:
-                    logger.error(
-                        f"Failed to create record for {provider_type}: {e}",
-                        exc_info=True
-                    )
+            # Create records for new providers
+            created_count = 0
+            for provider_type in provider_types:
+                if provider_type not in existing_types:
+                    try:
+                        await _create_provider_record(db, provider_type)
+                        created_count += 1
+                        logger.info(f"Created database record for provider: {provider_type}")
+                    except Exception as e:
+                        logger.error(
+                            f"Failed to create record for {provider_type}: {e}",
+                            exc_info=True
+                        )
 
-        # Commit all changes
-        conn.commit()
+            # Commit all changes
+            await db.commit()
 
-        if created_count > 0:
-            logger.info(f"Auto-initialized {created_count} new provider(s)")
-        else:
-            logger.info("All providers already have database records")
+            if created_count > 0:
+                logger.info(f"Auto-initialized {created_count} new provider(s)")
+            else:
+                logger.info("All providers already have database records")
 
-    finally:
-        conn.close()
+        except Exception as e:
+            logger.error(f"Error during provider auto-initialization: {e}", exc_info=True)
+            raise
 
 
-def _get_existing_provider_types(cursor: sqlite3.Cursor) -> Set[str]:
+async def _get_existing_provider_types(db: aiosqlite.Connection) -> Set[str]:
     """Get set of provider_types that already exist in database.
 
     Args:
-        cursor: Database cursor
+        db: Database connection
 
     Returns:
         Set of existing provider type strings
     """
-    cursor.execute("SELECT provider_type FROM providers")
-    rows = cursor.fetchall()
-    return {row["provider_type"] for row in rows if row["provider_type"]}
+    async with db.execute("SELECT provider_type FROM providers") as cursor:
+        rows = await cursor.fetchall()
+        return {row["provider_type"] for row in rows if row["provider_type"]}
 
 
-def _create_provider_record(cursor: sqlite3.Cursor, provider_type: str) -> None:
+async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) -> None:
     """Create a new provider record in the database.
 
     Args:
-        cursor: Database cursor
+        db: Database connection
         provider_type: Provider type identifier
     """
     schema = get_provider_schema(provider_type)
@@ -116,7 +116,7 @@ def _create_provider_record(cursor: sqlite3.Cursor, provider_type: str) -> None:
     }
 
     # Insert record (disabled by default)
-    cursor.execute(
+    await db.execute(
         """
         INSERT INTO providers (
             provider_id,
