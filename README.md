@@ -120,8 +120,9 @@ uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 ## Documentation
 
 ### Getting Started
-- **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide for v0.1 (10 minutes)
+- **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 minutes)
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - One-page cheat sheet
+- **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
 
 ### Admin Console
 - **[docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md)** - Using the admin console
@@ -129,6 +130,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 - **[docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md)** - Template reference
 
 ### Operations & Guides
+- **[docs/PROVIDERS.md](docs/PROVIDERS.md)** - Provider setup, configuration, and testing guide
 - **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment and maintenance
 - **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues and solutions
 - **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating from v0 to v0.1
@@ -141,6 +143,13 @@ uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 ### Reference
 - **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete system architecture and reference
 - **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation details
+
+### Scripts & Tools
+- **[scripts/README.md](scripts/README.md)** - Operational utility scripts
+- **[tests/e2e/README.md](tests/e2e/README.md)** - End-to-end test suite
+
+### Archive
+- **[docs/archive/](docs/archive/)** - Historical implementation docs and release summaries
 
 ## Usage
 
@@ -528,33 +537,67 @@ pytest tests/test_routing*.py --cov=app.routing --cov-report=html
 **End-to-End Tests:**
 ```bash
 # Start server first
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+uvicorn app.main:app --host 0.0.0.0 --port 8080
 
-# Run E2E tests
-python test_e2e.py
+# Run E2E test suites
+python tests/e2e/test_routing_e2e.py
+python tests/e2e/test_all_providers.py
+python tests/e2e/test_all_features.py
+python tests/e2e/test_admin_auth.py
 ```
 
 See [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) for comprehensive testing procedures.
 
 ### Code Structure
 
-- `app/main.py` - FastAPI application
-- `app/config.py` - Configuration management
-- `app/config_manager.py` - v0.2 configuration snapshot system
-- `app/db.py` - Database operations
-- `app/health.py` - Health check probes
-- `app/models/` - Pydantic models (canonical, OpenAI, Anthropic)
-- `app/providers/` - Provider adapters
-- `app/routing/` - v0.2 routing system
-  - `modes.py` - Mode detection and defaults
-  - `smart_routing.py` - Smart mode implementation
-  - `failover.py` - Failover mode implementation
-  - `passthrough.py` - Passthrough mode implementation
-  - `router.py` - Main routing orchestration
-  - `executor.py` - Request execution with retry logic
-- `app/api/` - API route handlers
-- `app/admin/` - Admin console (web routes, API routes, templates)
-- `tests/` - Test suite (36 tests for v0.2 routing)
+```
+app/                    # Application code
+├── admin/             # Admin console (web routes, API routes, templates)
+├── api/               # API route handlers (OpenAI, Anthropic ingress)
+├── migrations/        # Database migrations
+├── models/            # Pydantic models (canonical, OpenAI, Anthropic)
+├── providers/         # Provider adapters (OpenAI, Anthropic, Bedrock, Ollama, Gemini, Internal)
+├── routing/           # v0.2 routing system
+│   ├── modes.py       # Mode detection and defaults
+│   ├── smart_routing.py    # Smart mode implementation
+│   ├── failover.py    # Failover mode implementation
+│   ├── passthrough.py # Passthrough mode implementation
+│   ├── router.py      # Main routing orchestration
+│   └── executor.py    # Request execution with retry logic
+├── main.py            # FastAPI application
+├── config.py          # Configuration management
+├── config_manager.py  # Configuration snapshot system
+├── db.py              # Database operations
+└── health.py          # Health check probes
+
+docs/                   # Documentation
+├── admin/             # Admin console docs
+├── archive/           # Historical documentation
+│   ├── v0.2/          # v0.2 implementation docs
+│   ├── bugfixes/      # Bug fix summaries
+│   └── test-results/  # Test execution results
+├── API_REFERENCE.md   # Complete API documentation
+├── IMPLEMENTATION.md  # Implementation details
+├── MIGRATION.md       # Migration guides
+├── OPERATIONS.md      # Production deployment
+├── PROVIDERS.md       # Provider setup guide
+├── TESTING.md         # Testing overview
+├── TESTING_GUIDE.md   # Comprehensive testing
+└── TROUBLESHOOTING.md # Common issues
+
+scripts/               # Operational utilities
+├── create_test_api_key.py
+├── setup_providers.py
+└── quick_test.py
+
+tests/                 # Test suite
+├── e2e/              # End-to-end tests
+│   ├── test_routing_e2e.py
+│   ├── test_all_providers.py
+│   ├── test_all_features.py
+│   └── test_admin_auth.py
+└── test_*.py         # Unit/integration tests (36 tests)
+```
 
 ## Roadmap
 

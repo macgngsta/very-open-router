@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     aws_region: str = "us-east-1"
     aws_access_key_id: Optional[str] = None
     aws_secret_access_key: Optional[str] = None
+    aws_session_token: Optional[str] = None
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
@@ -37,6 +38,14 @@ class Settings(BaseSettings):
     # Internal endpoint
     internal_base_url: Optional[str] = None
     internal_api_key: Optional[str] = None
+
+    # Provider enable/disable flags (environment-level master switches)
+    openai_enabled: bool = True
+    anthropic_enabled: bool = True
+    bedrock_enabled: bool = True
+    ollama_enabled: bool = True
+    gemini_enabled: bool = True
+    internal_enabled: bool = True
 
     # Routing settings
     classifier_model: str = "llama3.2:3b"

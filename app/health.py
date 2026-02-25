@@ -11,6 +11,9 @@ logger = logging.getLogger(__name__)
 
 async def check_openai() -> tuple[bool, Optional[float], Optional[str]]:
     """Check OpenAI API health."""
+    if not settings.openai_enabled:
+        return False, None, "Provider disabled via environment variable"
+
     if not settings.openai_api_key:
         return False, None, "API key not configured"
 
@@ -34,6 +37,9 @@ async def check_openai() -> tuple[bool, Optional[float], Optional[str]]:
 
 async def check_anthropic() -> tuple[bool, Optional[float], Optional[str]]:
     """Check Anthropic API health."""
+    if not settings.anthropic_enabled:
+        return False, None, "Provider disabled via environment variable"
+
     if not settings.anthropic_api_key:
         return False, None, "API key not configured"
 
@@ -59,13 +65,17 @@ async def check_anthropic() -> tuple[bool, Optional[float], Optional[str]]:
 
 
 async def check_bedrock() -> tuple[bool, Optional[float], Optional[str]]:
-    """Check AWS Bedrock health."""
+    """Check AWS Bedrock health using runtime inference."""
+    if not settings.bedrock_enabled:
+        return False, None, "Provider disabled via environment variable"
+
     if not settings.aws_access_key_id or not settings.aws_secret_access_key:
         return False, None, "AWS credentials not configured"
 
     start = time.time()
     try:
         import boto3
+        import json
         from botocore.config import Config
 
         config = Config(
@@ -74,15 +84,30 @@ async def check_bedrock() -> tuple[bool, Optional[float], Optional[str]]:
             read_timeout=settings.health_check_timeout
         )
 
-        client = boto3.client(
-            'bedrock',
-            aws_access_key_id=settings.aws_access_key_id,
-            aws_secret_access_key=settings.aws_secret_access_key,
-            config=config
-        )
+        kwargs = {
+            'aws_access_key_id': settings.aws_access_key_id,
+            'aws_secret_access_key': settings.aws_secret_access_key,
+            'config': config
+        }
 
-        # List foundation models (control plane call)
-        response = client.list_foundation_models()
+        # Add session token if present (for temporary credentials)
+        if settings.aws_session_token:
+            kwargs['aws_session_token'] = settings.aws_session_token
+
+        # Use bedrock-runtime to test actual inference capability
+        client = boto3.client('bedrock-runtime', **kwargs)
+
+        # Minimal inference call to test credentials
+        body = json.dumps({
+            "anthropic_version": "bedrock-2023-05-31",
+            "messages": [{"role": "user", "content": "hi"}],
+            "max_tokens": 10
+        })
+
+        response = client.invoke_model(
+            modelId="anthropic.claude-3-haiku-20240307-v1:0",
+            body=body
+        )
         latency_ms = (time.time() - start) * 1000
 
         return True, latency_ms, None
@@ -93,6 +118,9 @@ async def check_bedrock() -> tuple[bool, Optional[float], Optional[str]]:
 
 async def check_ollama() -> tuple[bool, Optional[float], Optional[str]]:
     """Check Ollama health."""
+    if not settings.ollama_enabled:
+        return False, None, "Provider disabled via environment variable"
+
     if not settings.ollama_base_url:
         return False, None, "Base URL not configured"
 
@@ -113,6 +141,9 @@ async def check_ollama() -> tuple[bool, Optional[float], Optional[str]]:
 
 async def check_gemini() -> tuple[bool, Optional[float], Optional[str]]:
     """Check Google Gemini API health."""
+    if not settings.gemini_enabled:
+        return False, None, "Provider disabled via environment variable"
+
     if not settings.gemini_api_key:
         return False, None, "API key not configured"
 
@@ -136,6 +167,9 @@ async def check_gemini() -> tuple[bool, Optional[float], Optional[str]]:
 
 async def check_internal() -> tuple[bool, Optional[float], Optional[str]]:
     """Check internal endpoint health."""
+    if not settings.internal_enabled:
+        return False, None, "Provider disabled via environment variable"
+
     if not settings.internal_base_url:
         return False, None, "Base URL not configured"
 
