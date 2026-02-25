@@ -15,7 +15,6 @@ from app.models.anthropic import (
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
 from app.routing.router import (
-    execute_with_fallback, execute_stream_with_fallback,
     execute_with_v02_routing, execute_stream_with_v02_routing
 )
 from app.routing.classifier import estimate_tokens
