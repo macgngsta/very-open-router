@@ -1,0 +1,343 @@
+# Changelog
+
+All notable changes to Very Open Router are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Planned
+- Token counting improvements (tiktoken)
+- Rate limiting per client/API key
+- Streaming support for v0.2 routing modes
+- Cost tracking dashboard with historical analysis
+
+---
+
+## [0.2.1] - 2026-02-24
+
+### Added
+- **Database Migration System**
+  - Automatic schema migration on startup
+  - Version tracking in `schema_migrations` table
+  - Migration discovery and execution framework
+  - Up/down migration support for future rollbacks
+- **Log Retention Management**
+  - Configurable retention period (default: 90 days)
+  - Automatic daily cleanup of old logs
+  - Background task runs every hour, executes once per day
+  - Deletes request logs and health checks older than retention period
+  - Automatic VACUUM to reclaim disk space
+- **Maintenance Dashboard**
+  - New admin page at `/admin/maintenance`
+  - Real-time database statistics (auto-refresh every 30s)
+  - Log retention configuration UI
+  - Manual cleanup trigger with visual feedback
+- **Maintenance API Endpoints**
+  - `GET /admin/api/maintenance/log-stats` - Database statistics
+  - `GET /admin/api/maintenance/retention-settings` - Get retention config
+  - `POST /admin/api/maintenance/retention-settings` - Update retention config
+  - `POST /admin/api/maintenance/cleanup` - Trigger manual cleanup
+
+### Fixed
+- **Dashboard Time Window Selector**
+  - Fixed parameter mismatch between frontend (`window_ms`) and backend (`window`)
+  - Time window selection now persists correctly during auto-refresh
+  - Users can select 1 hour, 6 hours, 24 hours, or 7 days and selection is maintained
+  - Fixed in `app/admin/templates/dashboard.html:19`
+
+### Changed
+- **Removed Hardcoded Model Registry**
+  - Eliminated `MODEL_REGISTRY` fallback dictionary from `app/routing/router.py`
+  - System now uses database configuration exclusively
+  - Better error messages when configuration is missing
+  - Forces proper configuration through admin console
+  - Prevents configuration drift between code and database
+
+### Infrastructure
+- Added `schema_migrations` table for migration tracking
+- Added indexes for efficient cleanup queries
+- Automatic VACUUM after cleanup to reclaim disk space
+
+### Test Results
+- **Core Functionality**: 8/8 tests passing (100%)
+- **Database Tests**: 5/5 tests passing (100%)
+- **API Endpoints**: 4/4 tests passing (100%)
+- **Status**: Production Ready ✅
+
+---
+
+## [0.2.0] - 2026-02-23
+
+### Added
+
+#### Three Routing Modes
+- **Smart Mode**
+  - Intelligent tier-based routing with complexity classification
+  - Explicit tier requests (low/mid/high) bypass classifier for fast path
+  - Automatic complexity classification using heuristics + optional Ollama
+  - Score-based candidate selection (cost, latency, error rate, health)
+  - Configurable scoring weights
+  - Health penalty system (1000 points for unhealthy providers)
+- **Failover Mode**
+  - Priority-ordered provider chains with automatic retry
+  - Retryable error detection (429, 5xx, network errors)
+  - Non-retryable error handling (400, 401, 403, 404, 422)
+  - Per-attempt timeout configuration
+  - Max attempts setting (0 = unlimited)
+- **Passthrough Mode**
+  - Direct provider routing for specific use cases
+  - Optional model name mapping
+  - Bypass all intelligence layers
+  - Useful for dedicated provider deployments
+
+#### Flexible Configuration
+- **Three-level configuration precedence**: Per-request → Per-ingress → Global
+- Default mode resolution per ingress protocol
+- Invalid mode fallback to global default
+- Real-time configuration reloading (2-second interval)
+- Thread-safe configuration snapshot system
+
+#### Enhanced Database Schema
+**7 new fields in `request_log` table:**
+- `routing_mode` - Active mode (smart/failover/passthrough)
+- `logical_model` - Resolved logical model name
+- `final_provider_id` - Actual provider that served request
+- `final_provider_model_id` - Actual model used
+- `attempt_count` - Number of provider attempts
+- `attempts_json` - Detailed attempt history (failover mode)
+- `classification_json` - Classification metadata (smart mode)
+
+#### Admin Console Routing UI
+- Full routing configuration page at `/admin/routing`
+- Global and per-ingress mode selection
+- Default logical model configuration
+- Smart routing settings (weights, classifier config)
+- Failover settings (timeouts, retry codes)
+- Passthrough settings (provider mapping, model mapping)
+- Real-time metrics and status
+
+#### Request Execution System
+- Comprehensive provider attempt logic with retry
+- Failover chain traversal
+- Timeout enforcement
+- Detailed attempt tracking for debugging
+
+### Fixed
+- HTMX content duplication in admin console
+- ConfigObject infinite recursion with simplified implementation
+- Provider configuration persistence issues
+- Health check NULL value handling
+
+### Testing
+- **36 unit/integration tests** - All passing
+  - Mode detection: 5/5 tests
+  - Smart routing: 7/7 tests
+  - Failover routing: 10/10 tests
+  - Passthrough routing: 8/8 tests
+  - Integration tests: 6/6 tests
+- **5 E2E test scenarios** - All passing
+- Comprehensive test fixtures and mocks
+- Fast test suite execution (~100ms)
+
+### Performance
+- Sub-5ms routing overhead for most operations
+- Efficient configuration snapshot system
+- Optimized database queries
+
+### Files Changed
+- **Core routing**: ~1,500 lines of new code
+  - `app/routing/modes.py` (174 lines)
+  - `app/routing/smart_routing.py` (165 lines)
+  - `app/routing/failover.py` (198 lines)
+  - `app/routing/passthrough.py` (70 lines)
+  - `app/routing/executor.py` (286 lines)
+- **Configuration**: `app/config_manager.py` enhancements
+- **Database**: Schema migration for v0.2 fields
+- **Admin console**: Routing configuration page
+
+---
+
+## [0.1.0] - 2026-02-22
+
+### Added
+
+#### Admin Console
+- **Web-based management UI** at `/admin`
+- **Token-based authentication** for secure admin access
+- **Dashboard** with real-time metrics
+  - Request count, success rate, latency P50/P95
+  - Provider health status (auto-refresh every 10s)
+  - Top models usage statistics
+  - Recent errors with details
+  - Request logs with filtering
+- **Provider Management**
+  - Add, edit, toggle providers dynamically
+  - Configure API keys and base URLs
+  - Enable/disable providers without restart
+- **Model Candidate Management**
+  - Configure logical models (low/mid/high tiers)
+  - Map provider models to tiers
+  - Set cost per 1k tokens
+- **Settings Management**
+  - Hot-reload configuration (2-second interval)
+  - Database-driven settings (no restart needed)
+  - Runtime configuration changes
+
+#### Multi-Provider Support
+- **OpenAI** - GPT models (GPT-4o, GPT-4o-mini, o1)
+- **Anthropic** - Claude models (Opus, Sonnet, Haiku)
+- **AWS Bedrock** - Claude via AWS infrastructure
+- **Ollama** - Local open-source models
+- **Internal Endpoints** - Custom OpenAI-compatible endpoints
+
+#### Dual Ingress APIs
+- **OpenAI Chat Completions API** (`/v1/chat/completions`)
+- **Anthropic Messages API** (`/v1/messages`)
+- Automatic protocol detection and normalization
+- Full streaming support for both formats
+
+#### Intelligent Routing
+- **Complexity Classification**
+  - Heuristic-based analysis (token count, message history, tools)
+  - Ollama-based classification for complex cases
+  - Three-tier system (low/mid/high)
+- **Cost Optimization**
+  - Score-based provider selection
+  - Considers cost, latency, error rate, health
+  - Configurable weighting (50% cost, 30% latency, 20% error rate)
+- **Health Monitoring**
+  - Continuous health checks (1-second interval)
+  - Provider-specific health probes
+  - SQLite persistence with historical data
+  - Health penalty in scoring algorithm
+
+#### Database & Logging
+- **SQLite database** with WAL mode
+- **Request logging** with comprehensive metadata
+  - Request/response details
+  - Token usage (estimated and provider-reported)
+  - Routing decisions and tier classification
+  - Status and error tracking
+- **Health check logging**
+  - Historical health data
+  - Latest snapshot table for fast access
+- **Provider statistics tracking**
+  - Success/error rates
+  - Average latency
+  - Request volume
+
+### Fixed
+- Provider configuration loading from database
+- Health check error handling with NULL values
+- Admin console HTMX update cycles
+- Session cookie security
+
+### Infrastructure
+- **8 database tables** with proper indexing
+- **26 API endpoints** for admin functionality
+- **12 web routes** for admin console
+- **16 HTML templates** for admin UI
+- FastAPI application with async support
+- Pydantic models for data validation
+
+---
+
+## [0.0.1] - 2026-02-15
+
+### Added
+- Initial release with basic routing functionality
+- OpenAI provider support
+- Anthropic provider support
+- Basic health checks
+- SQLite database for request logging
+- Simple tier-based routing
+- Environment variable configuration
+
+### Known Limitations
+- No admin console
+- Manual configuration only
+- Limited routing intelligence
+- No failover support
+
+---
+
+## Release Statistics
+
+### v0.2.1
+- **Files Changed**: 16 (9 new, 7 modified)
+- **Lines Added**: ~1,200
+- **Test Coverage**: 8/8 core functionality (100%)
+- **Performance**: Minimal overhead
+- **Status**: ✅ Production Ready
+
+### v0.2.0
+- **Files Created**: ~1,500 lines of new code
+- **Test Coverage**: 36/36 unit tests + 5/5 E2E tests (100%)
+- **Performance**: <5ms routing overhead
+- **Status**: ✅ Production Ready
+
+### v0.1.0
+- **Admin Console**: 26 API endpoints, 12 web routes, 16 templates
+- **Database Schema**: 8 tables with WAL mode
+- **Configuration**: Hot-reload with 2-second interval
+- **Test Coverage**: Comprehensive manual testing
+- **Status**: ✅ Production Ready
+
+### v0.0.1
+- **Initial Release**: Basic functionality
+- **Providers**: 2 (OpenAI, Anthropic)
+- **Status**: ⚠️ Beta
+
+---
+
+## Upgrade Notes
+
+### Upgrading to v0.2.1
+1. Database migrations run automatically on startup
+2. Configure retention period via admin console (`/admin/maintenance`)
+3. Review and adjust retention settings for your use case
+4. Monitor cleanup logs for first execution
+
+### Upgrading to v0.2.0
+1. Database schema updated automatically on startup
+2. Configure routing mode via admin console (`/admin/routing`)
+3. Review default routing mode per ingress protocol
+4. Test each routing mode with your workload
+
+### Upgrading to v0.1.0
+1. **Required**: Set `ROUTER_ADMIN_TOKEN` and `ROUTER_COOKIE_SECRET` in `.env`
+2. Database schema will be created automatically
+3. Configure providers via admin console
+4. Add model candidates for each tier
+
+---
+
+## Migration Guides
+
+- **v0 to v0.1**: See [docs/MIGRATION.md](docs/MIGRATION.md)
+- **v0.1 to v0.2**: Automatic database migration, no manual steps required
+- **v0.2 to v0.2.1**: Automatic database migration, no manual steps required
+
+---
+
+## Contributing
+
+See issues and pull requests on GitHub. For bug reports, include:
+- Version number (`/healthz` endpoint)
+- Reproduction steps
+- Expected vs actual behavior
+- Relevant logs from admin console
+
+---
+
+## Links
+
+- **Documentation**: [README.md](README.md)
+- **Getting Started**: [GETTING_STARTED.md](GETTING_STARTED.md)
+- **API Reference**: [docs/API_REFERENCE.md](docs/API_REFERENCE.md)
+- **Operations Guide**: [docs/OPERATIONS.md](docs/OPERATIONS.md)
+- **Troubleshooting**: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+- **Provider Setup**: [docs/PROVIDERS.md](docs/PROVIDERS.md)
+- **Architecture**: [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)

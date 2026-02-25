@@ -42,3 +42,12 @@ wheels/
 # OS
 .DS_Store
 Thumbs.db
+
+# Runtime files
+server.log
+server.pid
+*.log
+*.pid
+
+# AWS credentials scripts
+update_aws_credentials.sh

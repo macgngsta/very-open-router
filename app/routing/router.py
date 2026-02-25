@@ -73,6 +73,21 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
     # Get provider type
     provider_type = provider_config.get('provider_type', provider_id)
 
+    # Check environment-level enable flag
+    enabled_map = {
+        "openai": settings.openai_enabled,
+        "anthropic": settings.anthropic_enabled,
+        "bedrock": settings.bedrock_enabled,
+        "ollama": settings.ollama_enabled,
+        "gemini": settings.gemini_enabled,
+        "internal": settings.internal_enabled,
+    }
+
+    if not enabled_map.get(provider_type, True):
+        raise ValueError(
+            f"Provider '{provider_id}' (type: {provider_type}) is disabled via environment variable"
+        )
+
     if provider_type == "openai":
         # Determine fallback API key based on provider_id
         if provider_id == "gemini":
@@ -127,6 +142,7 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
             provider_config.get('api_key_env', 'AWS_SECRET_ACCESS_KEY').replace('_ID', '_KEY') if provider_config.get('api_key_env') else 'AWS_SECRET_ACCESS_KEY',
             settings.aws_secret_access_key
         )
+        aws_session_token = os.getenv('AWS_SESSION_TOKEN', settings.aws_session_token)
         region = provider_config.get('region') or settings.aws_region
 
         return BedrockAdapter(
@@ -134,7 +150,8 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
             model_id=model_id,
             aws_region=region,
             aws_access_key_id=aws_access_key_id,
-            aws_secret_access_key=aws_secret_key
+            aws_secret_access_key=aws_secret_key,
+            aws_session_token=aws_session_token
         )
     elif provider_type == "internal":
         api_key = get_api_key(

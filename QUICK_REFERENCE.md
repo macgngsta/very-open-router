@@ -204,7 +204,8 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 - **QUICK_REFERENCE.md** (this) - One-page overview
 - **[README.md](README.md)** - Project overview and quick start
 - **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 min)
-- **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete deep dive (11 sections)
+- **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
+- **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete system architecture (11 sections)
 
 **Admin Console:**
 - **[docs/admin/README.md](docs/admin/README.md)** - Admin docs index
@@ -213,17 +214,23 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 - **[docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md)** - Template reference
 
 **Operational Guides:**
+- **[docs/PROVIDERS.md](docs/PROVIDERS.md)** - Provider setup and configuration
 - **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment & maintenance
 - **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues & solutions
-- **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating from v0 to v0.1
+- **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating between versions
 - **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** - Complete API documentation
 
 **Testing:**
-- **[docs/TESTING.md](docs/TESTING.md)** - Testing quick start
-- **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** - 20-phase comprehensive testing
+- **[docs/TESTING.md](docs/TESTING.md)** - Testing overview and quick start
+- **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** - Comprehensive testing procedures
+- **[tests/e2e/README.md](tests/e2e/README.md)** - End-to-end test suite
+
+**Scripts & Tools:**
+- **[scripts/README.md](scripts/README.md)** - Operational utility scripts
 
 **Reference:**
-- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation summary
+- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - Implementation details
+- **[docs/archive/](docs/archive/)** - Historical implementation docs and release summaries
 
 ---
 
@@ -245,8 +252,8 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 ## 🚦 Production Checklist
 
 ### Pre-Deploy
-- [ ] `python3 quick_test.py` passes
-- [ ] `./run_tests.sh` passes
+- [ ] `python scripts/quick_test.py` passes
+- [ ] `pytest tests/test_routing*.py -v` passes
 - [ ] Load test completed
 - [ ] Strong admin token set (32+ chars)
 - [ ] HTTPS configured
@@ -309,4 +316,4 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 
 ---
 
-**Version:** 1.0 | **Updated:** 2026-02-22
+**Version:** v0.2.1 | **Updated:** 2026-02-24

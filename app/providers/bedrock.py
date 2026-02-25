@@ -1,6 +1,6 @@
 """AWS Bedrock provider adapter (Anthropic Claude models only for v0)."""
 import json
-from typing import AsyncGenerator, Dict, Any
+from typing import AsyncGenerator, Dict, Any, Optional
 import asyncio
 from functools import partial
 
@@ -20,23 +20,30 @@ class BedrockAdapter(ProviderAdapter):
         model_id: str,
         aws_region: str,
         aws_access_key_id: str,
-        aws_secret_access_key: str
+        aws_secret_access_key: str,
+        aws_session_token: Optional[str] = None
     ):
         super().__init__(provider_id, model_id)
         self.aws_region = aws_region
         self.aws_access_key_id = aws_access_key_id
         self.aws_secret_access_key = aws_secret_access_key
+        self.aws_session_token = aws_session_token
 
     def _get_bedrock_client(self):
         """Create Bedrock runtime client."""
         import boto3
 
-        return boto3.client(
-            'bedrock-runtime',
-            region_name=self.aws_region,
-            aws_access_key_id=self.aws_access_key_id,
-            aws_secret_access_key=self.aws_secret_access_key
-        )
+        kwargs = {
+            'region_name': self.aws_region,
+            'aws_access_key_id': self.aws_access_key_id,
+            'aws_secret_access_key': self.aws_secret_access_key
+        }
+
+        # Add session token if present (for temporary credentials)
+        if self.aws_session_token:
+            kwargs['aws_session_token'] = self.aws_session_token
+
+        return boto3.client('bedrock-runtime', **kwargs)
 
     def _canonical_to_bedrock(self, request: CanonicalRequest) -> Dict[str, Any]:
         """Convert canonical request to Bedrock Anthropic format."""
