@@ -126,7 +126,7 @@ python test_all_providers.py
 #### High Tier (Most Capable)
 - Gemini: `gemini-1.5-pro`
 - OpenAI: `gpt-4o`
-- Ollama: `llama3.2:latest`
+- Ollama: `llama3.2:1b`
 - Bedrock: `claude-3-opus-20240229`
 
 ## Troubleshooting

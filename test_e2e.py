@@ -115,7 +115,7 @@ def main():
     print("✓ Smart routing working for explicit tier requests (low, mid, high)")
     print("✓ All v0.2 database fields populated correctly")
     print("✓ Request logging capturing routing_mode, logical_model, classification")
-    print("✓ Different models selected based on tier (gemma3:270m, gemma3:1b, llama3.2)")
+    print("✓ Different models selected based on tier (gemma3:270m, gemma3:1b/qwen3:0.6b, llama3.2:1b)")
     print("✓ Classifier skipped for explicit tier requests (explicit_tier=true)")
     print("\nv0.2 routing system is fully functional! 🎉\n")
 
