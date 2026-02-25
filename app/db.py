@@ -281,6 +281,69 @@ async def write_health(provider_id: str, ok: bool, latency_ms: Optional[float] =
         await db.commit()
 
 
+async def batch_write_health(results: Dict[str, Dict[str, Any]]):
+    """Write multiple health check results in a single transaction.
+
+    This function is optimized for batch writes to reduce database I/O.
+    Instead of opening N connections and performing N commits (one per provider),
+    it opens a single connection and commits all results in one transaction.
+
+    Args:
+        results: Dictionary mapping provider_id to health check result
+                 {
+                     "provider_id": {
+                         "ok": bool,
+                         "latency_ms": float or None,
+                         "error_message": str or None,
+                         "checked_at": int (unix timestamp ms)
+                     }
+                 }
+    """
+    if not results:
+        return
+
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
+        # Prepare batch data for history inserts
+        history_rows = [
+            (
+                provider_id,
+                result["checked_at"],
+                int(result["ok"]),
+                result.get("latency_ms"),
+                result.get("error_message")
+            )
+            for provider_id, result in results.items()
+        ]
+
+        # Prepare batch data for state updates
+        state_rows = [
+            (
+                provider_id,
+                int(result["ok"]),
+                result.get("latency_ms"),
+                result["checked_at"],
+                result.get("error_message")
+            )
+            for provider_id, result in results.items()
+        ]
+
+        # Batch insert into history table
+        await db.executemany("""
+            INSERT INTO health_checks (provider_id, checked_at, ok, latency_ms, error_message)
+            VALUES (?, ?, ?, ?, ?)
+        """, history_rows)
+
+        # Batch update latest snapshot
+        await db.executemany("""
+            INSERT OR REPLACE INTO strategy_state
+            (provider_id, ok, latency_ms, checked_at, error_message)
+            VALUES (?, ?, ?, ?, ?)
+        """, state_rows)
+
+        # Single commit for all operations
+        await db.commit()
+
+
 async def get_latest_states() -> Dict[str, Dict[str, Any]]:
     """Get latest health state for all providers."""
     async with aiosqlite.connect(app.config.settings.database_path) as db:

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
-from app.db import init_db, write_health, get_latest_states
+from app.db import init_db, write_health, batch_write_health, get_latest_states
 from app.health import check_all
 from app.api.openai_routes import router as openai_router
 from app.api.anthropic_routes import router as anthropic_router
@@ -42,14 +42,8 @@ async def health_loop():
             # Check all providers (config-driven)
             results = await check_all(config_manager)
 
-            # Write results to database
-            for provider_id, result in results.items():
-                await write_health(
-                    provider_id=provider_id,
-                    ok=result['ok'],
-                    latency_ms=result['latency_ms'],
-                    error_message=result['error_message']
-                )
+            # Batch write all results to database (single transaction)
+            await batch_write_health(results)
 
             # Log summary
             healthy = sum(1 for r in results.values() if r['ok'])
