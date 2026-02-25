@@ -15,7 +15,8 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Optional
 
-from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
+from itsdangerous import BadSignature, SignatureExpired, TimestampSigner, URLSafeTimedSerializer
+from fastapi import Request, Cookie, HTTPException
 
 from app.config import settings
 
@@ -187,3 +188,119 @@ async def check_auth_configured() -> tuple[bool, list[str]]:
     is_configured = len(missing) == 0
 
     return is_configured, missing
+
+
+# ============================================================================
+# FastAPI Dependencies
+# ============================================================================
+
+async def require_admin_auth(
+    request: Request,
+    admin_session: Optional[str] = Cookie(None)
+) -> bool:
+    """FastAPI dependency that requires admin authentication.
+
+    This dependency automatically checks authentication and redirects to login
+    if the user is not authenticated. Use this as a dependency in routes that
+    require authentication.
+
+    Args:
+        request: FastAPI request object
+        admin_session: Session cookie value from Cookie parameter
+
+    Returns:
+        bool: True if authenticated
+
+    Raises:
+        HTTPException: 303 redirect to login if not authenticated
+    """
+    if not admin_session:
+        raise HTTPException(
+            status_code=303,
+            headers={"Location": "/admin/login"}
+        )
+
+    try:
+        is_valid = await verify_session_cookie(admin_session)
+        if not is_valid:
+            raise HTTPException(
+                status_code=303,
+                headers={"Location": "/admin/login"}
+            )
+        return True
+    except MissingConfigError:
+        logger.error("Authentication not configured properly")
+        raise HTTPException(
+            status_code=303,
+            headers={"Location": "/admin/login?error=config"}
+        )
+    except Exception as e:
+        logger.error(f"Error checking authentication: {e}")
+        raise HTTPException(
+            status_code=303,
+            headers={"Location": "/admin/login?error=server_error"}
+        )
+
+
+# ============================================================================
+# CSRF Protection
+# ============================================================================
+
+CSRF_TOKEN_MAX_AGE = 3600  # 1 hour in seconds
+
+
+def generate_csrf_token(session_cookie: str) -> str:
+    """Generate CSRF token from session cookie.
+
+    The token is a signed version of the session cookie with a timestamp,
+    ensuring it can only be used within the max_age window.
+
+    Args:
+        session_cookie: The user's session cookie value
+
+    Returns:
+        str: A signed CSRF token
+
+    Raises:
+        MissingConfigError: If ROUTER_COOKIE_SECRET is not configured
+    """
+    if not settings.router_cookie_secret:
+        logger.error("ROUTER_COOKIE_SECRET environment variable is not set")
+        raise MissingConfigError("Cookie signing is not configured")
+
+    serializer = URLSafeTimedSerializer(settings.router_cookie_secret)
+    return serializer.dumps(session_cookie, salt="csrf")
+
+
+def verify_csrf_token(csrf_token: str, session_cookie: str, max_age: int = CSRF_TOKEN_MAX_AGE) -> bool:
+    """Verify CSRF token matches session.
+
+    Args:
+        csrf_token: The CSRF token to verify
+        session_cookie: The user's session cookie value
+        max_age: Maximum age of token in seconds (default: 3600 = 1 hour)
+
+    Returns:
+        bool: True if the token is valid and matches the session, False otherwise
+    """
+    if not settings.router_cookie_secret:
+        logger.error("ROUTER_COOKIE_SECRET environment variable is not set")
+        return False
+
+    if not csrf_token or not session_cookie:
+        logger.debug("Missing CSRF token or session cookie")
+        return False
+
+    serializer = URLSafeTimedSerializer(settings.router_cookie_secret)
+    try:
+        data = serializer.loads(csrf_token, salt="csrf", max_age=max_age)
+        return secrets.compare_digest(data, session_cookie)
+    except SignatureExpired:
+        logger.info("CSRF token has expired")
+        return False
+    except BadSignature:
+        logger.warning("Invalid CSRF token signature")
+        return False
+    except Exception as e:
+        logger.error(f"Error verifying CSRF token: {e}")
+        return False

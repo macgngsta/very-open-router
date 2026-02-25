@@ -15,6 +15,7 @@ The Very Open Router admin console provides a web-based interface for managing y
   - [Models Management](#models-management)
   - [Health Monitoring](#health-monitoring)
   - [Request Logs](#request-logs)
+  - [Maintenance](#maintenance-v021)
   - [Settings](#settings)
 - [API Endpoints](#api-endpoints)
 - [Security Best Practices](#security-best-practices)
@@ -104,9 +105,11 @@ After logging in, you'll see the main dashboard with:
 - **Dashboard** - Overview and quick stats
 - **Providers** - Manage AI provider configurations
 - **Models** - Configure model routing rules
-- **Health** - Monitor provider and model health
-- **Requests** - View request logs and metrics
+- **Routing** - Configure v0.2 routing modes
 - **Settings** - Router configuration
+- **Requests** - View request logs and metrics
+- **Health** - Monitor provider and model health
+- **Maintenance** - Database maintenance and log retention (v0.2.1+)
 
 ## Features
 
@@ -278,6 +281,128 @@ Click on any request to view:
 - Error messages (if failed)
 - Routing decision log
 - Provider used
+
+### Maintenance (v0.2.1+)
+
+**Location:** `/admin/maintenance`
+
+The Maintenance page provides database management tools to prevent unbounded growth and monitor storage usage.
+
+#### Features
+
+**1. Log Statistics (Auto-refreshes every 30s)**
+
+View real-time database statistics:
+- **Request Logs:** Total count and oldest log timestamp
+- **Health Checks:** Total count and oldest check timestamp
+- **Database Size:** Current database file size in MB
+
+**2. Log Retention Policy**
+
+Configure how long to keep historical data:
+- **Retention Period:** Number of days to keep logs (default: 90)
+- **Set to 0:** Keep logs forever (not recommended for production)
+- **Last Cleanup:** Timestamp of last automatic cleanup
+
+Changes take effect immediately - no restart required.
+
+**3. Manual Cleanup**
+
+Trigger immediate log cleanup:
+1. Click "Run Cleanup Now" button
+2. Confirm the action
+3. View cleanup results:
+   - Number of request logs deleted
+   - Number of health checks deleted
+   - Retention period used
+
+Cleanup performs:
+- Deletes logs older than retention period
+- Removes old health check records
+- Runs VACUUM to reclaim disk space
+- Updates last cleanup timestamp
+
+#### Automatic Cleanup
+
+Background task runs automatically:
+- **Frequency:** Once per day
+- **Schedule:** Checks hourly, executes if 24h+ since last run
+- **Actions:**
+  - Delete request logs older than retention period
+  - Delete health checks older than retention period
+  - VACUUM database to reclaim space
+  - Log cleanup statistics
+
+**Monitoring Cleanup:**
+
+Check application logs for:
+```
+INFO: Log cleanup completed: deleted 1523 request logs, 45892 health checks
+```
+
+#### Best Practices
+
+1. **Retention Period:**
+   - Development: 7-30 days
+   - Staging: 30-60 days
+   - Production: 60-90 days
+   - Compliance/Audit: 180-365 days (monitor disk space)
+
+2. **Disk Space Monitoring:**
+   - Set alerts for 80% disk usage
+   - Review database size trends monthly
+   - Consider archiving old logs to S3/GCS before deletion
+
+3. **Manual Cleanup:**
+   - Use sparingly - automatic cleanup is preferred
+   - Useful after changing retention policy
+   - Run during off-peak hours for large databases
+
+4. **Database Size:**
+   - < 1 GB: Excellent
+   - 1-5 GB: Normal for high-traffic deployments
+   - 5-10 GB: Review retention policy
+   - > 10 GB: Consider aggressive cleanup or archiving
+
+#### Troubleshooting
+
+**Cleanup not running:**
+```bash
+# Check if background task is active
+ps aux | grep uvicorn
+
+# Check application logs
+docker logs llm-gateway | grep cleanup
+
+# Verify settings
+sqlite3 data/router.sqlite \
+  "SELECT key, value FROM app_settings WHERE key LIKE 'log%'"
+```
+
+**Database still growing:**
+```bash
+# Check table sizes
+sqlite3 data/router.sqlite "
+SELECT name, COUNT(*) as rows
+FROM (
+  SELECT 'request_log' as name FROM request_log
+  UNION ALL
+  SELECT 'health_checks' FROM health_checks
+)
+GROUP BY name;
+"
+
+# Force cleanup
+curl -X POST -H "Cookie: session=<token>" \
+  http://localhost:8080/admin/api/maintenance/cleanup?force=true
+```
+
+**VACUUM taking too long:**
+- VACUUM locks the database during operation
+- For databases > 5GB, run during maintenance window
+- Consider incremental_vacuum pragma for large databases
+
+---
 
 ### Settings
 

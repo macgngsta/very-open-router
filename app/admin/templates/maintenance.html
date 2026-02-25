@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}Maintenance{% endblock %}
+
+{% block content %}
+<h1>Database Maintenance</h1>
+
+<!-- Log Statistics -->
+<section>
+    <h2>Log Statistics</h2>
+    <div id="log-stats" hx-get="/admin/api/maintenance/log-stats" hx-trigger="load, every 30s" hx-swap="innerHTML">
+        <p>Loading...</p>
+    </div>
+</section>
+
+<!-- Log Retention Settings -->
+<section>
+    <h2>Log Retention Policy</h2>
+    <p>Configure how long to keep request logs and health check history. Old logs are automatically cleaned up once per day.</p>
+
+    <div id="retention-form-container" hx-get="/admin/api/maintenance/retention-settings" hx-trigger="load" hx-swap="innerHTML">
+        <p>Loading settings...</p>
+    </div>
+</section>
+
+<!-- Manual Cleanup -->
+<section>
+    <h2>Manual Cleanup</h2>
+    <p>Force an immediate cleanup of old logs. This will delete logs older than the retention period.</p>
+
+    <button hx-post="/admin/api/maintenance/cleanup?force=true"
+            hx-target="#cleanup-result"
+            hx-swap="innerHTML"
+            hx-confirm="Are you sure you want to run cleanup now?">
+        Run Cleanup Now
+    </button>
+
+    <div id="cleanup-result" style="margin-top: 1rem;"></div>
+</section>
+
+<style>
+section {
+    margin-bottom: 2rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--muted-border-color);
+}
+
+section:last-child {
+    border-bottom: none;
+}
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.stat-box {
+    padding: 1rem;
+    background: var(--card-background-color);
+    border-radius: 0.25rem;
+    text-align: center;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    color: var(--muted-color);
+    margin-bottom: 0.5rem;
+}
+
+.stat-value {
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+.success-message {
+    background: var(--color-success);
+    color: white;
+    padding: 1rem;
+    border-radius: 0.25rem;
+}
+
+.info-message {
+    background: var(--color-info);
+    color: white;
+    padding: 1rem;
+    border-radius: 0.25rem;
+}
+</style>
+
+<script>
+// Auto-format log stats when loaded
+document.body.addEventListener('htmx:afterSwap', function(event) {
+    if (event.detail.target.id === 'log-stats') {
+        // Add formatting for stats display
+        const target = event.detail.target;
+        try {
+            const stats = JSON.parse(target.textContent);
+
+            const formatTimestamp = (ts) => {
+                if (!ts) return 'Never';
+                const date = new Date(ts);
+                return date.toLocaleString();
+            };
+
+            const formatSize = (bytes) => {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+                return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            };
+
+            target.innerHTML = `
+                <div class="stat-grid">
+                    <div class="stat-box">
+                        <div class="stat-label">Request Logs</div>
+                        <div class="stat-value">${stats.request_logs.total.toLocaleString()}</div>
+                        <small>Oldest: ${formatTimestamp(stats.request_logs.oldest)}</small>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Health Checks</div>
+                        <div class="stat-value">${stats.health_checks.total.toLocaleString()}</div>
+                        <small>Oldest: ${formatTimestamp(stats.health_checks.oldest)}</small>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Database Size</div>
+                        <div class="stat-value">${stats.database.size_mb} MB</div>
+                        <small>${formatSize(stats.database.size_bytes)}</small>
+                    </div>
+                </div>
+            `;
+        } catch (e) {
+            console.error('Error formatting stats:', e);
+        }
+    }
+
+    if (event.detail.target.id === 'retention-form-container') {
+        // Add form for retention settings
+        const target = event.detail.target;
+        try {
+            const settings = JSON.parse(target.textContent);
+
+            const formatTimestamp = (ts) => {
+                if (!ts) return 'Never';
+                const date = new Date(ts);
+                return date.toLocaleString();
+            };
+
+            target.innerHTML = `
+                <form hx-post="/admin/api/maintenance/retention-settings"
+                      hx-target="#retention-status"
+                      hx-swap="innerHTML"
+                      hx-headers='{"Content-Type": "application/json"}'>
+                    <label>
+                        Retention Period (Days)
+                        <input type="number"
+                               name="retention_days"
+                               value="${settings.retention_days}"
+                               min="0"
+                               step="1">
+                        <small>Set to 0 to keep logs forever (not recommended for production)</small>
+                    </label>
+
+                    <p><small>Last cleanup: ${formatTimestamp(settings.last_cleanup_at)}</small></p>
+
+                    <button type="submit">Save Retention Policy</button>
+                </form>
+                <div id="retention-status" style="margin-top: 1rem;"></div>
+            `;
+
+            // Override form submission to send JSON
+            const form = target.querySelector('form');
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(form);
+                const data = {
+                    retention_days: parseInt(formData.get('retention_days'))
+                };
+
+                fetch(form.getAttribute('hx-post'), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(result => {
+                    document.getElementById('retention-status').innerHTML =
+                        `<div class="success-message">✓ Retention policy saved: ${result.retention_days} days</div>`;
+                    setTimeout(() => {
+                        document.getElementById('retention-status').innerHTML = '';
+                    }, 3000);
+                })
+                .catch(error => {
+                    document.getElementById('retention-status').innerHTML =
+                        `<div class="error-message">Error: ${error.message}</div>`;
+                });
+            });
+        } catch (e) {
+            console.error('Error formatting retention settings:', e);
+        }
+    }
+
+    if (event.detail.target.id === 'cleanup-result') {
+        // Format cleanup results
+        const target = event.detail.target;
+        try {
+            const result = JSON.parse(target.textContent);
+
+            if (result.skipped) {
+                target.innerHTML = `<div class="info-message">Cleanup skipped: ${result.reason}</div>`;
+            } else {
+                target.innerHTML = `
+                    <div class="success-message">
+                        <strong>Cleanup completed successfully!</strong><br>
+                        Request logs deleted: ${result.request_logs_deleted}<br>
+                        Health checks deleted: ${result.health_checks_deleted}<br>
+                        Retention period: ${result.retention_days} days
+                    </div>
+                `;
+            }
+
+            // Refresh stats after cleanup
+            setTimeout(() => {
+                htmx.trigger('#log-stats', 'load');
+            }, 1000);
+        } catch (e) {
+            console.error('Error formatting cleanup result:', e);
+        }
+    }
+});
+</script>
+{% endblock %}

@@ -1315,5 +1315,80 @@ async def update_failover_config(request: Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# ============================================================================
+# Log Retention and Cleanup
+# ============================================================================
+
+class LogStatsResponse(BaseModel):
+    """Response for log statistics."""
+    request_logs: dict
+    health_checks: dict
+    database: dict
+
+
+class LogRetentionSettings(BaseModel):
+    """Log retention configuration."""
+    retention_days: int = Field(..., ge=0, description="Days to keep logs (0 = forever)")
+
+
+class CleanupResponse(BaseModel):
+    """Response for cleanup operation."""
+    skipped: bool
+    reason: Optional[str] = None
+    retention_days: Optional[int] = None
+    request_logs_deleted: Optional[int] = None
+    health_checks_deleted: Optional[int] = None
+    completed_at: Optional[int] = None
+
+
+@api_router.get("/maintenance/log-stats", response_model=LogStatsResponse, dependencies=[Depends(require_auth)])
+async def get_log_statistics(request: Request):
+    """Get statistics about log storage."""
+    from app.cleanup import get_log_stats
+
+    stats = await get_log_stats()
+    return stats
+
+
+@api_router.get("/maintenance/retention-settings", dependencies=[Depends(require_auth)])
+async def get_retention_settings(request: Request):
+    """Get current log retention settings."""
+    retention_days = await db.get_setting('log_retention_days')
+    last_cleanup = await db.get_setting('last_log_cleanup_at')
+
+    return {
+        'retention_days': retention_days or 90,
+        'last_cleanup_at': last_cleanup or 0
+    }
+
+
+@api_router.post("/maintenance/retention-settings", dependencies=[Depends(require_auth)])
+async def update_retention_settings(
+    settings: LogRetentionSettings,
+    request: Request
+):
+    """Update log retention settings."""
+    await db.set_setting(
+        'log_retention_days',
+        settings.retention_days,
+        description='Number of days to keep request logs (0 = keep forever)',
+        updated_by='admin_api'
+    )
+
+    return {
+        'status': 'success',
+        'retention_days': settings.retention_days
+    }
+
+
+@api_router.post("/maintenance/cleanup", response_model=CleanupResponse, dependencies=[Depends(require_auth)])
+async def trigger_cleanup(request: Request, force: bool = False):
+    """Manually trigger log cleanup."""
+    from app.cleanup import cleanup_old_logs
+
+    result = await cleanup_old_logs(force=force)
+    return result
+
+
 # Export router for compatibility with main.py imports
 router = api_router

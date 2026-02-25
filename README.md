@@ -87,6 +87,7 @@ curl http://localhost:8080/healthz
    - Open **http://localhost:8080/admin** in your browser
    - Login with your `ROUTER_ADMIN_TOKEN`
    - Explore the dashboard, configure providers, and monitor requests
+   - Visit **http://localhost:8080/admin/maintenance** to manage database retention
 
 ### Local Development
 
@@ -366,7 +367,9 @@ Lower score = better candidate
 - `GET /admin/login` - Login page
 - `POST /admin/login` - Authenticate
 - `POST /admin/logout` - Logout
+- `GET /admin/maintenance` - Database maintenance page (v0.2.1+)
 - `GET /admin/api/*` - Admin API endpoints (metrics, providers, models, settings)
+- `GET /admin/api/maintenance/*` - Maintenance API endpoints (stats, cleanup) (v0.2.1+)
 
 For complete API documentation, see [docs/API_REFERENCE.md](docs/API_REFERENCE.md).
 
@@ -578,6 +581,14 @@ See [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) for comprehensive testing pro
 - ✅ **End-to-End Validation** - Live request testing
 - ✅ **Admin Routing UI** - Routing configuration page
 - ✅ **Dashboard Metrics** - v0.2 routing mode statistics
+
+### v0.2.1 (Completed - 2026-02-24)
+- ✅ **Database Migration System** - Automatic schema migrations with version tracking
+- ✅ **Log Retention Management** - Configurable retention period with automatic cleanup
+- ✅ **Maintenance Dashboard** - Real-time database statistics and cleanup controls
+- ✅ **Background Cleanup Task** - Automatic daily log cleanup to prevent disk space issues
+- ✅ **Database Configuration Only** - Removed hardcoded model fallbacks
+- ✅ **UI Bug Fixes** - Fixed dashboard time window selector persistence
 
 ### v0.3 (Planned)
 - Token counting improvements (tiktoken)
