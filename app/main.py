@@ -39,8 +39,8 @@ async def health_loop():
 
     while True:
         try:
-            # Check all providers
-            results = await check_all()
+            # Check all providers (config-driven)
+            results = await check_all(config_manager)
 
             # Write results to database
             for provider_id, result in results.items():
