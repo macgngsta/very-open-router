@@ -4,8 +4,9 @@ import json
 import logging
 from typing import List
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.models.openai import (
     ChatCompletionRequest, ChatCompletionResponse, ChatCompletionChoice,
@@ -14,11 +15,25 @@ from app.models.openai import (
     Model, ModelListResponse
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
-from app.routing.router import execute_with_fallback, execute_stream_with_fallback, execute_with_v02_routing
+from app.routing.router import (
+    execute_with_fallback, execute_stream_with_fallback, 
+    execute_with_v02_routing, execute_stream_with_v02_routing
+)
+from app.api.auth import verify_api_key
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+security = HTTPBearer()
+
+async def get_tenant(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Validate API key and return tenant info."""
+    tenant = await verify_api_key(credentials.credentials)
+    if not tenant:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    if "error" in tenant:
+        raise HTTPException(status_code=403, detail=tenant["error"])
+    return tenant
 
 
 def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
@@ -71,7 +86,7 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
 
 
 @router.post("/v1/chat/completions")
-async def chat_completions(request: Request):
+async def chat_completions(request: Request, tenant: dict = Depends(get_tenant)):
     """OpenAI Chat Completions endpoint."""
     try:
         # Parse request body
@@ -80,13 +95,14 @@ async def chat_completions(request: Request):
 
         # Convert to canonical format
         canonical_req = openai_to_canonical(openai_req)
+        canonical_req.api_key_id = tenant["id"]
 
         # Handle streaming
         if canonical_req.stream:
             async def stream_generator():
                 """Generate SSE stream in OpenAI format."""
                 try:
-                    async for chunk in execute_stream_with_fallback(canonical_req):
+                    async for chunk in execute_stream_with_v02_routing(canonical_req):
                         # Convert to OpenAI chunk format
                         openai_chunk = ChatCompletionChunk(
                             id=canonical_req.request_id,

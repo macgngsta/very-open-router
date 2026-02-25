@@ -4,8 +4,9 @@ import json
 import logging
 from typing import List
 
-from fastapi import APIRouter, Request, Header
+from fastapi import APIRouter, Request, Header, Depends, HTTPException
 from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.models.anthropic import (
     MessageRequest, MessageResponse, Message as AnthropicMessage,
@@ -13,12 +14,26 @@ from app.models.anthropic import (
     ModelInfo, ModelListResponse
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
-from app.routing.router import execute_with_fallback, execute_stream_with_fallback, execute_with_v02_routing
+from app.routing.router import (
+    execute_with_fallback, execute_stream_with_fallback, 
+    execute_with_v02_routing, execute_stream_with_v02_routing
+)
 from app.routing.classifier import estimate_tokens
+from app.api.auth import verify_api_key
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+security = HTTPBearer()
+
+async def get_tenant(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    """Validate API key and return tenant info."""
+    tenant = await verify_api_key(credentials.credentials)
+    if not tenant:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    if "error" in tenant:
+        raise HTTPException(status_code=403, detail=tenant["error"])
+    return tenant
 
 
 def anthropic_to_canonical(anthropic_req: MessageRequest) -> CanonicalRequest:
@@ -81,6 +96,7 @@ def anthropic_to_canonical(anthropic_req: MessageRequest) -> CanonicalRequest:
 @router.post("/v1/messages")
 async def create_message(
     request: Request,
+    tenant: dict = Depends(get_tenant),
     anthropic_version: str = Header(None, alias="anthropic-version"),
     anthropic_beta: str = Header(None, alias="anthropic-beta")
 ):
@@ -92,6 +108,7 @@ async def create_message(
 
         # Convert to canonical format
         canonical_req = anthropic_to_canonical(anthropic_req)
+        canonical_req.api_key_id = tenant["id"]
 
         # Handle streaming
         if canonical_req.stream:
@@ -124,7 +141,7 @@ async def create_message(
 
                     # Stream content deltas
                     total_output_tokens = 0
-                    async for chunk in execute_stream_with_fallback(canonical_req):
+                    async for chunk in execute_stream_with_v02_routing(canonical_req):
                         if chunk.delta:
                             delta_event = {
                                 "type": "content_block_delta",
@@ -222,6 +239,7 @@ async def create_message(
 @router.post("/v1/messages/count_tokens")
 async def count_tokens(
     request: Request,
+    tenant: dict = Depends(get_tenant),
     anthropic_version: str = Header(None, alias="anthropic-version")
 ):
     """Count tokens for a message."""

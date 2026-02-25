@@ -36,6 +36,7 @@ class CanonicalRequest(BaseModel):
     forced_provider: Optional[str] = None  # Override routing
     forced_tier: Optional[str] = None  # Override tier selection
     forced_mode: Optional[str] = None  # v0.2: Override routing mode (admin only)
+    api_key_id: Optional[int] = None  # Tenant ID for multi-tenancy support
 
 
 class CanonicalUsage(BaseModel):

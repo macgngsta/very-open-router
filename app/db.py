@@ -3,21 +3,38 @@ import aiosqlite
 import time
 from typing import List, Dict, Any, Optional
 from pathlib import Path
-from app.config import settings
+import app.config
 
 
 async def init_db():
     """Initialize database with required tables."""
     import logging
     logger = logging.getLogger(__name__)
+    settings = app.config.settings
 
     # Ensure the parent directory exists
     db_path = Path(settings.database_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         # Enable WAL mode for better concurrency
         await db.execute("PRAGMA journal_mode=WAL")
+
+        # Create api_keys table (multi-tenant access control)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS api_keys (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key_prefix TEXT NOT NULL,
+                hashed_key TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                quota_usd REAL,
+                used_usd REAL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                last_used_at INTEGER
+            )
+        """)
 
         # Create health_checks table (historical data)
         await db.execute("""
@@ -68,7 +85,9 @@ async def init_db():
                 final_provider_model_id TEXT,
                 attempt_count INTEGER DEFAULT 1,
                 attempts_json TEXT,
-                classification_json TEXT
+                classification_json TEXT,
+                api_key_id INTEGER,
+                FOREIGN KEY(api_key_id) REFERENCES api_keys(id)
             )
         """)
 
@@ -93,6 +112,8 @@ async def init_db():
                 await db.execute("ALTER TABLE request_log ADD COLUMN attempts_json TEXT")
             if "classification_json" not in column_names:
                 await db.execute("ALTER TABLE request_log ADD COLUMN classification_json TEXT")
+            if "api_key_id" not in column_names:
+                await db.execute("ALTER TABLE request_log ADD COLUMN api_key_id INTEGER")
         except Exception:
             pass  # Columns might already exist
 
@@ -183,8 +204,8 @@ async def init_db():
 
         # Create indexes for performance
         await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_health_checks_provider
-            ON health_checks(provider_id, checked_at DESC)
+            CREATE INDEX IF NOT EXISTS idx_api_keys_hashed
+            ON api_keys(hashed_key)
         """)
 
         await db.execute("""
@@ -243,7 +264,7 @@ async def write_health(provider_id: str, ok: bool, latency_ms: Optional[float] =
     """Write health check result to database."""
     checked_at = int(time.time() * 1000)  # milliseconds
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         # Insert into history table
         await db.execute("""
             INSERT INTO health_checks (provider_id, checked_at, ok, latency_ms, error_message)
@@ -262,7 +283,7 @@ async def write_health(provider_id: str, ok: bool, latency_ms: Optional[float] =
 
 async def get_latest_states() -> Dict[str, Dict[str, Any]]:
     """Get latest health state for all providers."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT provider_id, ok, latency_ms, checked_at, error_message
@@ -283,7 +304,7 @@ async def get_latest_states() -> Dict[str, Dict[str, Any]]:
 
 async def get_health_history(provider_id: str, limit: int = 100) -> List[Dict[str, Any]]:
     """Get health check history for a provider."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT checked_at, ok, latency_ms, error_message
@@ -304,7 +325,7 @@ async def get_health_history(provider_id: str, limit: int = 100) -> List[Dict[st
 
 async def write_request_log(log_entry: Dict[str, Any]):
     """Write request log entry to database."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         await db.execute("""
             INSERT INTO request_log (
                 request_id, started_at, ended_at, ingress_protocol,
@@ -313,8 +334,8 @@ async def write_request_log(log_entry: Dict[str, Any]):
                 provider_prompt_tokens, provider_completion_tokens,
                 status, error_type, error_message,
                 routing_mode, logical_model, final_provider_id, final_provider_model_id,
-                attempt_count, attempts_json, classification_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                attempt_count, attempts_json, classification_json, api_key_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             log_entry.get('request_id'),
             log_entry.get('started_at'),
@@ -339,14 +360,15 @@ async def write_request_log(log_entry: Dict[str, Any]):
             log_entry.get('final_provider_model_id'),
             log_entry.get('attempt_count', 1),
             log_entry.get('attempts_json'),
-            log_entry.get('classification_json')
+            log_entry.get('classification_json'),
+            log_entry.get('api_key_id')
         ))
         await db.commit()
 
 
 async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
     """Get recent request logs for debugging."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT
@@ -385,7 +407,7 @@ async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
 
 async def get_request_by_id(request_id: str) -> Optional[Dict[str, Any]]:
     """Get a specific request log by ID."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT
@@ -428,7 +450,7 @@ async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict
     """Get provider statistics for the scoring system."""
     cutoff_time = int((time.time() - window_minutes * 60) * 1000)
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
 
         # Get request counts and error rates
@@ -460,7 +482,7 @@ async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict
 
 async def get_setting(key: str) -> Optional[Any]:
     """Get a setting value by key, converting to appropriate Python type."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT value, value_type FROM app_settings WHERE key = ?
@@ -511,7 +533,7 @@ async def set_setting(key: str, value: Any, description: Optional[str] = None,
 
     updated_at = int(time.time() * 1000)
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         await db.execute("""
             INSERT OR REPLACE INTO app_settings
             (key, value, value_type, description, updated_at, updated_by)
@@ -522,7 +544,7 @@ async def set_setting(key: str, value: Any, description: Optional[str] = None,
 
 async def get_all_settings() -> Dict[str, Dict[str, Any]]:
     """Get all settings as a dictionary with metadata."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT key, value, value_type, description, updated_at, updated_by
@@ -567,7 +589,7 @@ async def get_all_settings() -> Dict[str, Dict[str, Any]]:
 
 async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
     """Get all providers, optionally filtering to enabled only."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
 
         query = """
@@ -611,7 +633,7 @@ async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
 
 async def get_provider(provider_id: str) -> Optional[Dict[str, Any]]:
     """Get a single provider by ID."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT provider_id, provider_type, display_name, base_url, api_key_env,
@@ -652,7 +674,7 @@ async def create_provider(provider_data: Dict[str, Any]) -> str:
     now = int(time.time() * 1000)
     provider_id = provider_data['provider_id']
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         await db.execute("""
             INSERT INTO providers (
                 provider_id, provider_type, display_name, base_url, api_key_env,
@@ -715,7 +737,7 @@ async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
 
     query = f"UPDATE providers SET {', '.join(update_fields)} WHERE provider_id = ?"
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         cursor = await db.execute(query, values)
         await db.commit()
         return cursor.rowcount > 0
@@ -723,7 +745,7 @@ async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
 
 async def delete_provider(provider_id: str) -> bool:
     """Delete a provider. Returns True if deleted, False if not found."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         cursor = await db.execute("""
             DELETE FROM providers WHERE provider_id = ?
         """, (provider_id,))
@@ -737,7 +759,7 @@ async def delete_provider(provider_id: str) -> bool:
 
 async def get_logical_models(enabled_only: bool = False) -> List[Dict[str, Any]]:
     """Get all logical models."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
 
         query = """
@@ -770,7 +792,7 @@ async def get_candidates(logical_model: Optional[str] = None,
                         tier: Optional[str] = None,
                         enabled_only: bool = False) -> List[Dict[str, Any]]:
     """Get model candidates with optional filters."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
 
         query = """
@@ -836,7 +858,7 @@ async def create_candidate(candidate_data: Dict[str, Any]) -> int:
 
     now = int(time.time() * 1000)
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         cursor = await db.execute("""
             INSERT INTO model_candidates (
                 logical_model, provider_id, provider_model_id, tier, priority,
@@ -900,7 +922,7 @@ async def update_candidate(candidate_id: int, updates: Dict[str, Any]) -> bool:
 
     query = f"UPDATE model_candidates SET {', '.join(update_fields)} WHERE id = ?"
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         cursor = await db.execute(query, values)
         await db.commit()
         return cursor.rowcount > 0
@@ -917,7 +939,7 @@ async def get_candidate(candidate_id: int) -> Optional[Dict[str, Any]]:
 
 async def delete_candidate(candidate_id: int) -> bool:
     """Delete a model candidate. Returns True if deleted, False if not found."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         cursor = await db.execute("""
             DELETE FROM model_candidates WHERE id = ?
         """, (candidate_id,))
@@ -939,7 +961,7 @@ async def write_audit_log(action: str, entity_type: str, entity_id: str,
     timestamp = int(time.time() * 1000)
     changes_json = json.dumps(changes) if changes else None
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         await db.execute("""
             INSERT INTO audit_log (
                 timestamp, action, entity_type, entity_id,
@@ -953,7 +975,7 @@ async def get_audit_log(entity_type: Optional[str] = None,
                        entity_id: Optional[str] = None,
                        limit: int = 100) -> List[Dict[str, Any]]:
     """Get audit log entries with optional filters."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
 
         query = """
@@ -994,3 +1016,63 @@ async def get_audit_log(entity_type: Optional[str] = None,
                 })
 
             return result
+
+
+# ============================================================================
+# API Key Management
+# ============================================================================
+
+async def get_api_keys() -> List[Dict[str, Any]]:
+    """Get all API keys."""
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
+        db.row_factory = aiosqlite.Row
+        async with db.execute("""
+            SELECT id, key_prefix, name, enabled, quota_usd, used_usd, created_at, last_used_at
+            FROM api_keys
+            ORDER BY created_at DESC
+        """) as cursor:
+            rows = await cursor.fetchall()
+            return [dict(row) for row in rows]
+
+async def create_api_key(name: str, hashed_key: str, key_prefix: str, quota_usd: Optional[float] = None) -> int:
+    """Create a new API key."""
+    now = int(time.time() * 1000)
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
+        cursor = await db.execute("""
+            INSERT INTO api_keys (name, hashed_key, key_prefix, quota_usd, created_at, updated_at, enabled)
+            VALUES (?, ?, ?, ?, ?, ?, 1)
+        """, (name, hashed_key, key_prefix, quota_usd, now, now))
+        await db.commit()
+        return cursor.lastrowid
+
+async def delete_api_key(key_id: int) -> bool:
+    """Delete an API key."""
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
+        cursor = await db.execute("DELETE FROM api_keys WHERE id = ?", (key_id,))
+        await db.commit()
+        return cursor.rowcount > 0
+
+async def update_api_key(key_id: int, updates: Dict[str, Any]) -> bool:
+    """Update an API key."""
+    allowed_fields = {'name', 'enabled', 'quota_usd'}
+    fields = []
+    values = []
+    
+    for k, v in updates.items():
+        if k in allowed_fields:
+            fields.append(f"{k} = ?")
+            values.append(v)
+            
+    if not fields:
+        return False
+        
+    fields.append("updated_at = ?")
+    values.append(int(time.time() * 1000))
+    values.append(key_id)
+    
+    query = f"UPDATE api_keys SET {', '.join(fields)} WHERE id = ?"
+    
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
+        cursor = await db.execute(query, values)
+        await db.commit()
+        return cursor.rowcount > 0
