@@ -42,7 +42,7 @@ async def classify_with_heuristics(request: CanonicalRequest) -> Tuple[str, floa
     if request.system:
         total_chars += len(request.system)
 
-    estimated_tokens = estimate_tokens(str(total_chars))
+    estimated_tokens = total_chars // 4
 
     # Count messages
     num_messages = len(request.messages)
