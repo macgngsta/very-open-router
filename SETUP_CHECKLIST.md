@@ -8,7 +8,21 @@
 
 ## Required Actions
 
-### 1. Start Ollama (Required)
+### 1. Create Test API Key (Required for Testing)
+
+The gateway now requires API key authentication:
+
+```bash
+# Create a test API key
+python create_test_api_key.py
+
+# This creates .env.test with your key
+# The key is also displayed (save it - shown only once)
+```
+
+**Important:** Without this API key, all requests will return 401 Unauthorized.
+
+### 2. Start Ollama (Required)
 
 ```bash
 # Start Ollama server
@@ -21,7 +35,7 @@ ollama pull gemma3:1b
 ollama pull llama3.2:1b
 ```
 
-### 2. Get Gemini API Key (Required)
+### 3. Get Gemini API Key (Required)
 
 1. Visit: https://aistudio.google.com/app/apikey
 2. Click "Create API key"
@@ -35,7 +49,7 @@ ollama pull llama3.2:1b
    GEMINI_API_KEY=AIzaSyC...your-actual-key...
    ```
 
-### 3. Verify/Update OpenAI API Key (Required for Codex)
+### 4. Verify/Update OpenAI API Key (Required for Codex)
 
 Your current OpenAI key is returning HTTP 401. Either:
 
@@ -50,7 +64,7 @@ Your current OpenAI key is returning HTTP 401. Either:
 **Option B: Use Codex separately**
 If you have a separate Codex API key, add it to `.env`.
 
-### 4. Fix AWS Bedrock Credentials (Required for Claude)
+### 5. Fix AWS Bedrock Credentials (Required for Claude)
 
 Your AWS token is invalid. Update `.env` with fresh credentials:
 
