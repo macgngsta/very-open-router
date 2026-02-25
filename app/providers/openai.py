@@ -5,6 +5,7 @@ import time
 from typing import AsyncGenerator
 
 from app.providers.base import ProviderAdapter
+from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
 from app.models.canonical import (
     CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
     CanonicalMessage, CanonicalUsage
@@ -14,6 +15,7 @@ from app.models.openai import (
 )
 
 
+@register_provider("openai")
 class OpenAIAdapter(ProviderAdapter):
     """Adapter for OpenAI Chat Completions API."""
 
@@ -21,6 +23,40 @@ class OpenAIAdapter(ProviderAdapter):
         super().__init__(provider_id, model_id)
         self.api_key = api_key
         self.base_url = base_url.rstrip('/')
+
+    @classmethod
+    def get_config_schema(cls) -> ProviderConfigSchema:
+        """Return configuration schema for OpenAI provider."""
+        return ProviderConfigSchema(
+            provider_type="openai",
+            display_name="OpenAI",
+            description="OpenAI GPT models via official API",
+            auth_method="bearer",
+            supports_streaming=True,
+            supports_tools=True,
+            supports_vision=True,
+            config_fields=[
+                ConfigField(
+                    name="api_key",
+                    type="password",
+                    label="API Key",
+                    description="Your OpenAI API key",
+                    required=True,
+                    placeholder="sk-...",
+                    env_var_name="OPENAI_API_KEY",
+                    sensitive=True
+                ),
+                ConfigField(
+                    name="base_url",
+                    type="url",
+                    label="Base URL",
+                    description="API base URL (leave default for standard OpenAI API)",
+                    required=False,
+                    default="https://api.openai.com/v1",
+                    env_var_name="OPENAI_BASE_URL"
+                )
+            ]
+        )
 
     def _canonical_to_openai(self, request: CanonicalRequest) -> ChatCompletionRequest:
         """Convert canonical request to OpenAI format."""

@@ -480,14 +480,45 @@ async def provider_new(
     if not await check_auth(request, admin_session):
         return RedirectResponse(url="/admin/login", status_code=303)
 
+    # Get all provider schemas for the dropdown
+    from app.providers.registry import get_all_provider_schemas
+    provider_schemas = get_all_provider_schemas()
+
     return templates.TemplateResponse(
         "provider_form.html",
         {
             "request": request,
             "provider": None,  # No existing provider data
             "mode": "create",
+            "provider_schemas": provider_schemas,
         }
     )
+
+
+@router.get("/admin/providers/form-fields", response_class=HTMLResponse)
+async def get_provider_form_fields(
+    request: Request,
+    provider_type: str,
+    admin_session: Optional[str] = Cookie(None),
+):
+    """Get dynamic form fields for a provider type via HTMX.
+
+    Args:
+        request: FastAPI request
+        provider_type: Provider type identifier
+        admin_session: Admin session cookie
+
+    Returns:
+        HTML form fields
+    """
+    # Check authentication
+    if not await check_auth(request, admin_session):
+        return HTMLResponse("<p>Unauthorized</p>", status_code=401)
+
+    from app.admin.form_generator import generate_provider_form_html
+
+    html = generate_provider_form_html(provider_type)
+    return HTMLResponse(html)
 
 
 @router.get("/admin/providers/{provider_id}/edit", response_class=HTMLResponse)
@@ -515,12 +546,17 @@ async def provider_edit(
                 status_code=404
             )
 
+        # Get all provider schemas for the dropdown
+        from app.providers.registry import get_all_provider_schemas
+        provider_schemas = get_all_provider_schemas()
+
         return templates.TemplateResponse(
             "provider_form.html",
             {
                 "request": request,
                 "provider": provider,
                 "mode": "edit",
+                "provider_schemas": provider_schemas,
             }
         )
     except Exception as e:

@@ -4,6 +4,7 @@ import json
 from typing import AsyncGenerator
 
 from app.providers.base import ProviderAdapter
+from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
 from app.models.canonical import (
     CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
     CanonicalUsage
@@ -13,6 +14,7 @@ from app.models.anthropic import (
 )
 
 
+@register_provider("anthropic")
 class AnthropicAdapter(ProviderAdapter):
     """Adapter for Anthropic Messages API."""
 
@@ -20,6 +22,40 @@ class AnthropicAdapter(ProviderAdapter):
         super().__init__(provider_id, model_id)
         self.api_key = api_key
         self.base_url = base_url.rstrip('/')
+
+    @classmethod
+    def get_config_schema(cls) -> ProviderConfigSchema:
+        """Return configuration schema for Anthropic provider."""
+        return ProviderConfigSchema(
+            provider_type="anthropic",
+            display_name="Anthropic",
+            description="Anthropic Claude models via Messages API",
+            auth_method="api_key_header",
+            supports_streaming=True,
+            supports_tools=True,
+            supports_vision=True,
+            config_fields=[
+                ConfigField(
+                    name="api_key",
+                    type="password",
+                    label="API Key",
+                    description="Your Anthropic API key",
+                    required=True,
+                    placeholder="sk-ant-...",
+                    env_var_name="ANTHROPIC_API_KEY",
+                    sensitive=True
+                ),
+                ConfigField(
+                    name="base_url",
+                    type="url",
+                    label="Base URL",
+                    description="API base URL (leave default for standard Anthropic API)",
+                    required=False,
+                    default="https://api.anthropic.com",
+                    env_var_name="ANTHROPIC_BASE_URL"
+                )
+            ]
+        )
 
     def _canonical_to_anthropic(self, request: CanonicalRequest) -> MessageRequest:
         """Convert canonical request to Anthropic format."""

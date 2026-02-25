@@ -5,12 +5,14 @@ import asyncio
 from functools import partial
 
 from app.providers.base import ProviderAdapter
+from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
 from app.models.canonical import (
     CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
     CanonicalUsage
 )
 
 
+@register_provider("bedrock")
 class BedrockAdapter(ProviderAdapter):
     """Adapter for AWS Bedrock (Anthropic Claude models)."""
 
@@ -28,6 +30,59 @@ class BedrockAdapter(ProviderAdapter):
         self.aws_access_key_id = aws_access_key_id
         self.aws_secret_access_key = aws_secret_access_key
         self.aws_session_token = aws_session_token
+
+    @classmethod
+    def get_config_schema(cls) -> ProviderConfigSchema:
+        """Return configuration schema for AWS Bedrock provider."""
+        return ProviderConfigSchema(
+            provider_type="bedrock",
+            display_name="AWS Bedrock",
+            description="AWS Bedrock with Claude models",
+            auth_method="aws_sigv4",
+            supports_streaming=True,
+            supports_tools=True,
+            supports_vision=True,
+            config_fields=[
+                ConfigField(
+                    name="aws_region",
+                    type="string",
+                    label="AWS Region",
+                    description="AWS region for Bedrock service",
+                    required=True,
+                    default="us-east-1",
+                    placeholder="us-east-1",
+                    env_var_name="AWS_REGION"
+                ),
+                ConfigField(
+                    name="aws_access_key_id",
+                    type="string",
+                    label="AWS Access Key ID",
+                    description="AWS access key ID for authentication",
+                    required=True,
+                    placeholder="AKIA...",
+                    env_var_name="AWS_ACCESS_KEY_ID",
+                    sensitive=True
+                ),
+                ConfigField(
+                    name="aws_secret_access_key",
+                    type="password",
+                    label="AWS Secret Access Key",
+                    description="AWS secret access key for authentication",
+                    required=True,
+                    env_var_name="AWS_SECRET_ACCESS_KEY",
+                    sensitive=True
+                ),
+                ConfigField(
+                    name="aws_session_token",
+                    type="password",
+                    label="AWS Session Token",
+                    description="AWS session token (optional, for temporary credentials)",
+                    required=False,
+                    env_var_name="AWS_SESSION_TOKEN",
+                    sensitive=True
+                )
+            ]
+        )
 
     def _get_bedrock_client(self):
         """Create Bedrock runtime client."""

@@ -10,12 +10,7 @@ from app.routing.scoring import (
 )
 from app.db import get_latest_states, get_provider_stats, write_request_log
 from app.providers.base import ProviderAdapter
-from app.providers.openai import OpenAIAdapter
-from app.providers.anthropic import AnthropicAdapter
-from app.providers.ollama import OllamaAdapter
-from app.providers.bedrock import BedrockAdapter
-from app.providers.internal import InternalAdapter
-from app.providers.gemini import GeminiAdapter
+from app.providers.factory import create_adapter as factory_create_adapter
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -39,6 +34,9 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
     """
     Create a provider adapter instance.
 
+    Now delegates to factory which uses the provider registry.
+    Maintains exact same signature for backward compatibility.
+
     Args:
         provider_id: Provider identifier
         model_id: Model identifier
@@ -47,8 +45,6 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
     Returns:
         ProviderAdapter instance
     """
-    import os
-
     # Get provider config from config manager if not provided
     if provider_config is None:
         try:
@@ -60,114 +56,8 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
             logger.warning(f"Could not load config for provider {provider_id}, using defaults")
             provider_config = {}
 
-    # Helper to get API key from environment variable
-    def get_api_key(api_key_env: Optional[str], fallback_key: Optional[str] = None) -> Optional[str]:
-        """Get API key from environment variable name or fallback."""
-        if api_key_env:
-            key = os.getenv(api_key_env)
-            if key:
-                return key
-            logger.warning(f"Environment variable {api_key_env} not set")
-        return fallback_key
-
-    # Get provider type
-    provider_type = provider_config.get('provider_type', provider_id)
-
-    # Check environment-level enable flag
-    enabled_map = {
-        "openai": settings.openai_enabled,
-        "anthropic": settings.anthropic_enabled,
-        "bedrock": settings.bedrock_enabled,
-        "ollama": settings.ollama_enabled,
-        "gemini": settings.gemini_enabled,
-        "internal": settings.internal_enabled,
-    }
-
-    if not enabled_map.get(provider_type, True):
-        raise ValueError(
-            f"Provider '{provider_id}' (type: {provider_type}) is disabled via environment variable"
-        )
-
-    if provider_type == "openai":
-        # Determine fallback API key based on provider_id
-        if provider_id == "gemini":
-            fallback_key = settings.gemini_api_key
-            fallback_base_url = settings.gemini_base_url
-            adapter_class = GeminiAdapter
-        else:
-            fallback_key = settings.openai_api_key
-            fallback_base_url = settings.openai_base_url
-            adapter_class = OpenAIAdapter
-
-        api_key = get_api_key(
-            provider_config.get('api_key_env'),
-            fallback_key
-        )
-        base_url = provider_config.get('base_url') or fallback_base_url
-
-        return adapter_class(
-            provider_id=provider_id,
-            model_id=model_id,
-            api_key=api_key,
-            base_url=base_url
-        )
-    elif provider_type == "anthropic":
-        api_key = get_api_key(
-            provider_config.get('api_key_env'),
-            settings.anthropic_api_key
-        )
-        base_url = provider_config.get('base_url') or settings.anthropic_base_url
-
-        return AnthropicAdapter(
-            provider_id=provider_id,
-            model_id=model_id,
-            api_key=api_key,
-            base_url=base_url
-        )
-    elif provider_type == "ollama":
-        base_url = provider_config.get('base_url') or settings.ollama_base_url
-
-        return OllamaAdapter(
-            provider_id=provider_id,
-            model_id=model_id,
-            base_url=base_url
-        )
-    elif provider_type == "bedrock":
-        # For Bedrock, look for AWS credentials in provider config
-        aws_access_key_id = get_api_key(
-            provider_config.get('api_key_env', 'AWS_ACCESS_KEY_ID'),
-            settings.aws_access_key_id
-        )
-        aws_secret_key = os.getenv(
-            provider_config.get('api_key_env', 'AWS_SECRET_ACCESS_KEY').replace('_ID', '_KEY') if provider_config.get('api_key_env') else 'AWS_SECRET_ACCESS_KEY',
-            settings.aws_secret_access_key
-        )
-        aws_session_token = os.getenv('AWS_SESSION_TOKEN', settings.aws_session_token)
-        region = provider_config.get('region') or settings.aws_region
-
-        return BedrockAdapter(
-            provider_id=provider_id,
-            model_id=model_id,
-            aws_region=region,
-            aws_access_key_id=aws_access_key_id,
-            aws_secret_access_key=aws_secret_key,
-            aws_session_token=aws_session_token
-        )
-    elif provider_type == "internal":
-        api_key = get_api_key(
-            provider_config.get('api_key_env'),
-            settings.internal_api_key
-        )
-        base_url = provider_config.get('base_url') or settings.internal_base_url
-
-        return InternalAdapter(
-            provider_id=provider_id,
-            model_id=model_id,
-            api_key=api_key,
-            base_url=base_url
-        )
-    else:
-        raise ValueError(f"Unknown provider type: {provider_type}")
+    # Delegate to factory
+    return factory_create_adapter(provider_id, model_id, provider_config)
 
 
 async def route_request(

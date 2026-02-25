@@ -4,9 +4,11 @@ import json
 from typing import AsyncGenerator
 
 from app.providers.openai import OpenAIAdapter
+from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 
 
+@register_provider("gemini")
 class GeminiAdapter(OpenAIAdapter):
     """
     Adapter for Google Gemini API.
@@ -15,6 +17,40 @@ class GeminiAdapter(OpenAIAdapter):
     - API key is passed as query parameter, not in Authorization header
     - Endpoint: https://generativelanguage.googleapis.com/v1beta/openai/
     """
+
+    @classmethod
+    def get_config_schema(cls) -> ProviderConfigSchema:
+        """Return configuration schema for Gemini provider."""
+        return ProviderConfigSchema(
+            provider_type="gemini",
+            display_name="Google Gemini",
+            description="Google Gemini models via OpenAI-compatible API",
+            auth_method="api_key_query",
+            supports_streaming=True,
+            supports_tools=True,
+            supports_vision=True,
+            config_fields=[
+                ConfigField(
+                    name="api_key",
+                    type="password",
+                    label="API Key",
+                    description="Your Google AI Studio API key",
+                    required=True,
+                    placeholder="AIza...",
+                    env_var_name="GEMINI_API_KEY",
+                    sensitive=True
+                ),
+                ConfigField(
+                    name="base_url",
+                    type="url",
+                    label="Base URL",
+                    description="API base URL (leave default for standard Gemini API)",
+                    required=False,
+                    default="https://generativelanguage.googleapis.com/v1beta",
+                    env_var_name="GEMINI_BASE_URL"
+                )
+            ]
+        )
 
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:
         """Execute non-streaming Gemini request."""

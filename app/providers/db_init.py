@@ -1,0 +1,149 @@
+"""Database auto-initialization for providers.
+
+This module automatically creates provider records in the database for
+all registered providers that don't have records yet.
+"""
+
+import logging
+import sqlite3
+from typing import Set
+from pathlib import Path
+
+from app.providers.registry import get_all_provider_types, get_provider_schema
+
+logger = logging.getLogger(__name__)
+
+
+async def auto_initialize_providers(db_path: str) -> None:
+    """Create database records for all registered providers.
+
+    For each provider type in the registry:
+    - If no record exists in database, create one
+    - Set enabled=0 (disabled by default, requires manual configuration)
+    - Generate unique provider_id from provider_type
+    - Populate metadata with schema information
+
+    Args:
+        db_path: Path to SQLite database file
+    """
+    # Get all registered provider types
+    provider_types = get_all_provider_types()
+    if not provider_types:
+        logger.warning("No provider types registered")
+        return
+
+    logger.info(f"Auto-initializing {len(provider_types)} provider types")
+
+    # Connect to database
+    db_file = Path(db_path)
+    if not db_file.exists():
+        logger.error(f"Database file not found: {db_path}")
+        return
+
+    conn = sqlite3.connect(str(db_file))
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    try:
+        # Get existing provider types from database
+        existing_types = _get_existing_provider_types(cursor)
+        logger.debug(f"Existing provider types in DB: {existing_types}")
+
+        # Create records for new providers
+        created_count = 0
+        for provider_type in provider_types:
+            if provider_type not in existing_types:
+                try:
+                    _create_provider_record(cursor, provider_type)
+                    created_count += 1
+                    logger.info(f"Created database record for provider: {provider_type}")
+                except Exception as e:
+                    logger.error(
+                        f"Failed to create record for {provider_type}: {e}",
+                        exc_info=True
+                    )
+
+        # Commit all changes
+        conn.commit()
+
+        if created_count > 0:
+            logger.info(f"Auto-initialized {created_count} new provider(s)")
+        else:
+            logger.info("All providers already have database records")
+
+    finally:
+        conn.close()
+
+
+def _get_existing_provider_types(cursor: sqlite3.Cursor) -> Set[str]:
+    """Get set of provider_types that already exist in database.
+
+    Args:
+        cursor: Database cursor
+
+    Returns:
+        Set of existing provider type strings
+    """
+    cursor.execute("SELECT provider_type FROM providers")
+    rows = cursor.fetchall()
+    return {row["provider_type"] for row in rows if row["provider_type"]}
+
+
+def _create_provider_record(cursor: sqlite3.Cursor, provider_type: str) -> None:
+    """Create a new provider record in the database.
+
+    Args:
+        cursor: Database cursor
+        provider_type: Provider type identifier
+    """
+    schema = get_provider_schema(provider_type)
+
+    # Generate provider_id (use provider_type as base)
+    provider_id = provider_type
+
+    # Get display name from schema if available
+    display_name = schema.display_name if schema else provider_type.title()
+
+    # Build metadata JSON
+    metadata = {
+        "provider_type": provider_type,
+        "description": schema.description if schema else "",
+        "supports_streaming": schema.supports_streaming if schema else False,
+        "supports_tools": schema.supports_tools if schema else False,
+        "supports_vision": schema.supports_vision if schema else False,
+        "auth_method": schema.auth_method if schema else "api_key_header",
+        "auto_initialized": True,
+    }
+
+    # Insert record (disabled by default)
+    cursor.execute(
+        """
+        INSERT INTO providers (
+            provider_id,
+            provider_type,
+            display_name,
+            enabled,
+            metadata
+        ) VALUES (?, ?, ?, ?, json(?))
+        """,
+        (
+            provider_id,
+            provider_type,
+            display_name,
+            0,  # Disabled by default
+            _json_dumps(metadata),
+        )
+    )
+
+
+def _json_dumps(obj: dict) -> str:
+    """Serialize dict to JSON string.
+
+    Args:
+        obj: Dictionary to serialize
+
+    Returns:
+        JSON string
+    """
+    import json
+    return json.dumps(obj)
