@@ -81,14 +81,14 @@ class ConfigSnapshot:
         settings: Dictionary of app-level settings (key-value pairs)
         providers: Dictionary mapping provider_id to ProviderConfig
         logical_models: Dictionary mapping model_name to LogicalModelConfig
-        model_registry: Dictionary mapping logical_model to provider_id to ModelConfig
+        model_registry: Dictionary mapping logical_model to List[ModelConfig]
         loaded_at: Unix timestamp (seconds) when this snapshot was created
     """
     version: int
     settings: Dict[str, Any] = field(default_factory=dict)
     providers: Dict[str, ProviderConfig] = field(default_factory=dict)
     logical_models: Dict[str, LogicalModelConfig] = field(default_factory=dict)
-    model_registry: Dict[str, Dict[str, ModelConfig]] = field(default_factory=dict)
+    model_registry: Dict[str, List[ModelConfig]] = field(default_factory=dict)
     loaded_at: float = field(default_factory=time.time)
 
     def get_setting(self, key: str, default: Any = None) -> Any:
@@ -108,7 +108,7 @@ class ConfigSnapshot:
         """Get all model candidates for a logical model."""
         if logical_model not in self.model_registry:
             return []
-        models = list(self.model_registry[logical_model].values())
+        models = self.model_registry[logical_model]
         # Return enabled models sorted by priority
         enabled = [m for m in models if m.enabled]
         return sorted(enabled, key=lambda m: m.priority)
@@ -116,8 +116,8 @@ class ConfigSnapshot:
     def get_models_for_tier(self, tier: str) -> List[ModelConfig]:
         """Get all model candidates for a specific tier."""
         result = []
-        for logical_models in self.model_registry.values():
-            for model in logical_models.values():
+        for models_list in self.model_registry.values():
+            for model in models_list:
                 if model.tier == tier and model.enabled:
                     result.append(model)
         return sorted(result, key=lambda m: m.priority)
@@ -313,13 +313,13 @@ class ConfigManager:
 
         return logical_models
 
-    async def _load_model_registry(self, db: aiosqlite.Connection) -> Dict[str, Dict[str, ModelConfig]]:
+    async def _load_model_registry(self, db: aiosqlite.Connection) -> Dict[str, List[ModelConfig]]:
         """Load model candidates and build registry.
 
         Returns:
-            Dictionary mapping logical_model -> provider_id -> ModelConfig
+            Dictionary mapping logical_model -> List[ModelConfig]
         """
-        registry: Dict[str, Dict[str, ModelConfig]] = {}
+        registry: Dict[str, List[ModelConfig]] = {}
 
         async with db.execute("""
             SELECT id, logical_model, provider_id, provider_model_id, tier, priority, enabled,
@@ -361,10 +361,10 @@ class ConfigManager:
                     updated_at=row['updated_at']
                 )
 
-                # Build nested registry structure
+                # Build registry structure (list of models per logical model)
                 if model.logical_model not in registry:
-                    registry[model.logical_model] = {}
-                registry[model.logical_model][model.provider_id] = model
+                    registry[model.logical_model] = []
+                registry[model.logical_model].append(model)
 
         return registry
 
