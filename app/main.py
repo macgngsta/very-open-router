@@ -28,6 +28,7 @@ config_manager = ConfigManager(db_path=settings.database_path)
 # Background task handles
 health_task = None
 config_watch_task = None
+cleanup_task = None
 
 
 async def health_loop():
@@ -59,6 +60,30 @@ async def health_loop():
         await asyncio.sleep(settings.health_check_interval)
 
 
+async def cleanup_loop():
+    """Background task that periodically cleans up old logs."""
+    from app.cleanup import cleanup_old_logs
+    logger.info("Starting cleanup loop")
+
+    # Wait 1 minute after startup before first cleanup
+    await asyncio.sleep(60)
+
+    while True:
+        try:
+            # Run cleanup (will only execute once per day)
+            result = await cleanup_old_logs(force=False)
+
+            if not result.get('skipped'):
+                logger.info(f"Log cleanup completed: deleted {result.get('request_logs_deleted', 0)} "
+                           f"request logs, {result.get('health_checks_deleted', 0)} health checks")
+
+        except Exception as e:
+            logger.error(f"Error in cleanup loop: {e}", exc_info=True)
+
+        # Check again in 1 hour
+        await asyncio.sleep(3600)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application lifespan (startup and shutdown)."""
@@ -74,12 +99,15 @@ async def lifespan(app: FastAPI):
     logger.info("Configuration loaded")
 
     # Start background tasks
-    global health_task, config_watch_task
+    global health_task, config_watch_task, cleanup_task
     health_task = asyncio.create_task(health_loop())
     logger.info("Health check loop started")
 
     config_watch_task = asyncio.create_task(config_manager.start_watch_loop())
     logger.info("Configuration watch loop started")
+
+    cleanup_task = asyncio.create_task(cleanup_loop())
+    logger.info("Cleanup loop started")
 
     yield
 
@@ -99,6 +127,13 @@ async def lifespan(app: FastAPI):
         config_watch_task.cancel()
         try:
             await config_watch_task
+        except asyncio.CancelledError:
+            pass
+
+    if cleanup_task:
+        cleanup_task.cancel()
+        try:
+            await cleanup_task
         except asyncio.CancelledError:
             pass
 

@@ -30,24 +30,8 @@ def get_config_manager():
     return config_manager
 
 
-# Model registry (will be loaded from config in Phase 7)
-# For now, using hardcoded defaults
-MODEL_REGISTRY = {
-    "openai": {
-        "gpt-4o": {"tier": "high", "cost_per_1k_tokens": 0.005},
-        "gpt-4o-mini": {"tier": "mid", "cost_per_1k_tokens": 0.00015},
-        "gpt-3.5-turbo": {"tier": "low", "cost_per_1k_tokens": 0.0005},
-    },
-    "anthropic": {
-        "claude-3-opus-20240229": {"tier": "high", "cost_per_1k_tokens": 0.015},
-        "claude-3-5-sonnet-20241022": {"tier": "mid", "cost_per_1k_tokens": 0.003},
-        "claude-3-haiku-20240307": {"tier": "low", "cost_per_1k_tokens": 0.00025},
-    },
-    "ollama": {
-        "llama3.2:latest": {"tier": "low", "cost_per_1k_tokens": 0.0},
-        "llama3.1:8b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
-    },
-}
+# Model registry is now loaded entirely from database configuration
+# No hardcoded fallbacks to prevent "magic strings" in the code
 
 
 def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Dict[str, Any]] = None) -> ProviderAdapter:
@@ -171,22 +155,25 @@ async def route_request(
     try:
         config = get_config_manager().get_snapshot()
     except RuntimeError:
-        # Fallback to hardcoded MODEL_REGISTRY if config not loaded yet
-        logger.warning("Config not loaded, using hardcoded MODEL_REGISTRY")
-        config = None
-        model_registry = MODEL_REGISTRY
-    else:
-        # Build model_registry from config in the old format for compatibility
-        # Format: {provider_id: {model_id: {tier, cost_per_1k_tokens}}}
-        model_registry = {}
-        for logical_model, providers in config.model_registry.items():
-            for provider_id, model_config in providers.items():
-                if provider_id not in model_registry:
-                    model_registry[provider_id] = {}
-                model_registry[provider_id][model_config.provider_model_id] = {
-                    "tier": model_config.tier,
-                    "cost_per_1k_tokens": model_config.cost_per_1k_prompt_tokens or 0.0
-                }
+        # Config not loaded yet - this should not happen in normal operation
+        logger.error("Config not loaded yet, cannot route request")
+        raise Exception("Configuration not available. Please ensure the application has fully started.")
+
+    # Build model_registry from config in the old format for compatibility
+    # Format: {provider_id: {model_id: {tier, cost_per_1k_tokens}}}
+    model_registry = {}
+    for logical_model, providers in config.model_registry.items():
+        for provider_id, model_config in providers.items():
+            if provider_id not in model_registry:
+                model_registry[provider_id] = {}
+            model_registry[provider_id][model_config.provider_model_id] = {
+                "tier": model_config.tier,
+                "cost_per_1k_tokens": model_config.cost_per_1k_prompt_tokens or 0.0
+            }
+
+    if not model_registry:
+        logger.error("No models configured in database. Please add providers and model candidates.")
+        raise Exception("No models configured. Please configure providers and models in the admin console.")
 
     # Check for forced provider override
     if request.forced_provider:

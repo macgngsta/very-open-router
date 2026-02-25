@@ -609,6 +609,57 @@ Test restore procedure monthly:
 
 ## Maintenance
 
+### Automated Database Maintenance (v0.2.1+)
+
+Very Open Router includes an automatic database maintenance system to prevent unbounded growth.
+
+**Features:**
+- Automatic daily cleanup of old logs
+- Configurable retention period (default: 90 days)
+- Real-time database statistics
+- Manual cleanup trigger via UI or API
+- Automatic VACUUM to reclaim disk space
+
+**Access Maintenance Dashboard:**
+
+Navigate to http://localhost:8080/admin/maintenance in the admin console.
+
+**Configuration:**
+
+Set retention period via:
+1. **Admin UI**: Admin → Maintenance → Set retention period
+2. **API**:
+   ```bash
+   curl -X POST \
+     -H "Cookie: session=<token>" \
+     -H "Content-Type: application/json" \
+     -d '{"retention_days": 60}' \
+     http://localhost:8080/admin/api/maintenance/retention-settings
+   ```
+
+**Manual Cleanup:**
+```bash
+curl -X POST -H "Cookie: session=<token>" \
+  http://localhost:8080/admin/api/maintenance/cleanup?force=true
+```
+
+**Background Task:**
+- Runs every hour
+- Executes cleanup once per day
+- Deletes logs older than retention period
+- Runs VACUUM to reclaim space
+
+**Disable automatic cleanup:**
+```bash
+# Set retention to 0 (keep forever - not recommended)
+sqlite3 data/router.sqlite \
+  "UPDATE app_settings SET value = '0' WHERE key = 'log_retention_days'"
+```
+
+⚠️ **Warning:** Disabling cleanup will cause unbounded database growth.
+
+---
+
 ### Routine Maintenance Tasks
 
 #### Daily
@@ -623,55 +674,33 @@ Test restore procedure monthly:
 - [ ] Review provider costs
 
 #### Monthly
-- [ ] Vacuum database
-- [ ] Rotate logs
+- [ ] Review automatic cleanup logs
+- [ ] Check database size trends
 - [ ] Update dependencies (security patches)
 - [ ] Review and rotate credentials
 - [ ] Test backup restoration
 
-### Database Maintenance
+**Note:** With v0.2.1+, database vacuuming and log cleanup are handled automatically. Manual intervention is only needed for retention policy adjustments.
 
-#### Vacuum Database
+### Database Maintenance (Legacy)
 
-Reclaim space and optimize:
+**Note:** As of v0.2.1, database maintenance is handled automatically by the built-in maintenance system. The following manual procedures are only needed for pre-v0.2.1 deployments or custom maintenance scenarios.
+
+#### Manual Vacuum (Legacy)
+
+If automatic cleanup is disabled:
 ```bash
 sqlite3 /data/router.sqlite "VACUUM;"
 ```
 
-Schedule monthly:
-```cron
-0 3 1 * * sqlite3 /data/router.sqlite "VACUUM;"
-```
+#### Manual Log Pruning (Legacy)
 
-#### Prune Old Request Logs
-
-Keep only recent history:
+If you need custom retention logic:
 ```sql
 -- Delete requests older than 90 days
 DELETE FROM request_log WHERE started_at < datetime('now', '-90 days');
-
--- Vacuum to reclaim space
+DELETE FROM health_checks WHERE checked_at < datetime('now', '-90 days');
 VACUUM;
-```
-
-Create cleanup script `/opt/scripts/cleanup-old-logs.sh`:
-```bash
-#!/bin/bash
-DB_PATH="/data/router.sqlite"
-RETENTION_DAYS=90
-
-sqlite3 "$DB_PATH" <<EOF
-DELETE FROM request_log WHERE started_at < datetime('now', '-${RETENTION_DAYS} days');
-DELETE FROM health_history WHERE checked_at < datetime('now', '-${RETENTION_DAYS} days');
-VACUUM;
-EOF
-
-echo "Cleaned up logs older than ${RETENTION_DAYS} days"
-```
-
-Schedule monthly:
-```cron
-0 4 1 * * /opt/scripts/cleanup-old-logs.sh
 ```
 
 #### Database Statistics

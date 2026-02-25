@@ -8,6 +8,9 @@ from app.config import settings
 
 async def init_db():
     """Initialize database with required tables."""
+    import logging
+    logger = logging.getLogger(__name__)
+
     # Ensure the parent directory exists
     db_path = Path(settings.database_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -224,6 +227,15 @@ async def init_db():
     # Initialize seed data if tables are empty
     from app.admin.seed import init_seed_data
     await init_seed_data()
+
+    # Run database migrations
+    from app.migrations.migration_manager import MigrationManager
+    migration_manager = MigrationManager(settings.database_path)
+    try:
+        await migration_manager.run_migrations()
+    except Exception as e:
+        logger.error(f"Error running migrations: {e}", exc_info=True)
+        # Don't fail startup on migration errors, but log them
 
 
 async def write_health(provider_id: str, ok: bool, latency_ms: Optional[float] = None,

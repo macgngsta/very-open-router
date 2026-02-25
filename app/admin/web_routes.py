@@ -27,6 +27,9 @@ from app.admin.auth import (
     SESSION_COOKIE_NAME,
     InvalidTokenError,
     MissingConfigError,
+    require_admin_auth,
+    generate_csrf_token,
+    verify_csrf_token,
 )
 from app.admin.queries import (
     get_summary_metrics,
@@ -226,8 +229,12 @@ async def dashboard(
         smart_stats = await get_smart_routing_stats(window)
         failover_stats = await get_failover_stats(window)
 
+        # Check if this is an HTMX request (returns partial, not full page)
+        is_htmx = request.headers.get("HX-Request") == "true"
+        template_name = "dashboard_content.html" if is_htmx else "dashboard.html"
+
         return templates.TemplateResponse(
-            "dashboard.html",
+            template_name,
             {
                 "request": request,
                 "summary": summary,
@@ -341,8 +348,8 @@ async def routing_config(
 ):
     """Display the routing configuration page (v0.2)."""
     # Check authentication
-    if not admin_session or not verify_session_cookie(admin_session):
-        return RedirectResponse(url="/admin/login?error=auth_required", status_code=303)
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
 
     try:
         # Get config manager
@@ -397,6 +404,13 @@ async def routing_config(
                 candidates.sort(key=lambda c: c.priority)
                 chain_preview[logical_model] = candidates
 
+        # Generate CSRF token for forms
+        csrf_token = None
+        try:
+            csrf_token = generate_csrf_token(admin_session)
+        except Exception as e:
+            logger.warning(f"Could not generate CSRF token: {e}")
+
         return templates.TemplateResponse(
             "routing.html",
             {
@@ -404,7 +418,8 @@ async def routing_config(
                 "config": config_obj,
                 "providers": providers,
                 "logical_models": logical_models,
-                "chain_preview": chain_preview
+                "chain_preview": chain_preview,
+                "csrf_token": csrf_token,
             }
         )
     except Exception as e:
@@ -775,6 +790,35 @@ async def health_history(
             {
                 "request": request,
                 "error_message": f"Failed to load health history: {str(e)}",
+            },
+            status_code=500
+        )
+
+
+@router.get("/admin/maintenance", response_class=HTMLResponse)
+async def maintenance_page(
+    request: Request,
+    admin_session: Optional[str] = Cookie(None)
+):
+    """Render database maintenance page."""
+    # Check authentication
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
+
+    try:
+        return templates.TemplateResponse(
+            "maintenance.html",
+            {
+                "request": request,
+            }
+        )
+    except Exception as e:
+        logger.error(f"Error loading maintenance page: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "error.html",
+            {
+                "request": request,
+                "error_message": f"Failed to load maintenance page: {str(e)}",
             },
             status_code=500
         )

@@ -12,6 +12,7 @@
     <h2>Routing Modes</h2>
 
     <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <div class="grid">
             <!-- Global Default Mode -->
             <label>
@@ -61,6 +62,7 @@
     <p>Default logical model per ingress when request doesn't specify a known logical model.</p>
 
     <form id="logical-model-form" hx-post="/admin/api/routing/logical-models" hx-target="#logical-model-status" hx-swap="innerHTML">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <div class="grid">
             <label>
                 OpenAI Chat Default
@@ -92,6 +94,7 @@
     <p>Configure which provider to forward requests to in pass-through mode.</p>
 
     <form id="passthrough-form" hx-post="/admin/api/routing/passthrough" hx-target="#passthrough-status" hx-swap="innerHTML">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <div class="grid">
             <label>
                 OpenAI Chat Provider
@@ -130,6 +133,7 @@
     <h2>Smart Routing Configuration</h2>
 
     <form id="smart-form" hx-post="/admin/api/routing/smart" hx-target="#smart-status" hx-swap="innerHTML">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <h3>Classifier Settings</h3>
         <div class="grid">
             <label>
@@ -187,6 +191,7 @@
     <h2>Failover Configuration</h2>
 
     <form id="failover-form" hx-post="/admin/api/routing/failover" hx-target="#failover-status" hx-swap="innerHTML">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
         <div class="grid">
             <label>
                 Per-Attempt Timeout (ms)
