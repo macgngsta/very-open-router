@@ -15,6 +15,7 @@ from app.providers.anthropic import AnthropicAdapter
 from app.providers.ollama import OllamaAdapter
 from app.providers.bedrock import BedrockAdapter
 from app.providers.internal import InternalAdapter
+from app.providers.gemini import GeminiAdapter
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -77,9 +78,11 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
         if provider_id == "gemini":
             fallback_key = settings.gemini_api_key
             fallback_base_url = settings.gemini_base_url
+            adapter_class = GeminiAdapter
         else:
             fallback_key = settings.openai_api_key
             fallback_base_url = settings.openai_base_url
+            adapter_class = OpenAIAdapter
 
         api_key = get_api_key(
             provider_config.get('api_key_env'),
@@ -87,7 +90,7 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
         )
         base_url = provider_config.get('base_url') or fallback_base_url
 
-        return OpenAIAdapter(
+        return adapter_class(
             provider_id=provider_id,
             model_id=model_id,
             api_key=api_key,

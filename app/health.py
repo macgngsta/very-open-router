@@ -111,6 +111,29 @@ async def check_ollama() -> tuple[bool, Optional[float], Optional[str]]:
         return False, latency_ms, str(e)
 
 
+async def check_gemini() -> tuple[bool, Optional[float], Optional[str]]:
+    """Check Google Gemini API health."""
+    if not settings.gemini_api_key:
+        return False, None, "API key not configured"
+
+    start = time.time()
+    try:
+        async with httpx.AsyncClient(timeout=settings.health_check_timeout) as client:
+            # Gemini uses API key as query parameter, not header
+            response = await client.get(
+                f"{settings.gemini_base_url}/models?key={settings.gemini_api_key}"
+            )
+            latency_ms = (time.time() - start) * 1000
+
+            if response.status_code == 200:
+                return True, latency_ms, None
+            else:
+                return False, latency_ms, f"HTTP {response.status_code}"
+    except Exception as e:
+        latency_ms = (time.time() - start) * 1000
+        return False, latency_ms, str(e)
+
+
 async def check_internal() -> tuple[bool, Optional[float], Optional[str]]:
     """Check internal endpoint health."""
     if not settings.internal_base_url:
@@ -144,6 +167,7 @@ async def check_all() -> Dict[str, Dict[str, Any]]:
         "openai": check_openai,
         "anthropic": check_anthropic,
         "bedrock": check_bedrock,
+        "gemini": check_gemini,
         "ollama": check_ollama,
         "internal": check_internal,
     }
