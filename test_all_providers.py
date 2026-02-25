@@ -14,15 +14,34 @@ This script tests:
 
 import asyncio
 import json
+import os
 import requests
 import sys
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, List, Optional
 
 # Configuration
 BASE_URL = "http://localhost:8080"
 TEST_TIMEOUT = 30  # seconds per test
+
+# Load test API key
+TEST_API_KEY = None
+env_test_path = Path(".env.test")
+if env_test_path.exists():
+    for line in env_test_path.read_text().split('\n'):
+        if line.startswith('TEST_API_KEY='):
+            TEST_API_KEY = line.split('=', 1)[1].strip()
+            break
+
+if not TEST_API_KEY:
+    TEST_API_KEY = os.getenv('TEST_API_KEY')
+
+# Default headers with API key
+DEFAULT_HEADERS = {}
+if TEST_API_KEY:
+    DEFAULT_HEADERS['Authorization'] = f'Bearer {TEST_API_KEY}'
 
 class Colors:
     """ANSI color codes"""
@@ -131,9 +150,10 @@ def test_provider_health() -> Dict[str, bool]:
             provider_status = {}
             for provider_id, state in states.items():
                 status = "✓ Healthy" if state.get('ok') else "✗ Unhealthy"
-                latency = state.get('latency_ms', 0)
+                latency = state.get('latency_ms')
                 color = Colors.GREEN if state.get('ok') else Colors.RED
-                print(f"  {color}{provider_id:15} {status:12} ({latency:.0f}ms){Colors.RESET}")
+                latency_str = f"({latency:.0f}ms)" if latency is not None else "(N/A)"
+                print(f"  {color}{provider_id:15} {status:12} {latency_str}{Colors.RESET}")
                 if state.get('error_message'):
                     print_info(f"    Error: {state['error_message']}")
                 provider_status[provider_id] = state.get('ok', False)
@@ -150,9 +170,11 @@ def test_openai_completion(model: str, provider_name: str) -> bool:
     """Test OpenAI format chat completion"""
     print_test(f"OpenAI Format: {provider_name} ({model})")
     try:
+        headers = {"Content-Type": "application/json"}
+        headers.update(DEFAULT_HEADERS)
         response = requests.post(
             f"{BASE_URL}/v1/chat/completions",
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             json={
                 "model": model,
                 "messages": [{"role": "user", "content": "Say 'test successful' and nothing else"}],
@@ -184,9 +206,11 @@ def test_openai_streaming(model: str, provider_name: str) -> bool:
     """Test OpenAI format streaming"""
     print_test(f"OpenAI Streaming: {provider_name} ({model})")
     try:
+        headers = {"Content-Type": "application/json"}
+        headers.update(DEFAULT_HEADERS)
         response = requests.post(
             f"{BASE_URL}/v1/chat/completions",
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             json={
                 "model": model,
                 "messages": [{"role": "user", "content": "Count to 3"}],
@@ -231,12 +255,14 @@ def test_anthropic_completion(model: str, provider_name: str) -> bool:
     """Test Anthropic format message"""
     print_test(f"Anthropic Format: {provider_name} ({model})")
     try:
+        headers = {
+            "Content-Type": "application/json",
+            "anthropic-version": "2023-06-01"
+        }
+        headers.update(DEFAULT_HEADERS)
         response = requests.post(
             f"{BASE_URL}/v1/messages",
-            headers={
-                "Content-Type": "application/json",
-                "anthropic-version": "2023-06-01"
-            },
+            headers=headers,
             json={
                 "model": model,
                 "max_tokens": 20,
@@ -268,9 +294,11 @@ def test_tier_routing(tier: str, expected_size: str) -> bool:
     """Test tier-based routing (smart mode)"""
     print_test(f"Tier Routing: {tier} tier (expect {expected_size} model)")
     try:
+        headers = {"Content-Type": "application/json"}
+        headers.update(DEFAULT_HEADERS)
         response = requests.post(
             f"{BASE_URL}/v1/chat/completions",
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             json={
                 "model": tier,  # Explicit tier
                 "messages": [{"role": "user", "content": "Hi"}],
@@ -300,9 +328,11 @@ def test_auto_classification() -> bool:
 
     # Simple request (should route to low/mid tier)
     try:
+        headers = {"Content-Type": "application/json"}
+        headers.update(DEFAULT_HEADERS)
         response1 = requests.post(
             f"{BASE_URL}/v1/chat/completions",
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             json={
                 "model": "auto",
                 "messages": [{"role": "user", "content": "Say hi"}],
@@ -320,9 +350,11 @@ def test_auto_classification() -> bool:
 
         # Complex request (should route to high tier)
         complex_prompt = "Analyze the philosophical implications of artificial consciousness and provide a comprehensive evaluation of different theoretical frameworks."
+        headers2 = {"Content-Type": "application/json"}
+        headers2.update(DEFAULT_HEADERS)
         response2 = requests.post(
             f"{BASE_URL}/v1/chat/completions",
-            headers={"Content-Type": "application/json"},
+            headers=headers2,
             json={
                 "model": "auto",
                 "messages": [{"role": "user", "content": complex_prompt}],
@@ -390,7 +422,15 @@ def main():
     """Run all tests"""
     print_header("Very Open Router - Comprehensive E2E Test Suite")
     print(f"Testing against: {BASE_URL}")
-    print(f"Providers: Gemini, Codex (OpenAI), Claude (Bedrock), Ollama\n")
+    print(f"Providers: Gemini, Codex (OpenAI), Claude (Bedrock), Ollama")
+
+    if not TEST_API_KEY:
+        print_warning("No TEST_API_KEY found!")
+        print_warning("Create one with: python create_test_api_key.py")
+        print_warning("Tests will likely fail with 401 errors")
+    else:
+        print_success(f"Using API key: {TEST_API_KEY[:12]}...")
+    print()
 
     # Test 1: Gateway health
     print_header("Phase 1: Gateway Health")
