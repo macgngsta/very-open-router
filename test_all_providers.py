@@ -454,6 +454,15 @@ def main():
     print_header("Phase 3: OpenAI Format (Non-Streaming)")
 
     # Test each provider if healthy
+    if provider_status.get('gemini', False):
+        if test_openai_completion("gemini-1.5-flash", "Gemini"):
+            results.add_pass()
+        else:
+            results.add_fail("Gemini", "Request failed")
+    else:
+        print_warning("Gemini provider unhealthy - skipping")
+        results.add_skip()
+
     if provider_status.get('openai', False):
         if test_openai_completion("gpt-4o-mini", "Codex/OpenAI"):
             results.add_pass()
@@ -483,6 +492,14 @@ def main():
 
     # Test 4: Streaming Tests
     print_header("Phase 4: Streaming Tests")
+
+    if provider_status.get('gemini', False):
+        if test_openai_streaming("gemini-1.5-flash", "Gemini"):
+            results.add_pass()
+        else:
+            results.add_fail("Gemini Streaming", "Streaming failed")
+    else:
+        results.add_skip()
 
     if provider_status.get('ollama', False):
         if test_openai_streaming("qwen3:0.6b", "Ollama"):
