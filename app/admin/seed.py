@@ -377,7 +377,7 @@ async def create_default_logical_models():
             "model_name": "auto",
             "display_name": "Auto",
             "description": "Automatically select best model based on request complexity",
-            "tier": "auto",
+            "tier": "mid",  # Default tier for auto; actual tier determined by classification
             "enabled": True
         },
         {
