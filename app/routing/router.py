@@ -1,17 +1,23 @@
-"""Main routing engine for LLM Gateway."""
+"""Main routing engine for LLM Gateway.
+
+This module provides the main public API for routing requests through the gateway.
+The actual routing logic is decomposed into separate modules:
+- modes.py: Routing mode determination (passthrough/failover/smart)
+- passthrough.py: Pass-through routing logic
+- failover.py: Failover/priority-based routing
+- smart_routing.py: Smart routing with classification
+- executor.py: Execution engine with retry and attempt tracking
+- classifier.py: Request complexity classification
+- scoring.py: Candidate scoring algorithms
+"""
 import logging
 import time
-from typing import Dict, Any, List, Tuple, Optional, AsyncGenerator
+from typing import Dict, Any, Optional, AsyncGenerator
 
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
-from app.routing.classifier import classify_request
-from app.routing.scoring import (
-    score_candidate, filter_candidates_by_tier, filter_healthy_candidates
-)
-from app.db import get_latest_states, get_provider_stats, write_request_log
+from app.db import get_latest_states, write_request_log
 from app.providers.base import ProviderAdapter
 from app.providers.factory import create_adapter as factory_create_adapter
-from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -56,225 +62,18 @@ def create_adapter(
     return factory_create_adapter(provider_id, model_id, provider_config)
 
 
-async def route_request(
-    request: CanonicalRequest,
-    config_manager=None
-) -> Tuple[ProviderAdapter, str, str]:
-    """
-    Route a request to the optimal provider.
-
-    Args:
-        request: Canonical request
-        config_manager: Optional ConfigManager instance (for DI)
-
-    Returns:
-        Tuple of (adapter, provider_id, tier)
-    """
-    # Backward compatibility: get config_manager from main if not provided
-    if config_manager is None:
-        from app.main import config_manager as global_config_manager
-        config_manager = global_config_manager
-
-    # Get current config snapshot
-    try:
-        config = config_manager.get_snapshot()
-    except RuntimeError:
-        # Config not loaded yet - this should not happen in normal operation
-        logger.error("Config not loaded yet, cannot route request")
-        raise Exception("Configuration not available. Please ensure the application has fully started.")
-
-    # Build model_registry from config in the old format for compatibility
-    # Format: {provider_id: {model_id: {tier, cost_per_1k_tokens}}}
-    model_registry = {}
-    for logical_model, providers in config.model_registry.items():
-        for provider_id, model_config in providers.items():
-            if provider_id not in model_registry:
-                model_registry[provider_id] = {}
-            model_registry[provider_id][model_config.provider_model_id] = {
-                "tier": model_config.tier,
-                "cost_per_1k_tokens": model_config.cost_per_1k_prompt_tokens or 0.0
-            }
-
-    if not model_registry:
-        logger.error("No models configured in database. Please add providers and model candidates.")
-        raise Exception("No models configured. Please configure providers and models in the admin console.")
-
-    # Check for forced provider override
-    if request.forced_provider:
-        logger.info(f"Using forced provider: {request.forced_provider}")
-        # Pick first model from that provider (simplified for v0)
-        models = model_registry.get(request.forced_provider, {})
-        if not models:
-            raise ValueError(f"No models configured for provider: {request.forced_provider}")
-        model_id = list(models.keys())[0]
-        tier = models[model_id]["tier"]
-
-        # Get provider config if available
-        provider_config_obj = config.get_provider(request.forced_provider) if config else None
-        provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
-
-        adapter = create_adapter(request.forced_provider, model_id, provider_config_dict)
-        return adapter, request.forced_provider, tier
-
-    # Check for forced tier override
-    if request.forced_tier:
-        tier = request.forced_tier
-        logger.info(f"Using forced tier: {tier}")
-    else:
-        # Classify request to determine tier
-        tier, confidence = await classify_request(request)
-        logger.info(f"Classified request as tier '{tier}' with confidence {confidence:.2f}")
-
-    # Get health states
-    health_states = await get_latest_states()
-
-    # Filter candidates by tier
-    tier_candidates = filter_candidates_by_tier(model_registry, tier)
-
-    if not tier_candidates:
-        logger.warning(f"No candidates for tier '{tier}', falling back to 'mid'")
-        tier = "mid"
-        tier_candidates = filter_candidates_by_tier(model_registry, tier)
-
-    # Filter by health
-    healthy_candidates = filter_healthy_candidates(tier_candidates, health_states)
-
-    # If no healthy candidates, use all tier candidates (allow unhealthy as fallback)
-    if not healthy_candidates:
-        logger.warning("No healthy candidates, using all tier candidates")
-        healthy_candidates = tier_candidates
-
-    # Score all candidates
-    scored_candidates = []
-
-    for provider_id, models in healthy_candidates.items():
-        for model_id, model_config in models.items():
-            # Get provider stats
-            provider_stats = await get_provider_stats(provider_id, window_minutes=60)
-
-            # Get health state
-            health_state = health_states.get(provider_id)
-
-            # Calculate score
-            score = await score_candidate(
-                provider_id=provider_id,
-                model_id=model_id,
-                tier=tier,
-                health_state=health_state,
-                provider_stats=provider_stats,
-                model_config=model_config
-            )
-
-            scored_candidates.append((score, provider_id, model_id))
-
-    # Sort by score (lower is better)
-    scored_candidates.sort(key=lambda x: x[0])
-
-    if not scored_candidates:
-        raise Exception("No candidates available for routing")
-
-    # Select best candidate
-    best_score, best_provider, best_model = scored_candidates[0]
-    logger.info(f"Selected {best_provider}/{best_model} (score: {best_score:.2f})")
-
-    # Get provider config if available
-    provider_config_obj = config.get_provider(best_provider) if config else None
-    provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
-
-    # Create adapter
-    adapter = create_adapter(best_provider, best_model, provider_config_dict)
-
-    return adapter, best_provider, tier
-
-
-async def execute_with_fallback(
-    request: CanonicalRequest,
-    config_manager=None
-) -> CanonicalResponse:
-    """
-    Execute request with automatic fallback on failure.
-
-    Args:
-        request: Canonical request
-        config_manager: Optional ConfigManager instance (for DI)
-
-    Returns:
-        CanonicalResponse
-    """
-    started_at = int(time.time() * 1000)
-
-    try:
-        # Route the request
-        adapter, provider_id, tier = await route_request(request, config_manager=config_manager)
-
-        # Execute
-        response = await adapter.execute(request)
-
-        # Set tier in response
-        response.tier = tier
-        response.provider_id = provider_id
-
-        # Log request
-        ended_at = int(time.time() * 1000)
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": provider_id,
-            "routed_model_id": adapter.model_id,
-            "tier": tier,
-            "stream": request.stream,
-            "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
-            "completion_tokens_est": len(response.content) // 4 if response.content else 0,
-            "provider_prompt_tokens": response.usage.prompt_tokens if response.usage else None,
-            "provider_completion_tokens": response.usage.completion_tokens if response.usage else None,
-            "status": "error" if response.error else "success",
-            "error_type": "provider_error" if response.error else None,
-            "error_message": response.error,
-            "api_key_id": request.api_key_id
-        })
-
-        return response
-
-    except Exception as e:
-        logger.error(f"Request failed: {e}", exc_info=True)
-
-        # Log failure
-        ended_at = int(time.time() * 1000)
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": None,
-            "routed_model_id": None,
-            "tier": None,
-            "stream": request.stream,
-            "status": "error",
-            "error_type": "routing_error",
-            "error_message": str(e)
-        })
-
-        # Return error response
-        return CanonicalResponse(
-            request_id=request.request_id,
-            content="",
-            model="unknown",
-            provider_id="unknown",
-            tier="unknown",
-            error=f"Request failed: {str(e)}"
-        )
-
-
 async def execute_with_v02_routing(
     request: CanonicalRequest,
     config_manager=None
 ) -> CanonicalResponse:
     """
     Execute request using v0.2 routing modes (passthrough/failover/smart).
+
+    This is the main entry point for non-streaming requests. It:
+    1. Determines the routing mode based on configuration
+    2. Routes the request using the appropriate strategy
+    3. Executes the request with retry/fallback logic
+    4. Logs the request and result
 
     Args:
         request: Canonical request
@@ -440,6 +239,13 @@ async def execute_stream_with_v02_routing(
     """
     Execute streaming request using v0.2 routing modes (passthrough/failover/smart).
 
+    This is the main entry point for streaming requests. It:
+    1. Determines the routing mode based on configuration
+    2. Routes the request using the appropriate strategy
+    3. Executes the streaming request with retry/fallback logic
+    4. Yields chunks from the stream
+    5. Logs the request and result
+
     Args:
         request: Canonical request
         config_manager: Optional ConfigManager instance (for DI)
@@ -564,64 +370,4 @@ async def execute_stream_with_v02_routing(
             "stream": True,
             "attempt_count": 0
         })
-        raise
-
-
-async def execute_stream_with_fallback(
-    request: CanonicalRequest,
-    config_manager=None
-) -> AsyncGenerator[CanonicalStreamChunk, None]:
-    """
-    Execute streaming request with automatic fallback on failure.
-
-    Args:
-        request: Canonical request
-        config_manager: Optional ConfigManager instance (for DI)
-
-    Yields:
-        CanonicalStreamChunk
-    """
-    started_at = int(time.time() * 1000)
-
-    try:
-        # Route the request
-        adapter, provider_id, tier = await route_request(request, config_manager=config_manager)
-
-        # Execute streaming
-        async for chunk in adapter.execute_stream(request):
-            yield chunk
-
-        # Log successful request
-        ended_at = int(time.time() * 1000)
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": provider_id,
-            "routed_model_id": adapter.model_id,
-            "tier": tier,
-            "stream": True,
-            "status": "success",
-            "api_key_id": request.api_key_id
-        })
-
-    except Exception as e:
-        logger.error(f"Streaming request failed: {e}", exc_info=True)
-
-        # Log failure
-        ended_at = int(time.time() * 1000)
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "status": "error",
-            "error_type": "streaming_error",
-            "error_message": str(e),
-            "stream": True
-        })
-
         raise
