@@ -4,18 +4,45 @@ import json
 from typing import AsyncGenerator, Dict, Any
 
 from app.providers.base import ProviderAdapter
+from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
 from app.models.canonical import (
     CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
     CanonicalUsage
 )
 
 
+@register_provider("ollama")
 class OllamaAdapter(ProviderAdapter):
     """Adapter for Ollama API."""
 
     def __init__(self, provider_id: str, model_id: str, base_url: str):
         super().__init__(provider_id, model_id)
         self.base_url = base_url.rstrip('/')
+
+    @classmethod
+    def get_config_schema(cls) -> ProviderConfigSchema:
+        """Return configuration schema for Ollama provider."""
+        return ProviderConfigSchema(
+            provider_type="ollama",
+            display_name="Ollama",
+            description="Ollama local LLM runtime",
+            auth_method="none",
+            supports_streaming=True,
+            supports_tools=False,
+            supports_vision=False,
+            config_fields=[
+                ConfigField(
+                    name="base_url",
+                    type="url",
+                    label="Base URL",
+                    description="Ollama server URL",
+                    required=True,
+                    default="http://localhost:11434",
+                    placeholder="http://localhost:11434",
+                    env_var_name="OLLAMA_BASE_URL"
+                )
+            ]
+        )
 
     def _canonical_to_ollama(self, request: CanonicalRequest) -> Dict[str, Any]:
         """Convert canonical request to Ollama format."""

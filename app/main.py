@@ -90,9 +90,19 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("Starting Very Open Router")
 
+    # Discover and load all provider plugins
+    from app.providers.loader import discover_and_load_providers
+    discover_and_load_providers()
+    logger.info("Provider plugins loaded")
+
     # Initialize database
     await init_db()
     logger.info("Database initialized")
+
+    # Auto-initialize provider records
+    from app.providers.db_init import auto_initialize_providers
+    await auto_initialize_providers(settings.database_path)
+    logger.info("Provider records initialized")
 
     # Load configuration
     await config_manager.load_config()

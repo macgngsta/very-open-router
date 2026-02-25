@@ -656,6 +656,61 @@ async def toggle_provider(provider_id: str):
     )
 
 
+@api_router.post("/providers/{provider_id}/test", dependencies=[Depends(require_auth)])
+async def test_provider_connection(provider_id: str):
+    """Test provider connectivity and credentials.
+
+    Args:
+        provider_id: Provider identifier
+
+    Returns:
+        Test results including success status, latency, and any errors
+
+    Raises:
+        HTTPException: 404 if provider not found, 500 if test fails to run
+    """
+    # Get provider config from database
+    provider = await db.get_provider(provider_id)
+
+    if not provider:
+        raise HTTPException(status_code=404, detail=f"Provider not found: {provider_id}")
+
+    # Create adapter
+    from app.routing.router import create_adapter
+    try:
+        # Use a generic test model - the adapter will use the model_id from provider config if available
+        test_model = provider.get('metadata', {}).get('default_model', 'test-model')
+        adapter = create_adapter(provider_id, test_model, provider)
+
+        # Run connection test
+        result = await adapter.test_connection()
+
+        # Log test result
+        await db.write_audit_log(
+            action="test_connection",
+            entity_type="provider",
+            entity_id=provider_id,
+            changes={'success': result['success'], 'latency_ms': result['latency_ms']},
+            changed_by="admin"
+        )
+
+        return {
+            "success": result["success"],
+            "latency_ms": result["latency_ms"],
+            "error": result["error"],
+            "details": result["details"]
+        }
+
+    except Exception as e:
+        logger.error(f"Test connection failed for {provider_id}: {e}", exc_info=True)
+        return {
+            "success": False,
+            "latency_ms": 0,
+            "error": str(e),
+            "details": {"exception_type": type(e).__name__}
+        }
+
+
 # ============================================================================
 # Model Configuration Endpoints
 # ============================================================================
