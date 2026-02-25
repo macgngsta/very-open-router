@@ -73,11 +73,19 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
     provider_type = provider_config.get('provider_type', provider_id)
 
     if provider_type == "openai":
+        # Determine fallback API key based on provider_id
+        if provider_id == "gemini":
+            fallback_key = settings.gemini_api_key
+            fallback_base_url = settings.gemini_base_url
+        else:
+            fallback_key = settings.openai_api_key
+            fallback_base_url = settings.openai_base_url
+
         api_key = get_api_key(
             provider_config.get('api_key_env'),
-            settings.openai_api_key
+            fallback_key
         )
-        base_url = provider_config.get('base_url') or settings.openai_base_url
+        base_url = provider_config.get('base_url') or fallback_base_url
 
         return OpenAIAdapter(
             provider_id=provider_id,

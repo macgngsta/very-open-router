@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
 
+    # Gemini
+    gemini_api_key: Optional[str] = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+
     # Internal endpoint
     internal_base_url: Optional[str] = None
     internal_api_key: Optional[str] = None
