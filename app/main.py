@@ -14,6 +14,7 @@ from app.health import check_all
 from app.api.openai_routes import router as openai_router
 from app.api.anthropic_routes import router as anthropic_router
 from app.config_manager import ConfigManager
+from app.services import AppServices
 
 # Configure logging
 logging.basicConfig(
@@ -22,7 +23,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Global instances
+# Global config_manager for backward compatibility
+# TODO: Remove this once all imports are migrated to dependency injection
 config_manager = ConfigManager(db_path=settings.database_path)
 
 # Background task handles
@@ -107,6 +109,10 @@ async def lifespan(app: FastAPI):
     # Load configuration
     await config_manager.load_config()
     logger.info("Configuration loaded")
+
+    # Create services container and attach to app state
+    app.state.services = AppServices(config_manager=config_manager)
+    logger.info("Services container initialized")
 
     # Start background tasks
     global health_task, config_watch_task, cleanup_task
