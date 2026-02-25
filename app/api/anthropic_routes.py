@@ -15,11 +15,12 @@ from app.models.anthropic import (
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
 from app.routing.router import (
-    execute_with_fallback, execute_stream_with_fallback, 
+    execute_with_fallback, execute_stream_with_fallback,
     execute_with_v02_routing, execute_stream_with_v02_routing
 )
 from app.routing.classifier import estimate_tokens
 from app.api.auth import verify_api_key
+from app.services import AppServices, get_services
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +98,7 @@ def anthropic_to_canonical(anthropic_req: MessageRequest) -> CanonicalRequest:
 async def create_message(
     request: Request,
     tenant: dict = Depends(get_tenant),
+    services: AppServices = Depends(get_services),
     anthropic_version: str = Header(None, alias="anthropic-version"),
     anthropic_beta: str = Header(None, alias="anthropic-beta")
 ):
@@ -141,7 +143,7 @@ async def create_message(
 
                     # Stream content deltas
                     total_output_tokens = 0
-                    async for chunk in execute_stream_with_v02_routing(canonical_req):
+                    async for chunk in execute_stream_with_v02_routing(canonical_req, config_manager=services.config):
                         if chunk.delta:
                             delta_event = {
                                 "type": "content_block_delta",
@@ -192,7 +194,7 @@ async def create_message(
         # Non-streaming request
         else:
             # v0.2: Use new routing modes (passthrough/failover/smart)
-            response = await execute_with_v02_routing(canonical_req)
+            response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
 
             # Check for errors
             if response.error:

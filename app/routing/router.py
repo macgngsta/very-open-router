@@ -16,21 +16,16 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
-def get_config_manager():
-    """Get the global config manager instance.
-
-    This function imports the config_manager from app.main to avoid
-    circular import issues.
-    """
-    from app.main import config_manager
-    return config_manager
-
-
 # Model registry is now loaded entirely from database configuration
 # No hardcoded fallbacks to prevent "magic strings" in the code
 
 
-def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Dict[str, Any]] = None) -> ProviderAdapter:
+def create_adapter(
+    provider_id: str,
+    model_id: str,
+    provider_config: Optional[Dict[str, Any]] = None,
+    config_manager=None
+) -> ProviderAdapter:
     """
     Create a provider adapter instance.
 
@@ -41,14 +36,15 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
         provider_id: Provider identifier
         model_id: Model identifier
         provider_config: Optional provider configuration from database
+        config_manager: Optional ConfigManager instance (for DI)
 
     Returns:
         ProviderAdapter instance
     """
     # Get provider config from config manager if not provided
-    if provider_config is None:
+    if provider_config is None and config_manager is not None:
         try:
-            config = get_config_manager().get_snapshot()
+            config = config_manager.get_snapshot()
             provider_obj = config.get_provider(provider_id)
             if provider_obj:
                 provider_config = provider_obj.model_dump()
@@ -61,17 +57,27 @@ def create_adapter(provider_id: str, model_id: str, provider_config: Optional[Di
 
 
 async def route_request(
-    request: CanonicalRequest
+    request: CanonicalRequest,
+    config_manager=None
 ) -> Tuple[ProviderAdapter, str, str]:
     """
     Route a request to the optimal provider.
 
+    Args:
+        request: Canonical request
+        config_manager: Optional ConfigManager instance (for DI)
+
     Returns:
         Tuple of (adapter, provider_id, tier)
     """
+    # Backward compatibility: get config_manager from main if not provided
+    if config_manager is None:
+        from app.main import config_manager as global_config_manager
+        config_manager = global_config_manager
+
     # Get current config snapshot
     try:
-        config = get_config_manager().get_snapshot()
+        config = config_manager.get_snapshot()
     except RuntimeError:
         # Config not loaded yet - this should not happen in normal operation
         logger.error("Config not loaded yet, cannot route request")
@@ -182,13 +188,15 @@ async def route_request(
 
 
 async def execute_with_fallback(
-    request: CanonicalRequest
+    request: CanonicalRequest,
+    config_manager=None
 ) -> CanonicalResponse:
     """
     Execute request with automatic fallback on failure.
 
     Args:
         request: Canonical request
+        config_manager: Optional ConfigManager instance (for DI)
 
     Returns:
         CanonicalResponse
@@ -197,7 +205,7 @@ async def execute_with_fallback(
 
     try:
         # Route the request
-        adapter, provider_id, tier = await route_request(request)
+        adapter, provider_id, tier = await route_request(request, config_manager=config_manager)
 
         # Execute
         response = await adapter.execute(request)
@@ -262,13 +270,15 @@ async def execute_with_fallback(
 
 
 async def execute_with_v02_routing(
-    request: CanonicalRequest
+    request: CanonicalRequest,
+    config_manager=None
 ) -> CanonicalResponse:
     """
     Execute request using v0.2 routing modes (passthrough/failover/smart).
 
     Args:
         request: Canonical request
+        config_manager: Optional ConfigManager instance (for DI)
 
     Returns:
         CanonicalResponse
@@ -282,9 +292,14 @@ async def execute_with_v02_routing(
 
     started_at = int(time.time() * 1000)
 
+    # Backward compatibility: get config_manager from main if not provided
+    if config_manager is None:
+        from app.main import config_manager as global_config_manager
+        config_manager = global_config_manager
+
     try:
         # Get config and settings
-        config = get_config_manager().get_snapshot()
+        config = config_manager.get_snapshot()
 
         # Build settings snapshot from config
         # Config snapshot settings are already in native format (Dict[str, Any])
@@ -419,13 +434,15 @@ async def execute_with_v02_routing(
 
 
 async def execute_stream_with_v02_routing(
-    request: CanonicalRequest
+    request: CanonicalRequest,
+    config_manager=None
 ) -> AsyncGenerator[CanonicalStreamChunk, None]:
     """
     Execute streaming request using v0.2 routing modes (passthrough/failover/smart).
 
     Args:
         request: Canonical request
+        config_manager: Optional ConfigManager instance (for DI)
 
     Yields:
         CanonicalStreamChunk
@@ -441,9 +458,14 @@ async def execute_stream_with_v02_routing(
 
     started_at = int(time.time() * 1000)
 
+    # Backward compatibility: get config_manager from main if not provided
+    if config_manager is None:
+        from app.main import config_manager as global_config_manager
+        config_manager = global_config_manager
+
     try:
         # Get config and settings
-        config = get_config_manager().get_snapshot()
+        config = config_manager.get_snapshot()
         settings_snapshot = config.settings if config else {}
 
         # Determine routing mode
@@ -546,13 +568,15 @@ async def execute_stream_with_v02_routing(
 
 
 async def execute_stream_with_fallback(
-    request: CanonicalRequest
+    request: CanonicalRequest,
+    config_manager=None
 ) -> AsyncGenerator[CanonicalStreamChunk, None]:
     """
     Execute streaming request with automatic fallback on failure.
 
     Args:
         request: Canonical request
+        config_manager: Optional ConfigManager instance (for DI)
 
     Yields:
         CanonicalStreamChunk
@@ -561,7 +585,7 @@ async def execute_stream_with_fallback(
 
     try:
         # Route the request
-        adapter, provider_id, tier = await route_request(request)
+        adapter, provider_id, tier = await route_request(request, config_manager=config_manager)
 
         # Execute streaming
         async for chunk in adapter.execute_stream(request):

@@ -16,10 +16,11 @@ from app.models.openai import (
 )
 from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
 from app.routing.router import (
-    execute_with_fallback, execute_stream_with_fallback, 
+    execute_with_fallback, execute_stream_with_fallback,
     execute_with_v02_routing, execute_stream_with_v02_routing
 )
 from app.api.auth import verify_api_key
+from app.services import AppServices, get_services
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,11 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
 
 
 @router.post("/v1/chat/completions")
-async def chat_completions(request: Request, tenant: dict = Depends(get_tenant)):
+async def chat_completions(
+    request: Request,
+    tenant: dict = Depends(get_tenant),
+    services: AppServices = Depends(get_services)
+):
     """OpenAI Chat Completions endpoint."""
     try:
         # Parse request body
@@ -102,7 +107,7 @@ async def chat_completions(request: Request, tenant: dict = Depends(get_tenant))
             async def stream_generator():
                 """Generate SSE stream in OpenAI format."""
                 try:
-                    async for chunk in execute_stream_with_v02_routing(canonical_req):
+                    async for chunk in execute_stream_with_v02_routing(canonical_req, config_manager=services.config):
                         # Convert to OpenAI chunk format
                         openai_chunk = ChatCompletionChunk(
                             id=canonical_req.request_id,
@@ -147,7 +152,7 @@ async def chat_completions(request: Request, tenant: dict = Depends(get_tenant))
         # Non-streaming request
         else:
             # v0.2: Use new routing modes (passthrough/failover/smart)
-            response = await execute_with_v02_routing(canonical_req)
+            response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
 
             # Check for errors
             if response.error:
