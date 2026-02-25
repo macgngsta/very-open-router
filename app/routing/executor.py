@@ -122,6 +122,45 @@ async def execute_single_attempt(
         return None, attempt
 
 
+async def execute_single_attempt_stream(
+    provider_id: str,
+    model_id: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any],
+    timeout_ms: Optional[int] = None
+) -> Tuple[Optional[AsyncGenerator[CanonicalStreamChunk, None]], ExecutionAttempt]:
+    """
+    Execute a single streaming routing attempt.
+    """
+    from app.routing.router import create_adapter
+
+    attempt = ExecutionAttempt(provider_id, model_id)
+
+    try:
+        # Get provider config
+        provider_config_obj = config_snapshot.get_provider(provider_id) if config_snapshot else None
+        provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
+
+        # Create adapter
+        adapter = create_adapter(provider_id, model_id, provider_config_dict)
+
+        # Execute streaming request
+        # Note: We return the generator directly. Success/Failure of the stream
+        # itself will be handled by the caller during iteration.
+        stream = adapter.execute_stream(request)
+
+        # We mark the attempt as "OK" initially because the connection was established.
+        # If the stream fails during iteration, it will be caught by the caller.
+        attempt.finish(ok=True, status_code=200)
+        return stream, attempt
+
+    except Exception as e:
+        logger.error(f"Streaming attempt failed for {provider_id}/{model_id}: {e}")
+        attempt.finish(ok=False, error_message=str(e))
+        return None, attempt
+
+
 async def execute_passthrough(
     provider_id: str,
     model_id: str,
@@ -155,6 +194,32 @@ async def execute_passthrough(
     result.final_model_id = model_id
 
     return result
+
+
+async def execute_passthrough_stream(
+    provider_id: str,
+    model_id: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any]
+) -> Tuple[AsyncGenerator[CanonicalStreamChunk, None], ExecutionResult]:
+    """
+    Execute pass-through streaming routing.
+    """
+    result = ExecutionResult(routing_mode="passthrough")
+
+    stream, attempt = await execute_single_attempt_stream(
+        provider_id, model_id, request, config_snapshot, settings_snapshot
+    )
+
+    result.add_attempt(attempt)
+    result.final_provider_id = provider_id
+    result.final_model_id = model_id
+
+    if not stream:
+        raise Exception(f"Passthrough streaming failed: {attempt.error_message}")
+
+    return stream, result
 
 
 async def execute_failover(
@@ -226,6 +291,49 @@ async def execute_failover(
     return result
 
 
+async def execute_failover_stream(
+    chain: List[Tuple[str, str]],
+    logical_model: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any],
+    health_states: Dict[str, Any]
+) -> Tuple[AsyncGenerator[CanonicalStreamChunk, None], ExecutionResult]:
+    """
+    Execute failover streaming routing.
+    Note: Failover for streaming is tricky. Once a stream starts yielding,
+    we can't easily fail over to another provider if it breaks mid-stream.
+    This implementation fails over on the initial connection attempt.
+    """
+    result = ExecutionResult(routing_mode="failover", logical_model=logical_model)
+
+    max_attempts = settings_snapshot.get("routing.failover.max_attempts", 0)
+
+    for idx, (provider_id, model_id) in enumerate(chain):
+        if max_attempts > 0 and idx >= max_attempts:
+            break
+
+        health = health_states.get(provider_id, {})
+        if not health.get("ok") and idx < len(chain) - 1:
+            continue
+
+        stream, attempt = await execute_single_attempt_stream(
+            provider_id, model_id, request, config_snapshot, settings_snapshot
+        )
+
+        result.add_attempt(attempt)
+
+        if stream:
+            result.final_provider_id = provider_id
+            result.final_model_id = model_id
+            return stream, result
+
+        if not is_retryable_error(attempt.status_code, None, settings_snapshot):
+            break
+
+    raise Exception(f"All failover streaming attempts failed. Attempts: {result.attempt_count}")
+
+
 async def execute_smart(
     candidates: List[Tuple[str, str, float]],
     logical_model: str,
@@ -283,3 +391,37 @@ async def execute_smart(
     # All attempts failed
     logger.error(f"All smart routing attempts failed ({result.attempt_count} attempts)")
     return result
+
+
+async def execute_smart_stream(
+    candidates: List[Tuple[str, str, float]],
+    logical_model: str,
+    tier: str,
+    request: CanonicalRequest,
+    config_snapshot: Any,
+    settings_snapshot: Dict[str, Any],
+    health_states: Dict[str, Any],
+    classification: Optional[Dict[str, Any]] = None
+) -> Tuple[AsyncGenerator[CanonicalStreamChunk, None], ExecutionResult]:
+    """
+    Execute smart streaming routing.
+    """
+    result = ExecutionResult(routing_mode="smart", logical_model=logical_model)
+
+    for idx, (provider_id, model_id, score) in enumerate(candidates):
+        stream, attempt = await execute_single_attempt_stream(
+            provider_id, model_id, request, config_snapshot, settings_snapshot
+        )
+
+        result.add_attempt(attempt)
+
+        if stream:
+            result.final_provider_id = provider_id
+            result.final_model_id = model_id
+            return stream, result
+
+        if not is_retryable_error(attempt.status_code, None, settings_snapshot):
+            break
+
+    raise Exception(f"All smart streaming attempts failed. Attempts: {result.attempt_count}")
+

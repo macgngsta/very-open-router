@@ -1341,6 +1341,98 @@ class CleanupResponse(BaseModel):
     completed_at: Optional[int] = None
 
 
+class ApiKeyCreate(BaseModel):
+    """Request body for creating an API key."""
+    name: str = Field(..., min_length=1, max_length=100)
+    quota_usd: Optional[float] = Field(None, ge=0)
+
+
+class ApiKeyUpdate(BaseModel):
+    """Request body for updating an API key."""
+    name: Optional[str] = None
+    enabled: Optional[bool] = None
+    quota_usd: Optional[float] = None
+
+
+@api_router.get("/api-keys", dependencies=[Depends(require_auth)])
+async def get_api_keys():
+    """Get all API keys."""
+    keys = await db.get_api_keys()
+    return {"api_keys": keys}
+
+
+@api_router.post("/api-keys", dependencies=[Depends(require_auth)])
+async def create_api_key(key_data: ApiKeyCreate):
+    """Create a new API key."""
+    from app.api.auth import generate_api_key as gen_key
+    
+    raw_key, hashed_key = gen_key(key_data.name)
+    # Extract prefix from raw key (vor_PREFIX_...)
+    prefix = raw_key.split('_')[1]
+    
+    try:
+        key_id = await db.create_api_key(
+            name=key_data.name,
+            hashed_key=hashed_key,
+            key_prefix=prefix,
+            quota_usd=key_data.quota_usd
+        )
+        
+        await db.write_audit_log(
+            action="create",
+            entity_type="api_key",
+            entity_id=str(key_id),
+            changes={"name": key_data.name, "quota": key_data.quota_usd},
+            changed_by="admin"
+        )
+        
+        return {
+            "id": key_id,
+            "key": raw_key,  # Only returned once!
+            "message": "API Key created successfully"
+        }
+    except Exception as e:
+        logger.error(f"Error creating API key: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.delete("/api-keys/{key_id}", dependencies=[Depends(require_auth)])
+async def delete_api_key(key_id: int):
+    """Delete an API key."""
+    success = await db.delete_api_key(key_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="API Key not found")
+        
+    await db.write_audit_log(
+        action="delete",
+        entity_type="api_key",
+        entity_id=str(key_id),
+        changed_by="admin"
+    )
+    return Response(status_code=204)
+
+
+@api_router.put("/api-keys/{key_id}", dependencies=[Depends(require_auth)])
+async def update_api_key(key_id: int, update: ApiKeyUpdate):
+    """Update an API key."""
+    updates = {k: v for k, v in update.model_dump().items() if v is not None}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+        
+    success = await db.update_api_key(key_id, updates)
+    if not success:
+        raise HTTPException(status_code=404, detail="API Key not found")
+        
+    await db.write_audit_log(
+        action="update",
+        entity_type="api_key",
+        entity_id=str(key_id),
+        changes=updates,
+        changed_by="admin"
+    )
+    return {"message": "API Key updated successfully"}
+
+
 @api_router.get("/maintenance/log-stats", response_model=LogStatsResponse, dependencies=[Depends(require_auth)])
 async def get_log_statistics(request: Request):
     """Get statistics about log storage."""
