@@ -14,10 +14,12 @@ authentication via session cookies (except /admin/login).
 
 import logging
 from typing import Optional
-from fastapi import APIRouter, Request, Response, Cookie, Form
+from fastapi import APIRouter, Request, Response, Cookie, Form, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pathlib import Path
+
+from app.services import AppServices, get_services
 
 from app.admin.auth import (
     verify_admin_token,
@@ -345,64 +347,78 @@ async def settings_page(
 async def routing_config(
     request: Request,
     admin_session: Optional[str] = Cookie(None),
+    services: AppServices = Depends(get_services),
 ):
     """Display the routing configuration page (v0.2)."""
     # Check authentication
     if not await check_auth(request, admin_session):
         return RedirectResponse(url="/admin/login", status_code=303)
 
+    # Build config object for template (defined outside try block)
+    class ConfigObject:
+        def __init__(self, data_dict):
+            self._data = data_dict
+
+        def __getattr__(self, name):
+            value = self._data.get(name, {})
+            if isinstance(value, dict):
+                return ConfigObject(value)
+            return value
+
+        def get(self, name, default=None):
+            value = self._data.get(name, default)
+            if isinstance(value, dict):
+                return ConfigObject(value)
+            return value
+
     try:
-        # Get config manager
-        from app.main import config_manager
-        config = config_manager.get_snapshot()
+        # Get config snapshot from injected services
+        config = services.config.get_snapshot()
 
-        # Build config object for template
-        class ConfigObject:
-            def __init__(self, data_dict):
-                self._data = data_dict
-
-            def __getattr__(self, name):
-                value = self._data.get(name, {})
-                if isinstance(value, dict):
-                    return ConfigObject(value)
-                return value
-
-            def get(self, name, default=None):
-                value = self._data.get(name, default)
-                if isinstance(value, dict):
-                    return ConfigObject(value)
-                return value
+        # Check if config is None
+        if not config:
+            logger.warning("Config snapshot is None, using defaults")
+            return templates.TemplateResponse(
+                "routing.html",
+                {
+                    "request": request,
+                    "error": "Configuration is not available. The database may need initialization.",
+                    "config": ConfigObject({}),
+                    "providers": [],
+                    "logical_models": ["low", "mid", "high"],
+                    "chain_preview": {},
+                    "csrf_token": None,
+                }
+            )
 
         # Convert flat settings dict to nested structure for template
         settings_nested = {}
-        if config:
-            for key, value in config.settings.items():
-                parts = key.split('.')
-                current = settings_nested
-                for part in parts[:-1]:
-                    if part not in current:
-                        current[part] = {}
-                    current = current[part]
-                current[parts[-1]] = value
+        for key, value in config.settings.items():
+            parts = key.split('.')
+            current = settings_nested
+            for part in parts[:-1]:
+                if part not in current:
+                    current[part] = {}
+                current = current[part]
+            current[parts[-1]] = value
 
         config_obj = ConfigObject(settings_nested)
 
         # Get providers for pass-through selection
-        providers = list(config.providers.values()) if config else []
+        providers = list(config.providers.values())
 
         # Get logical models for default selection
-        logical_models = list(config.logical_models.keys()) if config else ["low", "mid", "high"]
+        logical_models = list(config.logical_models.keys()) if config.logical_models else ["low", "mid", "high"]
 
         # Build chain preview
         chain_preview = {}
-        if config:
-            for logical_model, providers_dict in config.model_registry.items():
-                candidates = []
-                for provider_id, model_config in providers_dict.items():
-                    if model_config.enabled:
-                        candidates.append(model_config)
-                candidates.sort(key=lambda c: c.priority)
-                chain_preview[logical_model] = candidates
+        for logical_model, providers_dict in config.model_registry.items():
+            candidates = []
+            for provider_id, model_config in providers_dict.items():
+                if model_config.enabled:
+                    candidates.append(model_config)
+            candidates.sort(key=lambda c: c.priority)
+            chain_preview[logical_model] = candidates
 
         # Generate CSRF token for forms
         csrf_token = None
@@ -432,7 +448,8 @@ async def routing_config(
                 "config": ConfigObject({}),
                 "providers": [],
                 "logical_models": ["low", "mid", "high"],
-                "chain_preview": {}
+                "chain_preview": {},
+                "csrf_token": None,
             }
         )
 
@@ -784,12 +801,16 @@ async def health_history(
     admin_session: Optional[str] = Cookie(None),
     provider_id: Optional[str] = None,
     limit: int = 100,
+    page: int = 1,
+    page_size: int = 50,
 ):
     """Display provider health history.
 
     Query parameters:
         provider_id: Filter to specific provider (optional)
-        limit: Maximum number of health checks to display (default: 100)
+        limit: Maximum number of health checks to display (default: 100, for backward compat)
+        page: Page number (default: 1)
+        page_size: Records per page (default: 50)
     """
     # Check authentication
     if not await check_auth(request, admin_session):
@@ -801,8 +822,16 @@ async def health_history(
 
         # Fetch health history if provider selected
         health_data = None
+        total_count = 0
+        total_pages = 0
         if provider_id:
-            health_data = await get_health_history(provider_id, limit=limit)
+            health_data, total_count = await get_health_history(
+                provider_id,
+                limit=limit,
+                page=page,
+                page_size=page_size
+            )
+            total_pages = (total_count + page_size - 1) // page_size  # Ceiling division
 
         # Check if this is an HTMX request (returns just content, not full page)
         is_htmx = request.headers.get("HX-Request") == "true"
@@ -817,6 +846,10 @@ async def health_history(
                 "selected_provider": provider_id,
                 "health_data": health_data,
                 "limit": limit,
+                "page": page,
+                "page_size": page_size,
+                "total_count": total_count,
+                "total_pages": total_pages,
             }
         )
     except Exception as e:

@@ -1,6 +1,7 @@
 """Base provider adapter interface."""
 from abc import ABC, abstractmethod
 from typing import AsyncGenerator, Dict, Any, Optional
+import httpx
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 
 
@@ -17,6 +18,24 @@ class ProviderAdapter(ABC):
         """
         self.provider_id = provider_id
         self.model_id = model_id
+        self._client: Optional[httpx.AsyncClient] = None
+        self.timeout: float = 60.0  # Default timeout in seconds
+
+    async def initialize(self, client_type: str = 'default', timeout: Optional[float] = None):
+        """
+        Initialize the adapter with a shared HTTP client from the manager.
+
+        Args:
+            client_type: Type of client pool to use ('default', 'ollama', 'local')
+            timeout: Override default timeout (seconds)
+        """
+        from app.providers.client_manager import ProviderClientManager
+
+        manager = await ProviderClientManager.get_instance()
+        self._client = manager.get_client(client_type)
+
+        if timeout is not None:
+            self.timeout = timeout
 
     @abstractmethod
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:

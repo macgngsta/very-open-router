@@ -2,12 +2,17 @@
 import logging
 import time
 import json
+import asyncio
 from typing import Dict, Any, List, Tuple, Optional, AsyncGenerator
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 from app.providers.base import ProviderAdapter
 from app.routing.failover import is_retryable_error
 
 logger = logging.getLogger(__name__)
+
+# Circuit breaker tracking for timeout enforcement
+_timeout_counters: Dict[str, int] = {}  # provider_id -> consecutive timeout count
+_circuit_open: Dict[str, bool] = {}  # provider_id -> is circuit open
 
 
 class ExecutionAttempt:
@@ -104,9 +109,40 @@ async def execute_single_attempt(
         # Create adapter
         adapter = create_adapter(provider_id, model_id, provider_config_dict)
 
-        # Execute request
-        # TODO: Apply timeout_ms if provided
-        response = await adapter.execute(request)
+        # Check circuit breaker
+        if _circuit_open.get(provider_id, False):
+            logger.warning(f"Circuit breaker open for {provider_id}, skipping attempt")
+            attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
+            return None, attempt
+
+        # Execute request with timeout enforcement
+        try:
+            if timeout_ms and timeout_ms > 0:
+                timeout_seconds = timeout_ms / 1000.0
+                response = await asyncio.wait_for(
+                    adapter.execute(request),
+                    timeout=timeout_seconds
+                )
+            else:
+                response = await adapter.execute(request)
+
+            # Reset timeout counter on success
+            _timeout_counters[provider_id] = 0
+            _circuit_open[provider_id] = False
+
+        except asyncio.TimeoutError:
+            logger.error(f"Request timeout for {provider_id}/{model_id} after {timeout_ms}ms")
+
+            # Track consecutive timeouts
+            _timeout_counters[provider_id] = _timeout_counters.get(provider_id, 0) + 1
+
+            # Open circuit breaker after 3 consecutive timeouts
+            if _timeout_counters[provider_id] >= 3:
+                _circuit_open[provider_id] = True
+                logger.error(f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts")
+
+            attempt.finish(ok=False, status_code=408, error_message=f"Request timeout after {timeout_ms}ms")
+            return None, attempt
 
         # Check if response has error
         if response.error:
@@ -145,10 +181,42 @@ async def execute_single_attempt_stream(
         # Create adapter
         adapter = create_adapter(provider_id, model_id, provider_config_dict)
 
-        # Execute streaming request
+        # Check circuit breaker
+        if _circuit_open.get(provider_id, False):
+            logger.warning(f"Circuit breaker open for {provider_id}, skipping streaming attempt")
+            attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
+            return None, attempt
+
+        # Execute streaming request with timeout for initial connection
         # Note: We return the generator directly. Success/Failure of the stream
         # itself will be handled by the caller during iteration.
-        stream = adapter.execute_stream(request)
+        try:
+            if timeout_ms and timeout_ms > 0:
+                timeout_seconds = timeout_ms / 1000.0
+                stream = await asyncio.wait_for(
+                    adapter.execute_stream(request),
+                    timeout=timeout_seconds
+                )
+            else:
+                stream = adapter.execute_stream(request)
+
+            # Reset timeout counter on successful connection
+            _timeout_counters[provider_id] = 0
+            _circuit_open[provider_id] = False
+
+        except asyncio.TimeoutError:
+            logger.error(f"Streaming timeout for {provider_id}/{model_id} after {timeout_ms}ms")
+
+            # Track consecutive timeouts
+            _timeout_counters[provider_id] = _timeout_counters.get(provider_id, 0) + 1
+
+            # Open circuit breaker after 3 consecutive timeouts
+            if _timeout_counters[provider_id] >= 3:
+                _circuit_open[provider_id] = True
+                logger.error(f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts")
+
+            attempt.finish(ok=False, status_code=408, error_message=f"Streaming timeout after {timeout_ms}ms")
+            return None, attempt
 
         # We mark the attempt as "OK" initially because the connection was established.
         # If the stream fails during iteration, it will be caught by the caller.
