@@ -9,7 +9,7 @@ from app.routing.smart_routing import route_smart
 from app.routing.failover import route_failover
 from app.routing.passthrough import route_passthrough
 from app.models.canonical import CanonicalRequest, CanonicalMessage
-from app.db import write_request_log, get_recent_requests
+from app.db import write_request_log, get_recent_requests, get_request_log_queue
 
 
 @pytest.fixture
@@ -19,6 +19,9 @@ async def clean_request_log():
         await db.execute("DELETE FROM request_log")
         await db.commit()
     yield
+    # Flush the request log queue after each test to ensure logs are written
+    queue = get_request_log_queue()
+    await queue.flush()
 
 
 @pytest.mark.asyncio
