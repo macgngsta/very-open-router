@@ -6,6 +6,7 @@ dynamic adapter creation based on the provider registry.
 
 import os
 import logging
+import asyncio
 from typing import Dict, Any, Optional
 
 from app.providers.registry import get_provider_class, get_provider_schema
@@ -78,7 +79,26 @@ def create_adapter(
             model_id=model_id,
             **kwargs
         )
-        logger.info(f"Created {provider_type} adapter: {provider_id} / {model_id}")
+        logger.debug(f"Created {provider_type} adapter: {provider_id} / {model_id}")
+
+        # Initialize adapter with pooled HTTP client
+        # Determine client type based on provider
+        client_type = 'ollama' if provider_type == 'ollama' else 'default'
+
+        # Get or create event loop for async initialization
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            # No event loop running, create temporary one
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(adapter.initialize(client_type=client_type))
+            loop.close()
+        else:
+            # Event loop is running, schedule initialization
+            asyncio.create_task(adapter.initialize(client_type=client_type))
+
+        logger.info(f"Initialized {provider_type} adapter with {client_type} client pool")
         return adapter
     except Exception as e:
         logger.error(

@@ -15,7 +15,7 @@ import time
 from typing import Dict, Any, Optional, AsyncGenerator
 
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
-from app.db import get_latest_states, write_request_log
+from app.db import get_latest_states, get_request_log_queue
 from app.providers.base import ProviderAdapter
 from app.providers.factory import create_adapter as factory_create_adapter
 
@@ -91,10 +91,9 @@ async def execute_with_v02_routing(
 
     started_at = int(time.time() * 1000)
 
-    # Backward compatibility: get config_manager from main if not provided
+    # config_manager is now required (no fallback)
     if config_manager is None:
-        from app.main import config_manager as global_config_manager
-        config_manager = global_config_manager
+        raise RuntimeError("config_manager is required but was not provided")
 
     try:
         # Get config and settings
@@ -173,7 +172,7 @@ async def execute_with_v02_routing(
 
         # Log request with v0.2 fields
         ended_at = int(time.time() * 1000)
-        await write_request_log({
+        get_request_log_queue().enqueue({
             "request_id": request.request_id,
             "started_at": started_at,
             "ended_at": ended_at,
@@ -208,7 +207,7 @@ async def execute_with_v02_routing(
 
         # Log failure
         ended_at = int(time.time() * 1000)
-        await write_request_log({
+        get_request_log_queue().enqueue({
             "request_id": request.request_id,
             "started_at": started_at,
             "ended_at": ended_at,
@@ -264,10 +263,9 @@ async def execute_stream_with_v02_routing(
 
     started_at = int(time.time() * 1000)
 
-    # Backward compatibility: get config_manager from main if not provided
+    # config_manager is now required (no fallback)
     if config_manager is None:
-        from app.main import config_manager as global_config_manager
-        config_manager = global_config_manager
+        raise RuntimeError("config_manager is required but was not provided")
 
     try:
         # Get config and settings
@@ -328,7 +326,7 @@ async def execute_stream_with_v02_routing(
 
         # Log request with v0.2 fields
         ended_at = int(time.time() * 1000)
-        await write_request_log({
+        get_request_log_queue().enqueue({
             "request_id": request.request_id,
             "started_at": started_at,
             "ended_at": ended_at,
@@ -357,7 +355,7 @@ async def execute_stream_with_v02_routing(
 
         # Log failure
         ended_at = int(time.time() * 1000)
-        await write_request_log({
+        get_request_log_queue().enqueue({
             "request_id": request.request_id,
             "started_at": started_at,
             "ended_at": ended_at,

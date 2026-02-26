@@ -1,9 +1,13 @@
 """Database setup and queries for Very Open Router."""
 import aiosqlite
+import asyncio
 import time
+import logging
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import app.config
+
+logger = logging.getLogger(__name__)
 
 
 async def init_db():
@@ -19,6 +23,12 @@ async def init_db():
     async with aiosqlite.connect(app.config.settings.database_path) as db:
         # Enable WAL mode for better concurrency
         await db.execute("PRAGMA journal_mode=WAL")
+
+        # SQLite optimizations for performance
+        await db.execute("PRAGMA synchronous=NORMAL")  # Safe in WAL mode, faster than FULL
+        await db.execute("PRAGMA busy_timeout=5000")   # Wait 5s instead of immediate fail
+        await db.execute("PRAGMA cache_size=10000")    # Increase cache size
+        await db.execute("PRAGMA mmap_size=30000000")  # Enable memory-mapped I/O
 
         # Create api_keys table (multi-tenant access control)
         await db.execute("""
@@ -365,29 +375,62 @@ async def get_latest_states() -> Dict[str, Dict[str, Any]]:
             return result
 
 
-async def get_health_history(provider_id: str, limit: int = 100) -> List[Dict[str, Any]]:
-    """Get health check history for a provider."""
+async def get_health_history(
+    provider_id: str,
+    limit: int = 100,
+    page: int = 1,
+    page_size: int = 50
+) -> tuple[List[Dict[str, Any]], int]:
+    """Get health check history for a provider with pagination.
+
+    Args:
+        provider_id: Provider ID to filter by
+        limit: Maximum total records (for backward compatibility)
+        page: Page number (1-indexed)
+        page_size: Number of records per page
+
+    Returns:
+        Tuple of (health_checks, total_count)
+    """
     async with aiosqlite.connect(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
+
+        # Get total count
+        async with db.execute("""
+            SELECT COUNT(*) as total
+            FROM health_checks
+            WHERE provider_id = ?
+        """, (provider_id,)) as cursor:
+            row = await cursor.fetchone()
+            total_count = row['total'] if row else 0
+
+        # Get paginated results
+        offset = (page - 1) * page_size
         async with db.execute("""
             SELECT checked_at, ok, latency_ms, error_message
             FROM health_checks
             WHERE provider_id = ?
             ORDER BY checked_at DESC
-            LIMIT ?
-        """, (provider_id, limit)) as cursor:
+            LIMIT ? OFFSET ?
+        """, (provider_id, page_size, offset)) as cursor:
             rows = await cursor.fetchall()
 
-            return [{
+            health_checks = [{
                 'checked_at': row['checked_at'],
                 'ok': bool(row['ok']),
                 'latency_ms': row['latency_ms'],
                 'error_message': row['error_message']
             } for row in rows]
 
+            return health_checks, total_count
+
 
 async def write_request_log(log_entry: Dict[str, Any]):
-    """Write request log entry to database."""
+    """Write request log entry to database.
+
+    DEPRECATED: This function is kept for backward compatibility.
+    Use RequestLogQueue.enqueue() for better performance with batched writes.
+    """
     async with aiosqlite.connect(app.config.settings.database_path) as db:
         await db.execute("""
             INSERT INTO request_log (
@@ -427,6 +470,202 @@ async def write_request_log(log_entry: Dict[str, Any]):
             log_entry.get('api_key_id')
         ))
         await db.commit()
+
+
+async def batch_write_request_logs(log_entries: List[Dict[str, Any]]):
+    """Write multiple request log entries in a single transaction.
+
+    This function is optimized for batch writes to reduce SQLite lock contention.
+    Similar to batch_write_health(), it groups multiple writes into one transaction.
+
+    Args:
+        log_entries: List of log entry dictionaries
+    """
+    if not log_entries:
+        return
+
+    async with aiosqlite.connect(app.config.settings.database_path) as db:
+        # Prepare batch data
+        rows = [
+            (
+                entry.get('request_id'),
+                entry.get('started_at'),
+                entry.get('ended_at'),
+                entry.get('ingress_protocol'),
+                entry.get('requested_model'),
+                entry.get('routed_provider_id'),
+                entry.get('routed_model_id'),
+                entry.get('tier'),
+                int(entry.get('stream', False)),
+                entry.get('prompt_tokens_est'),
+                entry.get('completion_tokens_est'),
+                entry.get('provider_prompt_tokens'),
+                entry.get('provider_completion_tokens'),
+                entry.get('status'),
+                entry.get('error_type'),
+                entry.get('error_message'),
+                entry.get('routing_mode'),
+                entry.get('logical_model'),
+                entry.get('final_provider_id'),
+                entry.get('final_provider_model_id'),
+                entry.get('attempt_count', 1),
+                entry.get('attempts_json'),
+                entry.get('classification_json'),
+                entry.get('api_key_id')
+            )
+            for entry in log_entries
+        ]
+
+        # Batch insert
+        await db.executemany("""
+            INSERT INTO request_log (
+                request_id, started_at, ended_at, ingress_protocol,
+                requested_model, routed_provider_id, routed_model_id, tier,
+                stream, prompt_tokens_est, completion_tokens_est,
+                provider_prompt_tokens, provider_completion_tokens,
+                status, error_type, error_message,
+                routing_mode, logical_model, final_provider_id, final_provider_model_id,
+                attempt_count, attempts_json, classification_json, api_key_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, rows)
+
+        # Single commit for all operations
+        await db.commit()
+
+        logger.debug(f"Batch wrote {len(log_entries)} request logs")
+
+
+class RequestLogQueue:
+    """
+    Queue manager for batched request log writes.
+
+    Accumulates request logs and writes them in batches to reduce
+    SQLite write contention. Flushes either when batch size is reached
+    or after flush interval timeout.
+    """
+
+    def __init__(self, batch_size: int = 100, flush_interval: float = 5.0):
+        """
+        Initialize the request log queue.
+
+        Args:
+            batch_size: Maximum entries per batch before auto-flush
+            flush_interval: Seconds to wait before auto-flush
+        """
+        self.batch_size = batch_size
+        self.flush_interval = flush_interval
+        self._queue: asyncio.Queue[Dict[str, Any]] = asyncio.Queue()
+        self._writer_task: Optional[asyncio.Task] = None
+        self._running = False
+
+    def enqueue(self, log_entry: Dict[str, Any]):
+        """
+        Add a log entry to the queue (non-blocking).
+
+        Args:
+            log_entry: Log entry dictionary
+        """
+        try:
+            self._queue.put_nowait(log_entry)
+        except asyncio.QueueFull:
+            logger.error("Request log queue full, dropping entry")
+
+    async def start_writer(self):
+        """Start the background batch writer task."""
+        if self._running:
+            return
+
+        self._running = True
+        self._writer_task = asyncio.create_task(self._batch_writer())
+        logger.info(f"Request log batch writer started (batch_size={self.batch_size}, flush_interval={self.flush_interval}s)")
+
+    async def stop_writer(self):
+        """Stop the background writer and flush remaining entries."""
+        if not self._running:
+            return
+
+        self._running = False
+
+        # Cancel writer task
+        if self._writer_task:
+            self._writer_task.cancel()
+            try:
+                await self._writer_task
+            except asyncio.CancelledError:
+                pass
+
+        # Flush remaining entries
+        await self.flush()
+        logger.info("Request log batch writer stopped")
+
+    async def flush(self):
+        """Flush all queued entries immediately."""
+        entries = []
+
+        # Drain queue
+        while not self._queue.empty():
+            try:
+                entry = self._queue.get_nowait()
+                entries.append(entry)
+            except asyncio.QueueEmpty:
+                break
+
+        if entries:
+            try:
+                await batch_write_request_logs(entries)
+                logger.debug(f"Flushed {len(entries)} request logs")
+            except Exception as e:
+                logger.error(f"Error flushing request logs: {e}", exc_info=True)
+
+    async def _batch_writer(self):
+        """Background task that periodically flushes batches."""
+        batch = []
+        last_flush = time.time()
+
+        while self._running:
+            try:
+                # Wait for next entry or timeout
+                try:
+                    entry = await asyncio.wait_for(
+                        self._queue.get(),
+                        timeout=1.0  # Check running flag every second
+                    )
+                    batch.append(entry)
+                except asyncio.TimeoutError:
+                    pass
+
+                # Check if we should flush
+                should_flush = (
+                    len(batch) >= self.batch_size or
+                    (batch and time.time() - last_flush >= self.flush_interval)
+                )
+
+                if should_flush and batch:
+                    try:
+                        await batch_write_request_logs(batch)
+                        logger.debug(f"Batch wrote {len(batch)} request logs")
+                        batch = []
+                        last_flush = time.time()
+                    except Exception as e:
+                        logger.error(f"Error in batch writer: {e}", exc_info=True)
+                        # Keep entries in batch for retry
+                        await asyncio.sleep(1)
+
+            except Exception as e:
+                logger.error(f"Unexpected error in batch writer: {e}", exc_info=True)
+                await asyncio.sleep(1)
+
+
+# Global request log queue instance
+_request_log_queue: Optional[RequestLogQueue] = None
+
+
+def get_request_log_queue() -> RequestLogQueue:
+    """Get or create the global request log queue instance."""
+    global _request_log_queue
+    if _request_log_queue is None:
+        _request_log_queue = RequestLogQueue()
+    return _request_log_queue
 
 
 async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:

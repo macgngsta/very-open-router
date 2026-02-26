@@ -16,6 +16,7 @@ from typing import Optional
 from fastapi import APIRouter, Request, Response, HTTPException, Header, Depends
 from pydantic import BaseModel, Field
 
+from app.services import AppServices, get_services
 from app.admin.auth import (
     verify_admin_token,
     verify_session_cookie,
@@ -1121,41 +1122,61 @@ async def get_request_detail(request_id: str):
 # ============================================================================
 
 @api_router.get("/routing/current-mode", dependencies=[Depends(require_auth)])
-async def get_current_routing_mode(request: Request):
+async def get_current_routing_mode(
+    request: Request,
+    services: AppServices = Depends(get_services),
+):
     """Get current routing mode as HTML badge for navigation display."""
-    from app.main import config_manager
+    try:
+        snapshot = services.config.get_snapshot()
 
-    snapshot = config_manager.get_snapshot()
+        if not snapshot:
+            # Return error state if snapshot is None
+            html = '''<div class="routing-mode-widget">
+                <span class="routing-mode-label">Mode:</span>
+                <span class="routing-mode-value mode-error" title="Config unavailable">Error</span>
+                <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+            </div>'''
+            return Response(content=html, media_type="text/html")
 
-    # Get global mode
-    global_mode = snapshot.get_setting("routing.mode.global", "smart")
+        # Get global mode
+        global_mode = snapshot.get_setting("routing.mode.global", "smart")
 
-    # Get per-ingress modes
-    by_ingress = snapshot.get_setting("routing.mode.by_ingress", {})
+        # Get per-ingress modes
+        by_ingress = snapshot.get_setting("routing.mode.by_ingress", {})
 
-    # Determine display (show global unless all ingress override)
-    if by_ingress:
-        modes_set = set(by_ingress.values())
-        if len(modes_set) == 1 and list(modes_set)[0] != global_mode:
-            display_mode = list(modes_set)[0]
-            mode_label = f"{display_mode} (all)"
+        # Determine display (show global unless all ingress override)
+        if by_ingress:
+            modes_set = set(by_ingress.values())
+            if len(modes_set) == 1 and list(modes_set)[0] != global_mode:
+                display_mode = list(modes_set)[0]
+                mode_label = f"{display_mode} (all)"
+            else:
+                display_mode = global_mode
+                mode_label = f"{display_mode} (global)"
         else:
             display_mode = global_mode
-            mode_label = f"{display_mode} (global)"
-    else:
-        display_mode = global_mode
-        mode_label = global_mode
+            mode_label = global_mode
 
-    html = f'''<div class="routing-mode-widget"
-         hx-get="/admin/api/routing/current-mode"
-         hx-trigger="every 10s"
-         hx-swap="outerHTML">
-    <span class="routing-mode-label">Mode:</span>
-    <span class="routing-mode-value mode-{display_mode}">{mode_label}</span>
-    <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
-</div>'''
+        html = f'''<div class="routing-mode-widget"
+             hx-get="/admin/api/routing/current-mode"
+             hx-trigger="every 10s"
+             hx-swap="outerHTML">
+        <span class="routing-mode-label">Mode:</span>
+        <span class="routing-mode-value mode-{display_mode}">{mode_label}</span>
+        <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+    </div>'''
 
-    return Response(content=html, media_type="text/html")
+        return Response(content=html, media_type="text/html")
+
+    except Exception as e:
+        # Return error state on any exception
+        html = f'''<div class="routing-mode-widget">
+            <span class="routing-mode-label">Mode:</span>
+            <span class="routing-mode-value mode-error" title="Error: {str(e)}">Error</span>
+            <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+        </div>'''
+        return Response(content=html, media_type="text/html")
 
 
 @api_router.post("/routing/modes", dependencies=[Depends(require_auth)])

@@ -1,6 +1,7 @@
 """Main FastAPI application for Very Open Router."""
 import asyncio
 import logging
+import random
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,12 +10,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
-from app.db import init_db, write_health, batch_write_health, get_latest_states
+from app.db import init_db, write_health, batch_write_health, get_latest_states, get_request_log_queue
 from app.health import check_all
 from app.api.openai_routes import router as openai_router
 from app.api.anthropic_routes import router as anthropic_router
 from app.config_manager import ConfigManager
 from app.services import AppServices
+from app.providers.client_manager import ProviderClientManager
 
 # Configure logging
 logging.basicConfig(
@@ -23,18 +25,18 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Global config_manager for backward compatibility
-# TODO: Remove this once all imports are migrated to dependency injection
-config_manager = ConfigManager(db_path=settings.database_path)
-
 # Background task handles
 health_task = None
 config_watch_task = None
 cleanup_task = None
 
 
-async def health_loop():
-    """Background task that continuously checks provider health."""
+async def health_loop(config_manager: ConfigManager):
+    """Background task that continuously checks provider health.
+
+    Args:
+        config_manager: Configuration manager instance
+    """
     logger.info("Starting health check loop")
 
     while True:
@@ -52,8 +54,10 @@ async def health_loop():
         except Exception as e:
             logger.error(f"Error in health check loop: {e}", exc_info=True)
 
-        # Wait for next interval
-        await asyncio.sleep(settings.health_check_interval)
+        # Wait for next interval with jitter to prevent thundering herd
+        jitter = random.uniform(0, settings.health_check_jitter)
+        sleep_time = settings.health_check_interval + jitter
+        await asyncio.sleep(sleep_time)
 
 
 async def cleanup_loop():
@@ -91,6 +95,10 @@ async def lifespan(app: FastAPI):
     discover_and_load_providers()
     logger.info("Provider plugins loaded")
 
+    # Initialize HTTP client manager with connection pooling
+    client_manager = await ProviderClientManager.get_instance()
+    logger.info("HTTP client manager initialized with connection pooling")
+
     # Initialize database
     await init_db()
     logger.info("Database initialized")
@@ -100,7 +108,8 @@ async def lifespan(app: FastAPI):
     await auto_initialize_providers(settings.database_path)
     logger.info("Provider records initialized")
 
-    # Load configuration
+    # Create configuration manager
+    config_manager = ConfigManager(db_path=settings.database_path)
     await config_manager.load_config()
     logger.info("Configuration loaded")
 
@@ -108,9 +117,14 @@ async def lifespan(app: FastAPI):
     app.state.services = AppServices(config_manager=config_manager)
     logger.info("Services container initialized")
 
+    # Start request log batch writer
+    request_log_queue = get_request_log_queue()
+    await request_log_queue.start_writer()
+    logger.info("Request log batch writer started")
+
     # Start background tasks
     global health_task, config_watch_task, cleanup_task
-    health_task = asyncio.create_task(health_loop())
+    health_task = asyncio.create_task(health_loop(config_manager))
     logger.info("Health check loop started")
 
     config_watch_task = asyncio.create_task(config_manager.start_watch_loop())
@@ -123,6 +137,16 @@ async def lifespan(app: FastAPI):
 
     # Shutdown
     logger.info("Shutting down Very Open Router")
+
+    # Stop request log batch writer and flush remaining entries
+    request_log_queue = get_request_log_queue()
+    await request_log_queue.stop_writer()
+    logger.info("Request log batch writer stopped and flushed")
+
+    # Cleanup HTTP client manager
+    client_manager = await ProviderClientManager.get_instance()
+    await client_manager.cleanup()
+    logger.info("HTTP client manager cleaned up")
 
     # Cancel background tasks
     if health_task:

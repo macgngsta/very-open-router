@@ -1,9 +1,13 @@
 import hashlib
 import secrets
 import time
+import asyncio
 import aiosqlite
+import logging
 from typing import Optional, Dict, Any, Tuple
 import app.config
+
+logger = logging.getLogger(__name__)
 
 async def verify_api_key(api_key: str) -> Optional[Dict[str, Any]]:
     """
@@ -35,13 +39,12 @@ async def verify_api_key(api_key: str) -> Optional[Dict[str, Any]]:
             # Check quota
             if row['quota_usd'] is not None and row['used_usd'] >= row['quota_usd']:
                 return {"error": "Quota exceeded"}
-                
-            # Update last used
-            await db.execute("""
-                UPDATE api_keys SET last_used_at = ? WHERE id = ?
-            """, (int(time.time() * 1000), row['id']))
-            await db.commit()
-            
+
+            # Fire-and-forget last_used_at update (non-blocking)
+            # This prevents SQLite write contention on every request
+            key_id = row['id']
+            asyncio.create_task(update_api_key_last_used(key_id))
+
             return {
                 "id": row['id'],
                 "name": row['name'],
@@ -49,10 +52,31 @@ async def verify_api_key(api_key: str) -> Optional[Dict[str, Any]]:
                 "used_usd": row['used_usd']
             }
 
+async def update_api_key_last_used(key_id: int):
+    """
+    Update the last_used_at timestamp for an API key.
+
+    This runs as a background task (fire-and-forget) to avoid blocking
+    request processing. Errors are logged but don't fail the request.
+
+    Args:
+        key_id: API key ID to update
+    """
+    try:
+        async with aiosqlite.connect(app.config.settings.database_path) as db:
+            await db.execute("""
+                UPDATE api_keys SET last_used_at = ? WHERE id = ?
+            """, (int(time.time() * 1000), key_id))
+            await db.commit()
+    except Exception as e:
+        # Log error but don't fail the request
+        logger.error(f"Failed to update API key last_used_at: {e}")
+
+
 def generate_api_key(name: str) -> Tuple[str, str]:
     """
     Generate a new API key and its hash.
-    
+
     Returns: (raw_key, hashed_key)
     """
     prefix = secrets.token_hex(4)

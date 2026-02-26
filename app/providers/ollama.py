@@ -9,6 +9,7 @@ from app.models.canonical import (
     CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
     CanonicalUsage
 )
+from app.exceptions import classify_http_error, NetworkError
 
 
 @register_provider("ollama")
@@ -18,6 +19,7 @@ class OllamaAdapter(ProviderAdapter):
     def __init__(self, provider_id: str, model_id: str, base_url: str):
         super().__init__(provider_id, model_id)
         self.base_url = base_url.rstrip('/')
+        self.timeout = 120.0  # Ollama needs longer timeout for local inference
 
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
@@ -72,50 +74,63 @@ class OllamaAdapter(ProviderAdapter):
         ollama_request = self._canonical_to_ollama(request)
         ollama_request["stream"] = False
 
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            response = await client.post(
+        if not self._client:
+            raise RuntimeError("Adapter not initialized. Call initialize() first.")
+
+        try:
+            response = await self._client.post(
                 f"{self.base_url}/api/chat",
-                json=ollama_request
+                json=ollama_request,
+                timeout=self.timeout
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to Ollama: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id
             )
 
-            if response.status_code != 200:
-                error_msg = f"Ollama API error: {response.status_code} - {response.text}"
-                return CanonicalResponse(
-                    request_id=request.request_id,
-                    content="",
-                    model=self.model_id,
-                    provider_id=self.provider_id,
-                    tier="unknown",
-                    error=error_msg
-                )
+        if response.status_code != 200:
+            # Parse error response
+            try:
+                error_body = response.json()
+            except:
+                error_body = {"message": response.text}
 
-            data = response.json()
-
-            # Extract content
-            content = ""
-            if data.get("message") and data["message"].get("content"):
-                content = data["message"]["content"]
-
-            # Ollama doesn't provide token counts, estimate them
-            usage = None
-            if data.get("prompt_eval_count") or data.get("eval_count"):
-                prompt_tokens = data.get("prompt_eval_count", 0)
-                completion_tokens = data.get("eval_count", 0)
-                usage = CanonicalUsage(
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
-                    total_tokens=prompt_tokens + completion_tokens
-                )
-
-            return CanonicalResponse(
-                request_id=request.request_id,
-                content=content,
-                model=self.model_id,
-                provider_id=self.provider_id,
-                tier="unknown",  # Will be set by router
-                finish_reason=data.get("done_reason"),
-                usage=usage
+            # Use typed exception
+            raise classify_http_error(
+                status_code=response.status_code,
+                response_body=error_body,
+                provider_id=self.provider_id
             )
+
+        data = response.json()
+
+        # Extract content
+        content = ""
+        if data.get("message") and data["message"].get("content"):
+            content = data["message"]["content"]
+
+        # Ollama doesn't provide token counts, estimate them
+        usage = None
+        if data.get("prompt_eval_count") or data.get("eval_count"):
+            prompt_tokens = data.get("prompt_eval_count", 0)
+            completion_tokens = data.get("eval_count", 0)
+            usage = CanonicalUsage(
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=prompt_tokens + completion_tokens
+            )
+
+        return CanonicalResponse(
+            request_id=request.request_id,
+            content=content,
+            model=self.model_id,
+            provider_id=self.provider_id,
+            tier="unknown",  # Will be set by router
+            finish_reason=data.get("done_reason"),
+            usage=usage
+        )
 
     async def execute_stream(
         self, request: CanonicalRequest
@@ -124,51 +139,72 @@ class OllamaAdapter(ProviderAdapter):
         ollama_request = self._canonical_to_ollama(request)
         ollama_request["stream"] = True
 
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            async with client.stream(
+        if not self._client:
+            raise RuntimeError("Adapter not initialized. Call initialize() first.")
+
+        try:
+            async with self._client.stream(
                 "POST",
                 f"{self.base_url}/api/chat",
-                json=ollama_request
+                json=ollama_request,
+                timeout=self.timeout
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
-                    raise Exception(f"Ollama API error: {response.status_code} - {error_text.decode()}")
-
-                async for line in response.aiter_lines():
-                    if not line.strip():
-                        continue
-
+                    # Parse error response
                     try:
-                        chunk_data = json.loads(line)
+                        error_body = json.loads(error_text.decode())
+                    except:
+                        error_body = {"message": error_text.decode()}
 
-                        # Extract content delta
-                        delta = ""
-                        if chunk_data.get("message") and chunk_data["message"].get("content"):
-                            delta = chunk_data["message"]["content"]
+                    # Use typed exception
+                    raise classify_http_error(
+                        status_code=response.status_code,
+                        response_body=error_body,
+                        provider_id=self.provider_id
+                    )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to Ollama: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id
+            )
 
-                        # Check if done
-                        finish_reason = None
-                        usage = None
-                        if chunk_data.get("done"):
-                            finish_reason = chunk_data.get("done_reason", "stop")
+            async for line in response.aiter_lines():
+                if not line.strip():
+                    continue
 
-                            # Extract token counts if available
-                            if chunk_data.get("prompt_eval_count") or chunk_data.get("eval_count"):
-                                prompt_tokens = chunk_data.get("prompt_eval_count", 0)
-                                completion_tokens = chunk_data.get("eval_count", 0)
-                                usage = CanonicalUsage(
-                                    prompt_tokens=prompt_tokens,
-                                    completion_tokens=completion_tokens,
-                                    total_tokens=prompt_tokens + completion_tokens
-                                )
+                try:
+                    chunk_data = json.loads(line)
 
-                        if delta or finish_reason:
-                            yield CanonicalStreamChunk(
-                                request_id=request.request_id,
-                                delta=delta,
-                                finish_reason=finish_reason,
-                                usage=usage
+                    # Extract content delta
+                    delta = ""
+                    if chunk_data.get("message") and chunk_data["message"].get("content"):
+                        delta = chunk_data["message"]["content"]
+
+                    # Check if done
+                    finish_reason = None
+                    usage = None
+                    if chunk_data.get("done"):
+                        finish_reason = chunk_data.get("done_reason", "stop")
+
+                        # Extract token counts if available
+                        if chunk_data.get("prompt_eval_count") or chunk_data.get("eval_count"):
+                            prompt_tokens = chunk_data.get("prompt_eval_count", 0)
+                            completion_tokens = chunk_data.get("eval_count", 0)
+                            usage = CanonicalUsage(
+                                prompt_tokens=prompt_tokens,
+                                completion_tokens=completion_tokens,
+                                total_tokens=prompt_tokens + completion_tokens
                             )
 
-                    except json.JSONDecodeError:
-                        continue  # Skip invalid JSON
+                    if delta or finish_reason:
+                        yield CanonicalStreamChunk(
+                            request_id=request.request_id,
+                            delta=delta,
+                            finish_reason=finish_reason,
+                            usage=usage
+                        )
+
+                except json.JSONDecodeError:
+                    continue  # Skip invalid JSON

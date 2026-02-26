@@ -12,6 +12,7 @@ from app.models.canonical import (
 from app.models.anthropic import (
     MessageRequest, Message, ContentBlock, ToolDefinition
 )
+from app.exceptions import classify_http_error, NetworkError
 
 
 @register_provider("anthropic")
@@ -97,55 +98,68 @@ class AnthropicAdapter(ProviderAdapter):
         """Execute non-streaming Anthropic request."""
         anthropic_request = self._canonical_to_anthropic(request)
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
+        if not self._client:
+            raise RuntimeError("Adapter not initialized. Call initialize() first.")
+
+        try:
+            response = await self._client.post(
                 f"{self.base_url}/v1/messages",
                 headers={
                     "x-api-key": self.api_key,
                     "anthropic-version": "2023-06-01",
                     "Content-Type": "application/json"
                 },
-                json=anthropic_request.model_dump(exclude_none=True)
+                json=anthropic_request.model_dump(exclude_none=True),
+                timeout=self.timeout
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to Anthropic API: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id
             )
 
-            if response.status_code != 200:
-                error_msg = f"Anthropic API error: {response.status_code} - {response.text}"
-                return CanonicalResponse(
-                    request_id=request.request_id,
-                    content="",
-                    model=self.model_id,
-                    provider_id=self.provider_id,
-                    tier="unknown",
-                    error=error_msg
-                )
+        if response.status_code != 200:
+            # Parse error response
+            try:
+                error_body = response.json()
+            except:
+                error_body = {"message": response.text}
 
-            data = response.json()
-
-            # Extract text content from content blocks
-            content = ""
-            if data.get("content"):
-                for block in data["content"]:
-                    if block.get("type") == "text" and block.get("text"):
-                        content += block["text"]
-
-            # Extract usage
-            usage = None
-            if data.get("usage"):
-                usage = CanonicalUsage(
-                    prompt_tokens=data["usage"]["input_tokens"],
-                    completion_tokens=data["usage"]["output_tokens"],
-                    total_tokens=data["usage"]["input_tokens"] + data["usage"]["output_tokens"]
-                )
-
-            return CanonicalResponse(
-                request_id=request.request_id,
-                content=content,
-                model=self.model_id,
-                provider_id=self.provider_id,
-                tier="unknown",  # Will be set by router
-                finish_reason=data.get("stop_reason"),
-                usage=usage
+            # Use typed exception
+            raise classify_http_error(
+                status_code=response.status_code,
+                response_body=error_body,
+                provider_id=self.provider_id
             )
+
+        data = response.json()
+
+        # Extract text content from content blocks
+        content = ""
+        if data.get("content"):
+            for block in data["content"]:
+                if block.get("type") == "text" and block.get("text"):
+                    content += block["text"]
+
+        # Extract usage
+        usage = None
+        if data.get("usage"):
+            usage = CanonicalUsage(
+                prompt_tokens=data["usage"]["input_tokens"],
+                completion_tokens=data["usage"]["output_tokens"],
+                total_tokens=data["usage"]["input_tokens"] + data["usage"]["output_tokens"]
+            )
+
+        return CanonicalResponse(
+            request_id=request.request_id,
+            content=content,
+            model=self.model_id,
+            provider_id=self.provider_id,
+            tier="unknown",  # Will be set by router
+            finish_reason=data.get("stop_reason"),
+            usage=usage
+        )
 
     async def execute_stream(
         self, request: CanonicalRequest
@@ -154,8 +168,11 @@ class AnthropicAdapter(ProviderAdapter):
         anthropic_request = self._canonical_to_anthropic(request)
         anthropic_request.stream = True
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            async with client.stream(
+        if not self._client:
+            raise RuntimeError("Adapter not initialized. Call initialize() first.")
+
+        try:
+            async with self._client.stream(
                 "POST",
                 f"{self.base_url}/v1/messages",
                 headers={
@@ -163,59 +180,77 @@ class AnthropicAdapter(ProviderAdapter):
                     "anthropic-version": "2023-06-01",
                     "Content-Type": "application/json"
                 },
-                json=anthropic_request.model_dump(exclude_none=True)
+                json=anthropic_request.model_dump(exclude_none=True),
+                timeout=self.timeout
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
-                    raise Exception(f"Anthropic API error: {response.status_code} - {error_text.decode()}")
+                    # Parse error response
+                    try:
+                        error_body = json.loads(error_text.decode())
+                    except:
+                        error_body = {"message": error_text.decode()}
 
-                async for line in response.aiter_lines():
-                    if not line.strip():
-                        continue
+                    # Use typed exception
+                    raise classify_http_error(
+                        status_code=response.status_code,
+                        response_body=error_body,
+                        provider_id=self.provider_id
+                    )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to Anthropic API: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id
+            )
 
-                    # Anthropic SSE format: "event: event_type\ndata: {json}"
-                    if line.startswith("event:"):
-                        event_type = line.split(":", 1)[1].strip()
-                        continue
+            async for line in response.aiter_lines():
+                if not line.strip():
+                    continue
 
-                    if line.startswith("data:"):
-                        data_json = line.split(":", 1)[1].strip()
+                # Anthropic SSE format: "event: event_type\ndata: {json}"
+                if line.startswith("event:"):
+                    event_type = line.split(":", 1)[1].strip()
+                    continue
 
-                        try:
-                            event_data = json.loads(data_json)
+                if line.startswith("data:"):
+                    data_json = line.split(":", 1)[1].strip()
 
-                            # Handle content_block_delta events (text content)
-                            if event_data.get("type") == "content_block_delta":
-                                delta = event_data.get("delta", {})
-                                if delta.get("type") == "text_delta" and delta.get("text"):
-                                    yield CanonicalStreamChunk(
-                                        request_id=request.request_id,
-                                        delta=delta["text"],
-                                        finish_reason=None
-                                    )
+                    try:
+                        event_data = json.loads(data_json)
 
-                            # Handle message_delta events (final metadata)
-                            elif event_data.get("type") == "message_delta":
-                                delta = event_data.get("delta", {})
-                                finish_reason = delta.get("stop_reason")
+                        # Handle content_block_delta events (text content)
+                        if event_data.get("type") == "content_block_delta":
+                            delta = event_data.get("delta", {})
+                            if delta.get("type") == "text_delta" and delta.get("text"):
+                                yield CanonicalStreamChunk(
+                                    request_id=request.request_id,
+                                    delta=delta["text"],
+                                    finish_reason=None
+                                )
 
-                                # Extract usage if present
-                                usage = None
-                                if event_data.get("usage"):
-                                    usage_data = event_data["usage"]
-                                    usage = CanonicalUsage(
-                                        prompt_tokens=usage_data.get("input_tokens", 0),
-                                        completion_tokens=usage_data.get("output_tokens", 0),
-                                        total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
-                                    )
+                        # Handle message_delta events (final metadata)
+                        elif event_data.get("type") == "message_delta":
+                            delta = event_data.get("delta", {})
+                            finish_reason = delta.get("stop_reason")
 
-                                if finish_reason or usage:
-                                    yield CanonicalStreamChunk(
-                                        request_id=request.request_id,
-                                        delta="",
-                                        finish_reason=finish_reason,
-                                        usage=usage
-                                    )
+                            # Extract usage if present
+                            usage = None
+                            if event_data.get("usage"):
+                                usage_data = event_data["usage"]
+                                usage = CanonicalUsage(
+                                    prompt_tokens=usage_data.get("input_tokens", 0),
+                                    completion_tokens=usage_data.get("output_tokens", 0),
+                                    total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
+                                )
 
-                        except json.JSONDecodeError:
-                            continue  # Skip invalid JSON
+                            if finish_reason or usage:
+                                yield CanonicalStreamChunk(
+                                    request_id=request.request_id,
+                                    delta="",
+                                    finish_reason=finish_reason,
+                                    usage=usage
+                                )
+
+                    except json.JSONDecodeError:
+                        continue  # Skip invalid JSON

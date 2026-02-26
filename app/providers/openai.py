@@ -13,6 +13,7 @@ from app.models.canonical import (
 from app.models.openai import (
     ChatCompletionRequest, ChatMessage, ToolDefinition, FunctionDefinition
 )
+from app.exceptions import classify_http_error, NetworkError
 
 
 @register_provider("openai")
@@ -100,56 +101,69 @@ class OpenAIAdapter(ProviderAdapter):
         """Execute non-streaming OpenAI request."""
         openai_request = self._canonical_to_openai(request)
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
+        if not self._client:
+            raise RuntimeError("Adapter not initialized. Call initialize() first.")
+
+        try:
+            response = await self._client.post(
                 f"{self.base_url}/chat/completions",
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json"
                 },
-                json=openai_request.model_dump(exclude_none=True)
+                json=openai_request.model_dump(exclude_none=True),
+                timeout=self.timeout
+            )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to OpenAI API: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id
             )
 
-            if response.status_code != 200:
-                error_msg = f"OpenAI API error: {response.status_code} - {response.text}"
-                return CanonicalResponse(
-                    request_id=request.request_id,
-                    content="",
-                    model=self.model_id,
-                    provider_id=self.provider_id,
-                    tier="unknown",
-                    error=error_msg
-                )
+        if response.status_code != 200:
+            # Parse error response
+            try:
+                error_body = response.json()
+            except:
+                error_body = {"message": response.text}
 
-            data = response.json()
-
-            # Extract content from first choice
-            content = ""
-            finish_reason = None
-            if data.get("choices") and len(data["choices"]) > 0:
-                choice = data["choices"][0]
-                if choice.get("message") and choice["message"].get("content"):
-                    content = choice["message"]["content"]
-                finish_reason = choice.get("finish_reason")
-
-            # Extract usage
-            usage = None
-            if data.get("usage"):
-                usage = CanonicalUsage(
-                    prompt_tokens=data["usage"]["prompt_tokens"],
-                    completion_tokens=data["usage"]["completion_tokens"],
-                    total_tokens=data["usage"]["total_tokens"]
-                )
-
-            return CanonicalResponse(
-                request_id=request.request_id,
-                content=content,
-                model=self.model_id,
-                provider_id=self.provider_id,
-                tier="unknown",  # Will be set by router
-                finish_reason=finish_reason,
-                usage=usage
+            # Use typed exception
+            raise classify_http_error(
+                status_code=response.status_code,
+                response_body=error_body,
+                provider_id=self.provider_id
             )
+
+        data = response.json()
+
+        # Extract content from first choice
+        content = ""
+        finish_reason = None
+        if data.get("choices") and len(data["choices"]) > 0:
+            choice = data["choices"][0]
+            if choice.get("message") and choice["message"].get("content"):
+                content = choice["message"]["content"]
+            finish_reason = choice.get("finish_reason")
+
+        # Extract usage
+        usage = None
+        if data.get("usage"):
+            usage = CanonicalUsage(
+                prompt_tokens=data["usage"]["prompt_tokens"],
+                completion_tokens=data["usage"]["completion_tokens"],
+                total_tokens=data["usage"]["total_tokens"]
+            )
+
+        return CanonicalResponse(
+            request_id=request.request_id,
+            content=content,
+            model=self.model_id,
+            provider_id=self.provider_id,
+            tier="unknown",  # Will be set by router
+            finish_reason=finish_reason,
+            usage=usage
+        )
 
     async def execute_stream(
         self, request: CanonicalRequest
@@ -158,47 +172,68 @@ class OpenAIAdapter(ProviderAdapter):
         openai_request = self._canonical_to_openai(request)
         openai_request.stream = True
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            async with client.stream(
+        if not self._client:
+            raise RuntimeError("Adapter not initialized. Call initialize() first.")
+
+        try:
+            async with self._client.stream(
                 "POST",
                 f"{self.base_url}/chat/completions",
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
                     "Content-Type": "application/json"
                 },
-                json=openai_request.model_dump(exclude_none=True)
+                json=openai_request.model_dump(exclude_none=True),
+                timeout=self.timeout
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
-                    raise Exception(f"OpenAI API error: {response.status_code} - {error_text.decode()}")
-
-                async for line in response.aiter_lines():
-                    if not line.strip():
-                        continue
-
-                    if line.startswith("data: "):
-                        line = line[6:]  # Remove "data: " prefix
-
-                    if line == "[DONE]":
-                        break
-
+                    # Parse error response
                     try:
-                        chunk_data = json.loads(line)
+                        error_body = json.loads(error_text.decode())
+                    except:
+                        error_body = {"message": error_text.decode()}
 
-                        # Extract delta from first choice
-                        delta = ""
-                        finish_reason = None
-                        if chunk_data.get("choices") and len(chunk_data["choices"]) > 0:
-                            choice = chunk_data["choices"][0]
-                            if choice.get("delta") and choice["delta"].get("content"):
-                                delta = choice["delta"]["content"]
-                            finish_reason = choice.get("finish_reason")
+                    # Use typed exception
+                    raise classify_http_error(
+                        status_code=response.status_code,
+                        response_body=error_body,
+                        provider_id=self.provider_id
+                    )
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to OpenAI API: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id
+            )
 
-                        if delta or finish_reason:
-                            yield CanonicalStreamChunk(
-                                request_id=request.request_id,
-                                delta=delta,
-                                finish_reason=finish_reason
-                            )
-                    except json.JSONDecodeError:
-                        continue  # Skip invalid JSON
+            async for line in response.aiter_lines():
+                if not line.strip():
+                    continue
+
+                if line.startswith("data: "):
+                    line = line[6:]  # Remove "data: " prefix
+
+                if line == "[DONE]":
+                    break
+
+                try:
+                    chunk_data = json.loads(line)
+
+                    # Extract delta from first choice
+                    delta = ""
+                    finish_reason = None
+                    if chunk_data.get("choices") and len(chunk_data["choices"]) > 0:
+                        choice = chunk_data["choices"][0]
+                        if choice.get("delta") and choice["delta"].get("content"):
+                            delta = choice["delta"]["content"]
+                        finish_reason = choice.get("finish_reason")
+
+                    if delta or finish_reason:
+                        yield CanonicalStreamChunk(
+                            request_id=request.request_id,
+                            delta=delta,
+                            finish_reason=finish_reason
+                        )
+                except json.JSONDecodeError:
+                    continue  # Skip invalid JSON
