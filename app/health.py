@@ -40,7 +40,7 @@ async def check_provider(
 
         # Create adapter with a test model (actual model doesn't matter for health check)
         # We'll use the provider_type as a placeholder model_id
-        adapter = create_adapter(
+        adapter = await create_adapter(
             provider_id=provider_id,
             model_id=f"test-{provider_type}",
             provider_config=provider_config

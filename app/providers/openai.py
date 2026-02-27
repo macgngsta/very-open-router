@@ -200,40 +200,40 @@ class OpenAIAdapter(ProviderAdapter):
                         response_body=error_body,
                         provider_id=self.provider_id
                     )
+
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+
+                    if line.startswith("data: "):
+                        line = line[6:]  # Remove "data: " prefix
+
+                    if line == "[DONE]":
+                        break
+
+                    try:
+                        chunk_data = json.loads(line)
+
+                        # Extract delta from first choice
+                        delta = ""
+                        finish_reason = None
+                        if chunk_data.get("choices") and len(chunk_data["choices"]) > 0:
+                            choice = chunk_data["choices"][0]
+                            if choice.get("delta") and choice["delta"].get("content"):
+                                delta = choice["delta"]["content"]
+                            finish_reason = choice.get("finish_reason")
+
+                        if delta or finish_reason:
+                            yield CanonicalStreamChunk(
+                                request_id=request.request_id,
+                                delta=delta,
+                                finish_reason=finish_reason
+                            )
+                    except json.JSONDecodeError:
+                        continue  # Skip invalid JSON
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to OpenAI API: {str(e)}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id
             )
-
-            async for line in response.aiter_lines():
-                if not line.strip():
-                    continue
-
-                if line.startswith("data: "):
-                    line = line[6:]  # Remove "data: " prefix
-
-                if line == "[DONE]":
-                    break
-
-                try:
-                    chunk_data = json.loads(line)
-
-                    # Extract delta from first choice
-                    delta = ""
-                    finish_reason = None
-                    if chunk_data.get("choices") and len(chunk_data["choices"]) > 0:
-                        choice = chunk_data["choices"][0]
-                        if choice.get("delta") and choice["delta"].get("content"):
-                            delta = choice["delta"]["content"]
-                        finish_reason = choice.get("finish_reason")
-
-                    if delta or finish_reason:
-                        yield CanonicalStreamChunk(
-                            request_id=request.request_id,
-                            delta=delta,
-                            finish_reason=finish_reason
-                        )
-                except json.JSONDecodeError:
-                    continue  # Skip invalid JSON

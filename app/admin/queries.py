@@ -3,6 +3,7 @@ import aiosqlite
 import time
 from typing import Dict, List, Any
 from app.config import settings
+from app.db import get_db_connection
 
 
 async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
@@ -24,7 +25,8 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get counts and basic stats
@@ -47,40 +49,23 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
         # Calculate success rate
         success_rate = (success_count / total_calls * 100) if total_calls > 0 else 0.0
 
-        # Get percentile latencies (p50 and p95)
+        # Get percentile latencies (p50 and p95) with a single sorted query
         p50_latency_ms = 0.0
         p95_latency_ms = 0.0
 
         if total_calls > 0:
-            # Get p50 (median)
             async with db.execute("""
                 SELECT (ended_at - started_at) as latency_ms
                 FROM request_log
                 WHERE started_at >= ? AND ended_at IS NOT NULL
                 ORDER BY latency_ms
-                LIMIT 1 OFFSET (
-                    SELECT COUNT(*) FROM request_log
-                    WHERE started_at >= ? AND ended_at IS NOT NULL
-                ) / 2
-            """, (cutoff_time, cutoff_time)) as cursor:
-                row = await cursor.fetchone()
-                if row and row['latency_ms'] is not None:
-                    p50_latency_ms = float(row['latency_ms'])
+            """, (cutoff_time,)) as cursor:
+                latencies = [row['latency_ms'] for row in await cursor.fetchall()]
 
-            # Get p95
-            async with db.execute("""
-                SELECT (ended_at - started_at) as latency_ms
-                FROM request_log
-                WHERE started_at >= ? AND ended_at IS NOT NULL
-                ORDER BY latency_ms
-                LIMIT 1 OFFSET (
-                    SELECT COUNT(*) FROM request_log
-                    WHERE started_at >= ? AND ended_at IS NOT NULL
-                ) * 95 / 100
-            """, (cutoff_time, cutoff_time)) as cursor:
-                row = await cursor.fetchone()
-                if row and row['latency_ms'] is not None:
-                    p95_latency_ms = float(row['latency_ms'])
+                if latencies:
+                    n = len(latencies)
+                    p50_latency_ms = float(latencies[n // 2])
+                    p95_latency_ms = float(latencies[min(n * 95 // 100, n - 1)])
 
         return {
             'total_calls': total_calls,
@@ -114,7 +99,8 @@ async def get_provider_metrics(window_ms: int) -> List[Dict[str, Any]]:
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get request stats per provider
@@ -178,7 +164,8 @@ async def get_model_metrics(window_ms: int) -> List[Dict[str, Any]]:
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         async with db.execute("""
@@ -240,7 +227,8 @@ async def get_recent_errors(window_ms: int, limit: int = 50) -> List[Dict[str, A
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         async with db.execute("""
@@ -280,7 +268,8 @@ async def create_dashboard_indexes():
     Create additional indexes for dashboard query performance.
     These indexes optimize the dashboard queries for filtering and aggregation.
     """
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         # Index for filtering by status and time window
         await db.execute("""
             CREATE INDEX IF NOT EXISTS idx_request_log_status_started
@@ -320,7 +309,8 @@ async def get_routing_mode_stats(window_ms: int) -> Dict[str, Any]:
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         async with db.execute("""
@@ -361,7 +351,8 @@ async def get_smart_routing_stats(window_ms: int) -> Dict[str, Any]:
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get tier distribution and classifier usage
@@ -411,7 +402,8 @@ async def get_failover_stats(window_ms: int) -> Dict[str, Any]:
     """
     cutoff_time = int(time.time() * 1000) - window_ms
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get attempt statistics

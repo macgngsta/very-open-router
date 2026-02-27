@@ -681,7 +681,7 @@ async def test_provider_connection(provider_id: str):
     try:
         # Use a generic test model - the adapter will use the model_id from provider config if available
         test_model = provider.get('metadata', {}).get('default_model', 'test-model')
-        adapter = create_adapter(provider_id, test_model, provider)
+        adapter = await create_adapter(provider_id, test_model, provider)
 
         # Run connection test
         result = await adapter.test_connection()
@@ -1046,7 +1046,7 @@ async def delete_candidate(candidate_id: int):
     )
 
     logger.info(f"Candidate deleted: {candidate_id}")
-    return Response(content="", status_code=200)
+    return {"message": "Candidate deleted", "candidate_id": candidate_id}
 
 
 # ============================================================================

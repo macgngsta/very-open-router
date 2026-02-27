@@ -6,6 +6,7 @@ import aiosqlite
 import logging
 from typing import Optional, Dict, Any, Tuple
 import app.config
+from app.db import get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ async def verify_api_key(api_key: str) -> Optional[Dict[str, Any]]:
     # Hash the full key for comparison
     hashed_key = hashlib.sha256(api_key.encode()).hexdigest()
     
-    async with aiosqlite.connect(app.config.settings.database_path) as db:
+    async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
         async with db.execute("""
             SELECT id, name, enabled, quota_usd, used_usd
@@ -63,7 +64,7 @@ async def update_api_key_last_used(key_id: int):
         key_id: API key ID to update
     """
     try:
-        async with aiosqlite.connect(app.config.settings.database_path) as db:
+        async with get_db_connection(app.config.settings.database_path) as db:
             await db.execute("""
                 UPDATE api_keys SET last_used_at = ? WHERE id = ?
             """, (int(time.time() * 1000), key_id))

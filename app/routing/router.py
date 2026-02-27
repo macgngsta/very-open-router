@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 # No hardcoded fallbacks to prevent "magic strings" in the code
 
 
-def create_adapter(
+async def create_adapter(
     provider_id: str,
     model_id: str,
     provider_config: Optional[Dict[str, Any]] = None,
@@ -59,7 +59,7 @@ def create_adapter(
             provider_config = {}
 
     # Delegate to factory
-    return factory_create_adapter(provider_id, model_id, provider_config)
+    return await factory_create_adapter(provider_id, model_id, provider_config)
 
 
 async def execute_with_v02_routing(

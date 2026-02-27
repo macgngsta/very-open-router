@@ -16,7 +16,7 @@ An intelligent HTTP gateway that routes LLM requests across multiple providers (
 - **Cost Optimization**: Score-based provider selection considering cost, latency, error rate, and health
 - **Streaming Support**: Full streaming for both OpenAI (SSE) and Anthropic (SSE with typed events) formats
 - **Request Logging**: Comprehensive SQLite logging with v0.2 routing metadata
-- **Comprehensive Testing**: 36 unit/integration tests + end-to-end validation
+- **Comprehensive Testing**: 280+ unit/integration tests + end-to-end validation
 
 ## Quick Start
 
@@ -69,25 +69,30 @@ python3 -c "import secrets; print(secrets.token_hex(32))"      # For ROUTER_COOK
 
 4. Build and run:
 ```bash
-docker build -t llm-gateway .
+docker compose up -d
+```
+
+Or manually:
+```bash
+docker build -t very-open-router .
 docker run -d \
-  --name llm-gateway \
-  -p 8080:8080 \
+  --name very-open-router \
+  -p 5001:5001 \
   -v $(pwd)/data:/data \
   --env-file .env \
-  llm-gateway
+  very-open-router
 ```
 
 5. Verify it's running:
 ```bash
-curl http://localhost:8080/healthz
+curl http://localhost:5001/healthz
 ```
 
 6. Access the admin console:
-   - Open **http://localhost:8080/admin** in your browser
+   - Open **http://localhost:5001/admin** in your browser
    - Login with your `ROUTER_ADMIN_TOKEN`
    - Explore the dashboard, configure providers, and monitor requests
-   - Visit **http://localhost:8080/admin/maintenance** to manage database retention
+   - Visit **http://localhost:5001/admin/maintenance** to manage database retention
 
 ### Local Development
 
@@ -120,6 +125,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 ## Documentation
 
 ### Getting Started
+- **[QUICKSTART.md](QUICKSTART.md)** - Get running in 5 minutes
 - **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 minutes)
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - One-page cheat sheet
 - **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
@@ -161,7 +167,7 @@ The gateway is compatible with the OpenAI Python SDK:
 import openai
 
 client = openai.OpenAI(
-    base_url="http://localhost:8080/v1",
+    base_url="http://localhost:5001/v1",
     api_key="dummy"  # API key is forwarded to upstream providers
 )
 
@@ -191,7 +197,7 @@ The gateway is compatible with the Anthropic Python SDK:
 import anthropic
 
 client = anthropic.Anthropic(
-    base_url="http://localhost:8080",
+    base_url="http://localhost:5001",
     api_key="dummy"
 )
 
@@ -239,7 +245,7 @@ model="claude-3-5-sonnet-20241022"
 ### Token Counting (Anthropic)
 
 ```bash
-curl -X POST http://localhost:8080/v1/messages/count_tokens \
+curl -X POST http://localhost:5001/v1/messages/count_tokens \
   -H "Content-Type: application/json" \
   -H "anthropic-version: 2023-06-01" \
   -d '{
@@ -405,7 +411,8 @@ See `.env.example` for all available options.
   - `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`
 
 **Optional:**
-- `DATABASE_PATH` (default: `/data/router.sqlite`)
+- `DATABASE_PATH` (default: `/data/router.sqlite`) - Configuration database
+- `METRICS_DATABASE_PATH` (optional) - Separate database for request logs and health checks
 - `HEALTH_CHECK_INTERVAL` (default: `1.0`)
 - `CLASSIFIER_ENABLED` (default: `true`)
 - `CLASSIFIER_MODEL` (default: `llama3.2:3b`)
@@ -417,7 +424,7 @@ For detailed configuration options, see [docs/OPERATIONS.md](docs/OPERATIONS.md)
 
 ### Admin Console Dashboard (Recommended)
 
-Access the web-based dashboard at **http://localhost:8080/admin**
+Access the web-based dashboard at **http://localhost:5001/admin**
 
 Features:
 - Real-time metrics (request count, success rate, latency P50/P95)
@@ -431,7 +438,7 @@ Features:
 
 **View Health Status:**
 ```bash
-curl http://localhost:8080/health/strategies
+curl http://localhost:5001/health/strategies
 ```
 
 **Query Request Logs:**
@@ -483,16 +490,16 @@ docker logs llm-gateway
 Common issues:
 - Missing `ROUTER_ADMIN_TOKEN` or `ROUTER_COOKIE_SECRET` (v0.1+)
 - Missing provider API keys
-- Port 8080 already in use
+- Port 5001 already in use
 - Database permissions
 
 ### Requests failing
 
-1. Check provider health in admin console: **http://localhost:8080/admin**
+1. Check provider health in admin console: **http://localhost:5001/admin**
 
 2. Or check via API:
 ```bash
-curl http://localhost:8080/health/strategies
+curl http://localhost:5001/health/strategies
 ```
 
 3. Check request logs in admin console or database:
@@ -518,26 +525,25 @@ For more issues and solutions, see [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTIN
 
 ### Run Tests
 
-**Unit and Integration Tests (36 tests):**
+**All Tests (280+):**
 ```bash
-# All routing tests
-pytest tests/test_routing*.py -v
+# Run all tests (excluding live E2E)
+pytest tests/ --ignore=tests/e2e -q
 
 # Specific test suites
-pytest tests/test_routing_modes.py -v       # Mode detection (5 tests)
-pytest tests/test_routing_smart.py -v       # Smart routing (7 tests)
-pytest tests/test_routing_failover.py -v    # Failover routing (10 tests)
-pytest tests/test_routing_passthrough.py -v # Passthrough routing (8 tests)
-pytest tests/test_routing_integration.py -v # Integration tests (6 tests)
+pytest tests/test_routing*.py -v             # Routing tests
+pytest tests/unit/ -v                        # Unit tests
+pytest tests/test_admin*.py -v               # Admin console tests
+pytest tests/test_e2e_lifecycle.py -v        # E2E lifecycle (mocked providers)
 
 # With coverage
-pytest tests/test_routing*.py --cov=app.routing --cov-report=html
+pytest tests/ --ignore=tests/e2e --cov=app --cov-report=html
 ```
 
-**End-to-End Tests:**
+**Live E2E Tests (requires running server + API keys):**
 ```bash
 # Start server first
-uvicorn app.main:app --host 0.0.0.0 --port 8080
+uvicorn app.main:app --host 0.0.0.0 --port 5001
 
 # Run E2E test suites
 python tests/e2e/test_routing_e2e.py
@@ -590,13 +596,15 @@ scripts/               # Operational utilities
 ├── setup_providers.py
 └── quick_test.py
 
-tests/                 # Test suite
-├── e2e/              # End-to-end tests
+tests/                 # Test suite (280+ tests)
+├── e2e/              # Live E2E tests (require running server)
 │   ├── test_routing_e2e.py
 │   ├── test_all_providers.py
 │   ├── test_all_features.py
 │   └── test_admin_auth.py
-└── test_*.py         # Unit/integration tests (36 tests)
+├── unit/             # Unit tests (circuit breaker, client manager, etc.)
+├── test_e2e_lifecycle.py  # E2E with mocked providers (no API keys needed)
+└── test_*.py         # Integration tests
 ```
 
 ## Roadmap
@@ -620,7 +628,7 @@ tests/                 # Test suite
 - ✅ **Failover Routing** - Priority chains with automatic retry
 - ✅ **Passthrough Routing** - Direct provider selection
 - ✅ **Enhanced Database Schema** - v0.2 routing metadata fields
-- ✅ **Comprehensive Testing** - 36 unit/integration tests
+- ✅ **Streaming Support** - Full streaming for all routing modes
 - ✅ **End-to-End Validation** - Live request testing
 - ✅ **Admin Routing UI** - Routing configuration page
 - ✅ **Dashboard Metrics** - v0.2 routing mode statistics
@@ -632,6 +640,14 @@ tests/                 # Test suite
 - ✅ **Background Cleanup Task** - Automatic daily log cleanup to prevent disk space issues
 - ✅ **Database Configuration Only** - Removed hardcoded model fallbacks
 - ✅ **UI Bug Fixes** - Fixed dashboard time window selector persistence
+- ✅ **Fixed Streaming** - OpenAI and Anthropic streaming was unreachable dead code
+- ✅ **Fixed Adapter Init Race** - Async adapter initialization prevents intermittent errors
+- ✅ **Circuit Breaker Recovery** - TTL-based half-open state prevents permanent blacklisting
+- ✅ **Config Deletion Detection** - Hot-reload now detects row deletions
+- ✅ **Consolidated DB Connections** - All connections use optimized PRAGMAs
+- ✅ **CI Pipeline** - GitHub Actions for lint + test on every PR
+- ✅ **280+ Tests** - Comprehensive unit, integration, and E2E coverage
+- ✅ **Quick Start Guide** - 5-minute getting started documentation
 
 ### v0.3 (Planned)
 - Token counting improvements (tiktoken)
@@ -639,7 +655,6 @@ tests/                 # Test suite
 - API key authentication for gateway
 - Custom routing rules engine
 - Prometheus metrics export
-- Streaming support for v0.2 routing
 - Cost tracking dashboard with historical analysis
 
 ### v0.4 (Future)

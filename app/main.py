@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app import __version__
 from app.config import settings
 from app.db import init_db, write_health, batch_write_health, get_latest_states, get_request_log_queue
 from app.health import check_all
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 health_task = None
 config_watch_task = None
 cleanup_task = None
+config_manager = None  # Global reference for backward compatibility
 
 
 async def health_loop(config_manager: ConfigManager):
@@ -109,6 +111,7 @@ async def lifespan(app: FastAPI):
     logger.info("Provider records initialized")
 
     # Create configuration manager
+    global config_manager
     config_manager = ConfigManager(db_path=settings.database_path)
     await config_manager.load_config()
     logger.info("Configuration loaded")
@@ -178,7 +181,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Very Open Router",
     description="Intelligent routing for multiple LLM providers",
-    version="0.1.0",
+    version=__version__,
     lifespan=lifespan
 )
 
@@ -222,7 +225,7 @@ async def root():
     """Root endpoint with API info."""
     return {
         "name": "Very Open Router",
-        "version": "0.1.0",
+        "version": __version__,
         "endpoints": {
             "health": "/healthz",
             "provider_health": "/health/strategies",

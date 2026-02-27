@@ -2,22 +2,22 @@
 <!-- Current Status -->
 <section>
     <h2>Current Status for {{ selected_provider }}</h2>
-    {% if health_data %}
+    {% if health_checks %}
     <article class="health-summary">
         <div class="grid">
             <div>
                 <h4>Health Status</h4>
                 <p>
                     <span class="status-badge large">
-                        {{ "OK" if health_data else "Unknown" }}
+                        {{ "OK" if health_checks else "Unknown" }}
                     </span>
                 </p>
             </div>
             <div>
                 <h4>Last Check</h4>
                 <p>
-                    {% if health_data %}
-                    {{ health_data[0].checked_at if health_data|length > 0 else "Never" }}
+                    {% if health_checks %}
+                    {{ health_checks[0].checked_at if health_checks|length > 0 else "Never" }}
                     {% else %}
                     Never
                     {% endif %}
@@ -40,7 +40,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for check in health_data %}
+                    {% for check in health_checks %}
                     <tr>
                         <td>{{ check.checked_at }}</td>
                         <td>
