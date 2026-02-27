@@ -25,13 +25,11 @@ def test_env(monkeypatch, tmp_path):
     import time
 
     test_db_path = tmp_path / f"test_router_{time.time_ns()}.sqlite"
-    test_metrics_path = tmp_path / f"test_metrics_{time.time_ns()}.sqlite"
 
     # Set test authentication secrets
     monkeypatch.setenv("ROUTER_ADMIN_TOKEN", "test-admin-token-secure-123")
     monkeypatch.setenv("ROUTER_COOKIE_SECRET", "test-cookie-secret-secure-456")
     monkeypatch.setenv("DATABASE_PATH", str(test_db_path))
-    monkeypatch.setenv("METRICS_DATABASE_PATH", str(test_metrics_path))
 
     # Set minimal provider API keys to avoid warnings
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key-fake")
