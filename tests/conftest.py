@@ -62,6 +62,7 @@ async def test_db(test_env, monkeypatch):
     monkeypatch.setattr(seed, "init_seed_data", mock_init_seed_data)
 
     # Initialize database (creates schema but no seed data)
+    # This now initializes both config and metrics DBs
     await db.init_db()
 
     yield db
@@ -72,27 +73,43 @@ async def test_db(test_env, monkeypatch):
 @pytest.fixture
 def test_client(test_env, test_db):
     """FastAPI test client without authentication."""
-    from app.main import app
+    from app.main import app as fastapi_app
+    from app.config import settings
+    from app.config_manager import ConfigManager
+    from app.services import AppServices
+    import app.main
+
+    # Initialize components for testing
+    async def init_test_services(app_instance):
+        import app.main
+        # Create configuration manager
+        config_mgr = ConfigManager(db_path=settings.database_path)
+        await config_mgr.load_config()
+        app.main.config_manager = config_mgr
+        
+        # Create services container and attach to app state
+        app_instance.state.services = AppServices(config_manager=config_mgr)
+
+    # Run initialization
+    asyncio.get_event_loop().run_until_complete(init_test_services(fastapi_app))
 
     # Import the app with lifespan disabled for testing
-    # We need to bypass the lifespan context manager for tests
     import contextlib
 
     @contextlib.asynccontextmanager
     async def no_lifespan(app):
-        # Don't start background tasks in tests
         yield
 
     # Temporarily replace lifespan
-    original_lifespan = app.router.lifespan_context
-    app.router.lifespan_context = no_lifespan
+    original_lifespan = fastapi_app.router.lifespan_context
+    fastapi_app.router.lifespan_context = no_lifespan
 
-    client = TestClient(app)
+    client = TestClient(fastapi_app)
 
     yield client
 
     # Restore original lifespan
-    app.router.lifespan_context = original_lifespan
+    fastapi_app.router.lifespan_context = original_lifespan
 
 
 @pytest.fixture

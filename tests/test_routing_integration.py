@@ -15,7 +15,8 @@ from app.db import write_request_log, get_recent_requests, get_request_log_queue
 @pytest.fixture
 async def clean_request_log():
     """Clean request_log table before tests to avoid UNIQUE constraint errors."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    async with aiosqlite.connect(get_metrics_db_path()) as db:
         await db.execute("DELETE FROM request_log")
         await db.commit()
     yield
@@ -89,7 +90,8 @@ class TestRoutingIntegration:
         })
 
         # Step 4: Verify database entry
-        async with aiosqlite.connect(settings.database_path) as db:
+        from app.db import get_metrics_db_path
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
                 "SELECT * FROM request_log WHERE request_id = ?",
@@ -164,7 +166,8 @@ class TestRoutingIntegration:
         })
 
         # Step 4: Verify database entry
-        async with aiosqlite.connect(settings.database_path) as db:
+        from app.db import get_metrics_db_path
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
                 "SELECT * FROM request_log WHERE request_id = ?",
@@ -232,7 +235,8 @@ class TestRoutingIntegration:
         })
 
         # Step 4: Verify database entry
-        async with aiosqlite.connect(settings.database_path) as db:
+        from app.db import get_metrics_db_path
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
                 "SELECT * FROM request_log WHERE request_id = ?",
@@ -400,7 +404,8 @@ class TestRoutingIntegration:
         })
 
         # Verify all fields
-        async with aiosqlite.connect(settings.database_path) as db:
+        from app.db import get_metrics_db_path
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
                 "SELECT * FROM request_log WHERE request_id = ?",

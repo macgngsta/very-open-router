@@ -16,11 +16,17 @@ class TestAdminIntegrationFlows:
             json={"token": "test-admin-token-secure-123"}
         )
         assert login_response.status_code == 200
+        
+        # Set cookie manually
+        session_cookie = login_response.cookies.get("admin_session")
+        assert session_cookie is not None
+        test_client.cookies.set("admin_session", session_cookie)
 
-        # 2. List providers (should be empty initially)
+        # 2. List providers (should contain auto-initialized providers)
         list_response = test_client.get("/admin/api/providers")
         assert list_response.status_code == 200
-        assert len(list_response.json()["providers"]) == 0
+        # Now we have auto-initialization, so it might not be empty
+        initial_count = len(list_response.json()["providers"])
 
         # 3. Create provider
         provider_data = {
@@ -36,8 +42,8 @@ class TestAdminIntegrationFlows:
         # 4. Verify provider appears in list
         list_response2 = test_client.get("/admin/api/providers")
         providers = list_response2.json()["providers"]
-        assert len(providers) == 1
-        assert providers[0]["provider_id"] == "test-workflow-provider"
+        assert len(providers) == initial_count + 1
+        assert any(p["provider_id"] == "test-workflow-provider" for p in providers)
 
         # 5. Get single provider
         get_response = test_client.get("/admin/api/providers/test-workflow-provider")
@@ -79,9 +85,9 @@ class TestAdminIntegrationFlows:
         get_response4 = test_client.get("/admin/api/providers/test-workflow-provider")
         assert get_response4.status_code == 404
 
-        # 13. Verify empty list
+        # 13. Verify empty list (relative to initial)
         list_response3 = test_client.get("/admin/api/providers")
-        assert len(list_response3.json()["providers"]) == 0
+        assert len(list_response3.json()["providers"]) == initial_count
 
     @pytest.mark.asyncio
     async def test_provider_and_candidate_workflow(self, authenticated_client, seed_logical_models):

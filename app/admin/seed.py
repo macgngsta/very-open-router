@@ -3,9 +3,9 @@ import logging
 import time
 import json
 from typing import Dict, Any, Optional
-import aiosqlite
 
 from app.config import settings
+from app.db import get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -125,7 +125,7 @@ async def seed_default_settings():
         }
     }
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with get_db_connection(settings.database_path) as db:
         for key, config in default_settings.items():
             # Check if setting already exists
             async with db.execute(
@@ -208,7 +208,7 @@ async def migrate_model_registry():
 
     now = int(time.time() * 1000)
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with get_db_connection(settings.database_path) as db:
         # Step 1: Create providers from environment variables
         providers_config = [
             {
@@ -405,7 +405,7 @@ async def create_default_logical_models():
 
     now = int(time.time() * 1000)
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    async with get_db_connection(settings.database_path) as db:
         for model in logical_models:
             # Check if logical model already exists
             async with db.execute(
