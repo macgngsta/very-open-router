@@ -1,27 +1,29 @@
-<section>
-    <h3>Anthropic Configuration</h3>
+<div class="divider"></div>
+<h3 class="text-lg font-semibold mb-3">Anthropic Configuration</h3>
 
-    <label for="api_key">
-        API Key
-        <input type="password" id="api_key" name="api_key"
-               value="{{ provider.get('config', {}).get('api_key', '') if provider else '' }}"
-               placeholder="sk-ant-..." required>
-        <small>Your Anthropic API key</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="api_key">API Key</label>
+    <input type="password" id="api_key" name="api_key"
+           value="{{ provider.get('config', {}).get('api_key', '') if provider else '' }}"
+           placeholder="sk-ant-..." required
+           class="input w-full">
+    <label class="label">Your Anthropic API key</label>
+</fieldset>
 
-    <label for="base_url">
-        Base URL (optional)
-        <input type="url" id="base_url" name="base_url"
-               value="{{ provider.get('config', {}).get('base_url', 'https://api.anthropic.com') if provider else 'https://api.anthropic.com' }}"
-               placeholder="https://api.anthropic.com">
-        <small>Custom base URL for Anthropic-compatible endpoints</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="base_url">Base URL (optional)</label>
+    <input type="url" id="base_url" name="base_url"
+           value="{{ provider.get('config', {}).get('base_url', 'https://api.anthropic.com') if provider else 'https://api.anthropic.com' }}"
+           placeholder="https://api.anthropic.com"
+           class="input w-full">
+    <label class="label">Custom base URL for Anthropic-compatible endpoints</label>
+</fieldset>
 
-    <label for="api_version">
-        API Version
-        <input type="text" id="api_version" name="api_version"
-               value="{{ provider.get('config', {}).get('api_version', '2023-06-01') if provider else '2023-06-01' }}"
-               placeholder="2023-06-01">
-        <small>Anthropic API version header</small>
-    </label>
-</section>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="api_version">API Version</label>
+    <input type="text" id="api_version" name="api_version"
+           value="{{ provider.get('config', {}).get('api_version', '2023-06-01') if provider else '2023-06-01' }}"
+           placeholder="2023-06-01"
+           class="input w-full">
+    <label class="label">Anthropic API version header</label>
+</fieldset>

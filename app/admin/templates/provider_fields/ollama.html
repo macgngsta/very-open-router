@@ -1,24 +1,27 @@
-<section>
-    <h3>Ollama Configuration</h3>
+<div class="divider"></div>
+<h3 class="text-lg font-semibold mb-3">Ollama Configuration</h3>
 
-    <label for="base_url">
-        Base URL
-        <input type="url" id="base_url" name="base_url"
-               value="{{ provider.get('config', {}).get('base_url', 'http://localhost:11434') if provider else 'http://localhost:11434' }}"
-               placeholder="http://localhost:11434" required>
-        <small>URL of your Ollama instance</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="base_url">Base URL</label>
+    <input type="url" id="base_url" name="base_url"
+           value="{{ provider.get('config', {}).get('base_url', 'http://localhost:11434') if provider else 'http://localhost:11434' }}"
+           placeholder="http://localhost:11434" required
+           class="input w-full">
+    <label class="label">URL of your Ollama instance</label>
+</fieldset>
 
-    <label for="timeout">
-        Request Timeout (seconds)
-        <input type="number" id="timeout" name="timeout"
-               value="{{ provider.get('config', {}).get('timeout', 120) if provider else 120 }}"
-               min="10" max="600">
-        <small>Ollama can be slow for large models (10-600 seconds)</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="timeout">Request Timeout (seconds)</label>
+    <input type="number" id="timeout" name="timeout"
+           value="{{ provider.get('config', {}).get('timeout', 120) if provider else 120 }}"
+           min="10" max="600"
+           class="input w-full">
+    <label class="label">Ollama can be slow for large models (10-600 seconds)</label>
+</fieldset>
 
-    <div class="info-box">
-        <p><strong>Note:</strong> Ollama runs locally and doesn't require API keys. Make sure Ollama is installed and running before using this provider.</p>
-        <p><small>Install Ollama from: <a href="https://ollama.ai" target="_blank">https://ollama.ai</a></small></p>
+<div class="alert alert-info">
+    <div>
+        <p class="font-medium">Note: Ollama runs locally and doesn't require API keys. Make sure Ollama is installed and running before using this provider.</p>
+        <p class="text-sm">Install Ollama from: <a href="https://ollama.ai" target="_blank" class="link link-primary">https://ollama.ai</a></p>
     </div>
-</section>
+</div>

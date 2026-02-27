@@ -1,9 +1,9 @@
 {% if result.ok %}
-<small class="test-result-success">
+<span class="text-success text-xs font-medium">
     ✓ Verified ({{ "%.0f"|format(result.latency_ms) }}ms)
-</small>
+</span>
 {% else %}
-<small class="test-result-error">
+<span class="text-error text-xs font-medium">
     ✗ {{ result.message }}
-</small>
+</span>
 {% endif %}

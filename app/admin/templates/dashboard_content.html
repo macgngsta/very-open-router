@@ -1,237 +1,229 @@
 <!-- Summary Cards -->
-<section class="metrics-cards">
-    <article class="metric-card">
-        <header>Total Requests</header>
-        <div class="metric-value">{{ summary.total_calls }}</div>
-    </article>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Total Requests</div>
+        <div class="stat-value text-primary">{{ summary.total_calls }}</div>
+    </div>
 
-    <article class="metric-card">
-        <header>Success Rate</header>
-        <div class="metric-value">{{ summary.success_rate }}%</div>
-        <div class="metric-detail">{{ summary.success_count }} / {{ summary.total_calls }}</div>
-    </article>
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Success Rate</div>
+        <div class="stat-value text-success">{{ summary.success_rate }}%</div>
+        <div class="stat-desc">{{ summary.success_count }} / {{ summary.total_calls }}</div>
+    </div>
 
-    <article class="metric-card">
-        <header>Error Count</header>
-        <div class="metric-value">{{ summary.error_count }}</div>
-    </article>
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Error Count</div>
+        <div class="stat-value text-error">{{ summary.error_count }}</div>
+    </div>
 
-    <article class="metric-card">
-        <header>Avg Latency</header>
-        <div class="metric-value">{{ summary.avg_latency_ms }}ms</div>
-        <div class="metric-detail">P50: {{ summary.p50_latency_ms }}ms | P95: {{ summary.p95_latency_ms }}ms</div>
-    </article>
-</section>
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Avg Latency</div>
+        <div class="stat-value">{{ summary.avg_latency_ms }}ms</div>
+        <div class="stat-desc">P50: {{ summary.p50_latency_ms }}ms | P95: {{ summary.p95_latency_ms }}ms</div>
+    </div>
+</div>
 
 <!-- v0.2 Routing Metrics -->
-<section>
-    <h2>Routing Modes (v0.2)</h2>
-    <div class="metrics-cards">
-        <article class="metric-card">
-            <header>Smart Routing</header>
-            <div class="metric-value">{{ routing_stats.smart_count }}</div>
-            <div class="metric-detail">{{ routing_stats.smart_pct }}%</div>
-        </article>
-
-        <article class="metric-card">
-            <header>Failover</header>
-            <div class="metric-value">{{ routing_stats.failover_count }}</div>
-            <div class="metric-detail">{{ routing_stats.failover_pct }}%</div>
-        </article>
-
-        <article class="metric-card">
-            <header>Pass-through</header>
-            <div class="metric-value">{{ routing_stats.passthrough_count }}</div>
-            <div class="metric-detail">{{ routing_stats.passthrough_pct }}%</div>
-        </article>
+<h2 class="text-xl font-semibold mb-3">Routing Modes (v0.2)</h2>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Smart Routing</div>
+        <div class="stat-value">{{ routing_stats.smart_count }}</div>
+        <div class="stat-desc">{{ routing_stats.smart_pct }}%</div>
     </div>
-</section>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Failover</div>
+        <div class="stat-value">{{ routing_stats.failover_count }}</div>
+        <div class="stat-desc">{{ routing_stats.failover_pct }}%</div>
+    </div>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Pass-through</div>
+        <div class="stat-value">{{ routing_stats.passthrough_count }}</div>
+        <div class="stat-desc">{{ routing_stats.passthrough_pct }}%</div>
+    </div>
+</div>
 
 <!-- Smart Routing Details -->
 {% if smart_stats and (smart_stats.low_count or smart_stats.mid_count or smart_stats.high_count) %}
-<section>
-    <h2>Smart Routing Tier Distribution</h2>
-    <div class="metrics-cards">
-        <article class="metric-card">
-            <header>Low Tier</header>
-            <div class="metric-value">{{ smart_stats.low_count }}</div>
-            <div class="metric-detail">{{ smart_stats.low_pct }}% of smart requests</div>
-        </article>
-
-        <article class="metric-card">
-            <header>Mid Tier</header>
-            <div class="metric-value">{{ smart_stats.mid_count }}</div>
-            <div class="metric-detail">{{ smart_stats.mid_pct }}% of smart requests</div>
-        </article>
-
-        <article class="metric-card">
-            <header>High Tier</header>
-            <div class="metric-value">{{ smart_stats.high_count }}</div>
-            <div class="metric-detail">{{ smart_stats.high_pct }}% of smart requests</div>
-        </article>
-
-        <article class="metric-card">
-            <header>Classifier Usage</header>
-            <div class="metric-value">{{ smart_stats.classifier_used_count }}</div>
-            <div class="metric-detail">{{ smart_stats.classifier_used_pct }}% classified</div>
-        </article>
+<h2 class="text-xl font-semibold mb-3">Smart Routing Tier Distribution</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Low Tier</div>
+        <div class="stat-value text-info">{{ smart_stats.low_count }}</div>
+        <div class="stat-desc">{{ smart_stats.low_pct }}% of smart requests</div>
     </div>
-</section>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Mid Tier</div>
+        <div class="stat-value text-warning">{{ smart_stats.mid_count }}</div>
+        <div class="stat-desc">{{ smart_stats.mid_pct }}% of smart requests</div>
+    </div>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">High Tier</div>
+        <div class="stat-value text-error">{{ smart_stats.high_count }}</div>
+        <div class="stat-desc">{{ smart_stats.high_pct }}% of smart requests</div>
+    </div>
+
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Classifier Usage</div>
+        <div class="stat-value">{{ smart_stats.classifier_used_count }}</div>
+        <div class="stat-desc">{{ smart_stats.classifier_used_pct }}% classified</div>
+    </div>
+</div>
 {% endif %}
 
 <!-- Failover Statistics -->
 {% if failover_stats and failover_stats.multi_attempt_count %}
-<section>
-    <h2>Failover Statistics</h2>
-    <div class="metrics-cards">
-        <article class="metric-card">
-            <header>Multi-Attempt Requests</header>
-            <div class="metric-value">{{ failover_stats.multi_attempt_count }}</div>
-            <div class="metric-detail">{{ failover_stats.multi_attempt_pct }}% had retries</div>
-        </article>
-
-        <article class="metric-card">
-            <header>Avg Attempts</header>
-            <div class="metric-value">{{ failover_stats.avg_attempts }}</div>
-            <div class="metric-detail">Max: {{ failover_stats.max_attempts }}</div>
-        </article>
+<h2 class="text-xl font-semibold mb-3">Failover Statistics</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Multi-Attempt Requests</div>
+        <div class="stat-value">{{ failover_stats.multi_attempt_count }}</div>
+        <div class="stat-desc">{{ failover_stats.multi_attempt_pct }}% had retries</div>
     </div>
 
-    {% if failover_stats.top_reasons %}
-    <h3>Top Failover Reasons</h3>
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>Reason</th>
-                    <th>Count</th>
-                    <th>Percentage</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for reason in failover_stats.top_reasons %}
-                <tr>
-                    <td><code>{{ reason.reason }}</code></td>
-                    <td>{{ reason.count }}</td>
-                    <td>{{ reason.pct }}%</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-    {% endif %}
-</section>
+    <div class="stat bg-base-100 rounded-box shadow">
+        <div class="stat-title">Avg Attempts</div>
+        <div class="stat-value">{{ failover_stats.avg_attempts }}</div>
+        <div class="stat-desc">Max: {{ failover_stats.max_attempts }}</div>
+    </div>
+</div>
+
+{% if failover_stats.top_reasons %}
+<h3 class="text-lg font-semibold mb-2">Top Failover Reasons</h3>
+<div class="overflow-x-auto mb-6">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Reason</th>
+                <th>Count</th>
+                <th>Percentage</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for reason in failover_stats.top_reasons %}
+            <tr>
+                <td><code class="text-xs bg-base-200 px-1 rounded">{{ reason.reason }}</code></td>
+                <td>{{ reason.count }}</td>
+                <td>{{ reason.pct }}%</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
 {% endif %}
 
 <!-- Provider Health Table -->
-<section>
-    <h2>Provider Health</h2>
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>Provider</th>
-                    <th>Health</th>
-                    <th>Calls</th>
-                    <th>Success Rate</th>
-                    <th>Avg Latency</th>
-                    <th>Errors</th>
-                    <th>Last Checked</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for provider in providers %}
-                <tr>
-                    <td>{{ provider.provider_id }}</td>
-                    <td>
-                        <span class="status-badge status-{{ provider.current_health }}">
-                            {{ provider.current_health }}
-                        </span>
-                    </td>
-                    <td>{{ provider.total_calls }}</td>
-                    <td>{{ provider.success_rate }}%</td>
-                    <td>{{ provider.avg_latency_ms }}ms</td>
-                    <td>{{ provider.error_count }}</td>
-                    <td>
-                        {% if provider.last_checked_at %}
-                        <time class="timeago" datetime="{{ provider.last_checked_at }}">
-                            {{ provider.last_checked_at | format_timestamp }}
-                        </time>
-                        {% else %}
-                        Never
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-</section>
+<h2 class="text-xl font-semibold mb-3">Provider Health</h2>
+<div class="overflow-x-auto mb-6">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Provider</th>
+                <th>Health</th>
+                <th>Calls</th>
+                <th>Success Rate</th>
+                <th>Avg Latency</th>
+                <th>Errors</th>
+                <th>Last Checked</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for provider in providers %}
+            <tr class="hover:bg-base-300">
+                <td class="font-medium">{{ provider.provider_id }}</td>
+                <td>
+                    {% if provider.current_health == 'ok' %}
+                    <span class="badge badge-success badge-sm">{{ provider.current_health }}</span>
+                    {% elif provider.current_health == 'error' %}
+                    <span class="badge badge-error badge-sm">{{ provider.current_health }}</span>
+                    {% else %}
+                    <span class="badge badge-ghost badge-sm">{{ provider.current_health }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ provider.total_calls }}</td>
+                <td>{{ provider.success_rate }}%</td>
+                <td>{{ provider.avg_latency_ms }}ms</td>
+                <td>{{ provider.error_count }}</td>
+                <td>
+                    {% if provider.last_checked_at %}
+                    <time class="timeago text-xs" datetime="{{ provider.last_checked_at }}">
+                        {{ provider.last_checked_at | format_timestamp }}
+                    </time>
+                    {% else %}
+                    <span class="text-base-content/50">Never</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 
 <!-- Top Models -->
-<section>
-    <h2>Top Models</h2>
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>Model</th>
-                    <th>Calls</th>
-                    <th>Success Rate</th>
-                    <th>Avg Latency</th>
-                    <th>Prompt Tokens</th>
-                    <th>Completion Tokens</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for model in models %}
-                <tr>
-                    <td>{{ model.model_id }}</td>
-                    <td>{{ model.total_calls }}</td>
-                    <td>{{ model.success_rate }}%</td>
-                    <td>{{ model.avg_latency_ms }}ms</td>
-                    <td>{{ model.total_prompt_tokens | format_number }}</td>
-                    <td>{{ model.total_completion_tokens | format_number }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-</section>
+<h2 class="text-xl font-semibold mb-3">Top Models</h2>
+<div class="overflow-x-auto mb-6">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Model</th>
+                <th>Calls</th>
+                <th>Success Rate</th>
+                <th>Avg Latency</th>
+                <th>Prompt Tokens</th>
+                <th>Completion Tokens</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for model in models %}
+            <tr class="hover:bg-base-300">
+                <td class="font-medium">{{ model.model_id }}</td>
+                <td>{{ model.total_calls }}</td>
+                <td>{{ model.success_rate }}%</td>
+                <td>{{ model.avg_latency_ms }}ms</td>
+                <td>{{ model.total_prompt_tokens | format_number }}</td>
+                <td>{{ model.total_completion_tokens | format_number }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 
 <!-- Recent Errors -->
 {% if recent_errors %}
-<section>
-    <h2>Recent Errors</h2>
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>Time</th>
-                    <th>Provider</th>
-                    <th>Model</th>
-                    <th>Tier</th>
-                    <th>Error Type</th>
-                    <th>Message</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for error in recent_errors %}
-                <tr>
-                    <td>
-                        <time class="timeago" datetime="{{ error.started_at }}">
-                            {{ error.started_at | format_timestamp }}
-                        </time>
-                    </td>
-                    <td>{{ error.provider_id or 'N/A' }}</td>
-                    <td>{{ error.model_id or 'N/A' }}</td>
-                    <td>{{ error.tier or 'N/A' }}</td>
-                    <td><code>{{ error.error_type or 'unknown' }}</code></td>
-                    <td class="error-message">{{ error.error_message or 'No details' }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-</section>
+<h2 class="text-xl font-semibold mb-3">Recent Errors</h2>
+<div class="overflow-x-auto mb-6">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Time</th>
+                <th>Provider</th>
+                <th>Model</th>
+                <th>Tier</th>
+                <th>Error Type</th>
+                <th>Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for error in recent_errors %}
+            <tr class="hover:bg-base-300 bg-error/5">
+                <td>
+                    <time class="timeago text-xs" datetime="{{ error.started_at }}">
+                        {{ error.started_at | format_timestamp }}
+                    </time>
+                </td>
+                <td>{{ error.provider_id or 'N/A' }}</td>
+                <td>{{ error.model_id or 'N/A' }}</td>
+                <td>{{ error.tier or 'N/A' }}</td>
+                <td><code class="text-xs bg-base-200 px-1 rounded">{{ error.error_type or 'unknown' }}</code></td>
+                <td class="max-w-xs truncate text-sm">{{ error.error_message or 'No details' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% endif %}

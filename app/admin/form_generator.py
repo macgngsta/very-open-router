@@ -29,14 +29,14 @@ def generate_provider_form_html(
 
     schema = get_provider_schema(provider_type)
     if schema is None:
-        return f'<p class="error">Unknown provider type: {escape(provider_type)}</p>'
+        return f'<div class="alert alert-error"><span>Unknown provider type: {escape(provider_type)}</span></div>'
 
     if not schema.config_fields:
-        return '<p class="info">No configuration required for this provider.</p>'
+        return '<div class="alert alert-info"><span>No configuration required for this provider.</span></div>'
 
     # Generate fields
     html_parts = []
-    html_parts.append('<div class="provider-config-fields">')
+    html_parts.append('<div class="space-y-0">')
 
     for field in schema.config_fields:
         html_parts.append(_generate_field_html(field, current_values))
@@ -59,12 +59,13 @@ def _generate_field_html(field: ConfigField, current_values: Dict[str, Any]) -> 
     current_value = current_values.get(field.name, field.default)
 
     # Start field wrapper
-    parts = ['<div class="form-group">']
+    parts = ['<fieldset class="fieldset mb-4">']
 
     # Label
-    required_marker = ' <span class="required">*</span>' if field.required else ""
+    required_marker = ' <span class="text-error">*</span>' if field.required else ""
     parts.append(
-        f'<label for="config-{escape(field.name)}">{escape(field.label)}{required_marker}</label>'
+        f'<label class="label" for="config-{escape(field.name)}">'
+        f"{escape(field.label)}{required_marker}</label>"
     )
 
     # Input field based on type
@@ -83,18 +84,16 @@ def _generate_field_html(field: ConfigField, current_values: Dict[str, Any]) -> 
 
     # Description and env var hint
     if field.description or field.env_var_name:
-        parts.append('<div class="field-help">')
         if field.description:
-            parts.append(f"<small>{escape(field.description)}</small>")
+            parts.append(f'<p class="text-xs opacity-60">{escape(field.description)}</p>')
         if field.env_var_name:
             parts.append(
-                f'<small class="env-hint">Environment variable: '
-                f"<code>{escape(field.env_var_name)}</code></small>"
+                f'<p class="text-xs opacity-60">Env: '
+                f'<code class="text-xs bg-base-200 px-1 rounded">{escape(field.env_var_name)}</code></p>'
             )
-        parts.append("</div>")
 
     # Close field wrapper
-    parts.append("</div>")
+    parts.append("</fieldset>")
 
     return "\n".join(parts)
 
@@ -112,7 +111,7 @@ def _generate_text_field(field: ConfigField, current_value: Any) -> str:
         f"{value_attr} "
         f"{placeholder_attr} "
         f"{required_attr} "
-        f'class="form-control">'
+        f'class="input w-full">'
     )
 
 
@@ -129,7 +128,7 @@ def _generate_password_field(field: ConfigField, current_value: Any) -> str:
         f"{value_attr} "
         f"{placeholder_attr} "
         f"{required_attr} "
-        f'class="form-control" '
+        f'class="input w-full" '
         f'autocomplete="off">'
     )
 
@@ -147,7 +146,7 @@ def _generate_url_field(field: ConfigField, current_value: Any) -> str:
         f"{value_attr} "
         f"{placeholder_attr} "
         f"{required_attr} "
-        f'class="form-control">'
+        f'class="input w-full">'
     )
 
 
@@ -168,7 +167,7 @@ def _generate_integer_field(field: ConfigField, current_value: Any) -> str:
         f"{required_attr} "
         f"{min_attr} "
         f"{max_attr} "
-        f'class="form-control">'
+        f'class="input w-full">'
     )
 
 
@@ -177,21 +176,22 @@ def _generate_boolean_field(field: ConfigField, current_value: Any) -> str:
     checked_attr = "checked" if current_value else ""
 
     return (
-        f'<div class="checkbox-wrapper">'
+        f'<label class="label cursor-pointer justify-start gap-3">'
         f'<input type="checkbox" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
         f"{checked_attr} "
-        f'value="true">'
+        f'value="true" '
+        f'class="checkbox checkbox-primary">'
         f'<input type="hidden" name="config_{escape(field.name)}_exists" value="1">'
-        f"</div>"
+        f"</label>"
     )
 
 
 def _generate_select_field(field: ConfigField, current_value: Any) -> str:
     """Generate select dropdown field."""
     if not field.options:
-        return '<p class="error">Select field must have options</p>'
+        return '<div class="alert alert-error"><span>Select field must have options</span></div>'
 
     required_attr = "required" if field.required else ""
 
@@ -200,7 +200,7 @@ def _generate_select_field(field: ConfigField, current_value: Any) -> str:
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
         f"{required_attr} "
-        f'class="form-control">'
+        f'class="select w-full">'
     ]
 
     # Add empty option if not required

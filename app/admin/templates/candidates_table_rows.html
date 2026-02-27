@@ -1,40 +1,50 @@
 {% for candidate in candidates %}
-<tr id="candidate-row-{{ candidate.id }}">
+<tr id="candidate-row-{{ candidate.id }}" class="hover:bg-base-300">
     <td>{{ candidate.logical_model }}</td>
     <td>{{ candidate.provider_id }}</td>
-    <td><code>{{ candidate.provider_model_id }}</code></td>
-    <td><span class="tier-badge tier-{{ candidate.tier }}">{{ candidate.tier }}</span></td>
+    <td><code class="text-xs bg-base-200 px-1 rounded">{{ candidate.provider_model_id }}</code></td>
+    <td>
+        {% if candidate.tier == 'low' %}
+        <span class="badge badge-info badge-sm">{{ candidate.tier }}</span>
+        {% elif candidate.tier == 'mid' %}
+        <span class="badge badge-warning badge-sm">{{ candidate.tier }}</span>
+        {% elif candidate.tier == 'high' %}
+        <span class="badge badge-error badge-sm">{{ candidate.tier }}</span>
+        {% else %}
+        <span class="badge badge-ghost badge-sm">{{ candidate.tier }}</span>
+        {% endif %}
+    </td>
     <td>
         {% if candidate.cost_per_1k_prompt_tokens %}
         ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
         {% else %}
-        N/A
+        <span class="opacity-50">N/A</span>
         {% endif %}
     </td>
     <td>
-        <span class="status-badge status-ok">active</span>
+        <span class="badge badge-success badge-sm">active</span>
     </td>
-    <td>-</td>
-    <td>-</td>
+    <td class="opacity-50">-</td>
+    <td class="opacity-50">-</td>
     <td>
-        <div class="button-group">
-            <button class="small"
+        <div class="flex gap-1 items-center flex-wrap">
+            <button class="btn btn-xs btn-outline"
                     hx-post="/admin/api/candidates/{{ candidate.id }}/test"
                     hx-target="#test-result-{{ candidate.id }}"
                     hx-swap="innerHTML"
                     hx-indicator="#test-spinner-{{ candidate.id }}">
-                <span id="test-spinner-{{ candidate.id }}" class="htmx-indicator">⏳</span>
-                <span>🔍 Test</span>
+                <span id="test-spinner-{{ candidate.id }}" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                Test
             </button>
-            <button class="small secondary"
+            <button class="btn btn-xs btn-outline btn-error"
                     hx-delete="/admin/api/candidates/{{ candidate.id }}"
                     hx-confirm="Delete {{ candidate.provider_model_id }} from {{ candidate.logical_model }}?"
                     hx-target="#candidate-row-{{ candidate.id }}"
                     hx-swap="outerHTML swap:1s">
-                🗑️ Delete
+                Delete
             </button>
         </div>
-        <div id="test-result-{{ candidate.id }}" class="test-result"></div>
+        <div id="test-result-{{ candidate.id }}" class="mt-1"></div>
     </td>
 </tr>
 {% endfor %}

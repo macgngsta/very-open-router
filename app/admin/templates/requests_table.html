@@ -1,68 +1,78 @@
-<div id="results-summary">
-    <p>Showing {{ requests | length }} of {{ total_count }} requests</p>
-</div>
+<p class="text-sm opacity-70 mb-3">Showing {{ requests | length }} of {{ total_count }} requests</p>
 
-<figure>
-    <table id="requests-table">
-        <thead>
-            <tr>
-                <th>Time</th>
-                <th>Status</th>
-                <th>Provider</th>
-                <th>Model</th>
-                <th>Tier</th>
-                <th>Latency</th>
-                <th>Tokens</th>
-                <th>Details</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for req in requests %}
-            <tr class="request-row {% if req.status == 'error' %}error-row{% endif %}">
-                <td>
-                    <time class="timeago" datetime="{{ req.started_at }}">
-                        {{ req.started_at }}
-                    </time>
-                </td>
-                <td>
-                    <span class="status-badge status-{{ req.status }}">
-                        {{ req.status }}
-                    </span>
-                </td>
-                <td>{{ req.routed_provider_id or '-' }}</td>
-                <td><code>{{ req.routed_model_id or '-' }}</code></td>
-                <td>
-                    {% if req.tier %}
-                    <span class="tier-badge tier-{{ req.tier }}">{{ req.tier }}</span>
-                    {% else %}
-                    -
-                    {% endif %}
-                </td>
-                <td>
-                    {% if req.latency_ms %}
-                    {{ req.latency_ms }}ms
-                    {% else %}
-                    -
-                    {% endif %}
-                </td>
-                <td>
-                    {% if req.total_tokens %}
-                    {{ req.total_tokens }}
-                    <small>({{ req.prompt_tokens or 0 }}+{{ req.completion_tokens or 0 }})</small>
-                    {% else %}
-                    -
-                    {% endif %}
-                </td>
-                <td>
-                    <button class="secondary outline small"
-                            hx-get="/admin/api/requests/{{ req.request_id }}"
-                            hx-target="#request-details"
-                            hx-swap="innerHTML">
-                        View
-                    </button>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</figure>
+<div class="card bg-base-100 shadow">
+    <div class="card-body p-0">
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Status</th>
+                        <th>Provider</th>
+                        <th>Model</th>
+                        <th>Tier</th>
+                        <th>Latency</th>
+                        <th>Tokens</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in requests %}
+                    <tr class="hover:bg-base-300 {% if req.status == 'error' %}bg-error/5{% endif %}">
+                        <td>
+                            <time class="timeago text-xs" datetime="{{ req.started_at }}">
+                                {{ req.started_at }}
+                            </time>
+                        </td>
+                        <td>
+                            {% if req.status == 'success' %}
+                            <span class="badge badge-success badge-sm">{{ req.status }}</span>
+                            {% else %}
+                            <span class="badge badge-error badge-sm">{{ req.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ req.routed_provider_id or '-' }}</td>
+                        <td><code class="text-xs bg-base-200 px-1 rounded">{{ req.routed_model_id or '-' }}</code></td>
+                        <td>
+                            {% if req.tier %}
+                            {% if req.tier == 'low' %}
+                            <span class="badge badge-info badge-sm">{{ req.tier }}</span>
+                            {% elif req.tier == 'mid' %}
+                            <span class="badge badge-warning badge-sm">{{ req.tier }}</span>
+                            {% elif req.tier == 'high' %}
+                            <span class="badge badge-error badge-sm">{{ req.tier }}</span>
+                            {% endif %}
+                            {% else %}
+                            <span class="opacity-50">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if req.latency_ms %}
+                            {{ req.latency_ms }}ms
+                            {% else %}
+                            <span class="opacity-50">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if req.total_tokens %}
+                            {{ req.total_tokens }}
+                            <span class="text-xs opacity-60">({{ req.prompt_tokens or 0 }}+{{ req.completion_tokens or 0 }})</span>
+                            {% else %}
+                            <span class="opacity-50">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button class="btn btn-ghost btn-xs"
+                                    hx-get="/admin/api/requests/{{ req.request_id }}"
+                                    hx-target="#request-details"
+                                    hx-swap="innerHTML">
+                                View
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

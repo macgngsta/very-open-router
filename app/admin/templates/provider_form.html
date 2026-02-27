@@ -3,171 +3,206 @@
 {% block title %}{% if provider %}Edit Provider{% else %}Add Provider{% endif %}{% endblock %}
 
 {% block content %}
-<h1>{% if provider %}Edit Provider: {{ provider.get('provider_id', '') }}{% else %}Add New Provider{% endif %}</h1>
+<h1 class="text-2xl font-bold mb-6">{% if provider %}Edit Provider: {{ provider.get('provider_id', '') }}{% else %}Add New Provider{% endif %}</h1>
 
-<form hx-post="/admin/api/providers{% if provider %}/{{ provider.get('provider_id', '') }}{% endif %}"
-      hx-target="#form-container"
-      hx-swap="outerHTML">
-    <div id="form-container">
-        <!-- Provider ID (only for new providers) -->
-        {% if not provider %}
-        <label for="provider_id">
-            Provider ID
-            <input type="text" id="provider_id" name="provider_id" required
-                   pattern="[a-zA-Z0-9_-]+"
-                   placeholder="my-provider-1">
-            <small>Unique identifier (alphanumeric, dashes, underscores)</small>
-        </label>
-        {% endif %}
-
-        <!-- Display Name -->
-        <label for="display_name">
-            Display Name
-            <input type="text" id="display_name" name="display_name" required
-                   value="{{ provider.get('display_name', '') if provider else '' }}"
-                   placeholder="My Primary OpenAI">
-            <small>Human-readable name for this provider</small>
-        </label>
-
-        <!-- Provider Type -->
-        <label for="provider_type">
-            Provider Type
-            <select id="provider_type" name="provider_type" required
-                    hx-get="/admin/providers/form-fields"
-                    hx-target="#provider-fields"
-                    hx-swap="innerHTML"
-                    {% if provider %}disabled{% endif %}>
-                <option value="">Select provider type...</option>
-                <option value="openai" {% if provider and provider.get('provider_type') == 'openai' %}selected{% endif %}>OpenAI</option>
-                <option value="anthropic" {% if provider and provider.get('provider_type') == 'anthropic' %}selected{% endif %}>Anthropic</option>
-                <option value="bedrock" {% if provider and provider.get('provider_type') == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
-                <option value="ollama" {% if provider and provider.get('provider_type') == 'ollama' %}selected{% endif %}>Ollama</option>
-                <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal OpenAI-compatible</option>
-            </select>
-        </label>
-
-        <!-- Dynamic fields based on provider type -->
-        <div id="provider-fields">
-            {% if provider and provider.get('provider_type') %}
-                {% include 'provider_fields/' + provider.get('provider_type') + '.html' ignore missing %}
-            {% endif %}
-        </div>
-
-        <!-- Common fields -->
-        <section>
-            <h3>General Settings</h3>
-
-            <label>
-                <input type="checkbox" name="enabled" {% if not provider or provider.get('enabled', True) %}checked{% endif %}>
-                Enable this provider
-            </label>
-
-            <label for="priority">
-                Priority
-                <input type="number" id="priority" name="priority"
-                       value="{{ provider.get('priority', 100) if provider else 100 }}"
-                       min="0" max="1000">
-                <small>Higher priority providers are preferred (0-1000)</small>
-            </label>
-
-            <label for="timeout">
-                Request Timeout (seconds)
-                <input type="number" id="timeout" name="timeout"
-                       value="{{ provider.get('timeout', 30) if provider else 30 }}"
-                       min="1" max="300">
-                <small>Maximum time to wait for responses (1-300 seconds)</small>
-            </label>
-        </section>
-
-        <!-- Model Configuration -->
-        <section>
-            <h3>Model Configuration</h3>
-
-            <div id="models-list">
-                {% if provider and provider.get('models') %}
-                    {% for model in provider.get('models', []) %}
-                    <fieldset class="model-entry">
-                        <legend>Model {{ loop.index }}</legend>
-
-                        <label>
-                            Logical Model Name
-                            <input type="text" name="models[{{ loop.index0 }}][logical_name]"
-                                   value="{{ model.get('logical_name', '') if model is mapping else model }}" required>
-                        </label>
-
-                        <label>
-                            Provider Model ID
-                            <input type="text" name="models[{{ loop.index0 }}][provider_model]"
-                                   value="{{ model.get('provider_model', '') if model is mapping else '' }}" required>
-                        </label>
-
-                        <label>
-                            Tier
-                            <select name="models[{{ loop.index0 }}][tier]" required>
-                                <option value="low" {% if (model.get('tier') if model is mapping else '') == 'low' %}selected{% endif %}>Low</option>
-                                <option value="mid" {% if (model.get('tier') if model is mapping else '') == 'mid' %}selected{% endif %}>Mid</option>
-                                <option value="high" {% if (model.get('tier') if model is mapping else '') == 'high' %}selected{% endif %}>High</option>
-                            </select>
-                        </label>
-
-                        <button type="button" class="remove-model secondary outline">Remove</button>
-                    </fieldset>
-                    {% endfor %}
-                {% else %}
-                    <p>No models configured. Add models below.</p>
+<div class="card bg-base-100 shadow">
+    <div class="card-body">
+        <form hx-post="/admin/api/providers{% if provider %}/{{ provider.get('provider_id', '') }}{% endif %}"
+              hx-target="#form-container"
+              hx-swap="outerHTML">
+            <div id="form-container">
+                {% if not provider %}
+                <fieldset class="fieldset mb-4">
+                    <label class="label" for="provider_id">
+                        Provider ID
+                    </label>
+                    <input type="text" id="provider_id" name="provider_id" required
+                           pattern="[a-zA-Z0-9_-]+"
+                           placeholder="my-provider-1"
+                           class="input w-full">
+                    <label class="label">
+                        Unique identifier (alphanumeric, dashes, underscores)
+                    </label>
+                </fieldset>
                 {% endif %}
+
+                <fieldset class="fieldset mb-4">
+                    <label class="label" for="display_name">
+                        Display Name
+                    </label>
+                    <input type="text" id="display_name" name="display_name" required
+                           value="{{ provider.get('display_name', '') if provider else '' }}"
+                           placeholder="My Primary OpenAI"
+                           class="input w-full">
+                    <label class="label">
+                        Human-readable name for this provider
+                    </label>
+                </fieldset>
+
+                <fieldset class="fieldset mb-4">
+                    <label class="label" for="provider_type">
+                        Provider Type
+                    </label>
+                    <select id="provider_type" name="provider_type" required
+                            class="select w-full"
+                            hx-get="/admin/providers/form-fields"
+                            hx-target="#provider-fields"
+                            hx-swap="innerHTML"
+                            {% if provider %}disabled{% endif %}>
+                        <option value="">Select provider type...</option>
+                        <option value="openai" {% if provider and provider.get('provider_type') == 'openai' %}selected{% endif %}>OpenAI</option>
+                        <option value="anthropic" {% if provider and provider.get('provider_type') == 'anthropic' %}selected{% endif %}>Anthropic</option>
+                        <option value="bedrock" {% if provider and provider.get('provider_type') == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
+                        <option value="ollama" {% if provider and provider.get('provider_type') == 'ollama' %}selected{% endif %}>Ollama</option>
+                        <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal OpenAI-compatible</option>
+                    </select>
+                </fieldset>
+
+                <div id="provider-fields">
+                    {% if provider and provider.get('provider_type') %}
+                        {% include 'provider_fields/' + provider.get('provider_type') + '.html' ignore missing %}
+                    {% endif %}
+                </div>
+
+                <div class="divider"></div>
+
+                <h3 class="text-lg font-semibold mb-3">General Settings</h3>
+
+                <fieldset class="fieldset mb-4">
+                    <label class="label cursor-pointer justify-start gap-3">
+                        <input type="checkbox" name="enabled" class="checkbox checkbox-primary"
+                               {% if not provider or provider.get('enabled', True) %}checked{% endif %}>
+                        Enable this provider
+                    </label>
+                </fieldset>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <fieldset class="fieldset">
+                        <label class="label" for="priority">
+                            Priority
+                        </label>
+                        <input type="number" id="priority" name="priority"
+                               value="{{ provider.get('priority', 100) if provider else 100 }}"
+                               min="0" max="1000"
+                               class="input w-full">
+                        <label class="label">
+                            Higher priority providers are preferred (0-1000)
+                        </label>
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                        <label class="label" for="timeout">
+                            Request Timeout (seconds)
+                        </label>
+                        <input type="number" id="timeout" name="timeout"
+                               value="{{ provider.get('timeout', 30) if provider else 30 }}"
+                               min="1" max="300"
+                               class="input w-full">
+                        <label class="label">
+                            Maximum time to wait for responses (1-300 seconds)
+                        </label>
+                    </fieldset>
+                </div>
+
+                <div class="divider"></div>
+
+                <h3 class="text-lg font-semibold mb-3">Model Configuration</h3>
+
+                <div id="models-list" class="space-y-4">
+                    {% if provider and provider.get('models') %}
+                        {% for model in provider.get('models', []) %}
+                        <div class="card bg-base-200 model-entry">
+                            <div class="card-body p-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <h4 class="font-medium">Model {{ loop.index }}</h4>
+                                    <button type="button" class="btn btn-ghost btn-xs text-error remove-model">Remove</button>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    <fieldset class="fieldset">
+                                        <label class="label py-1">Logical Model Name</label>
+                                        <input type="text" name="models[{{ loop.index0 }}][logical_name]"
+                                               value="{{ model.get('logical_name', '') if model is mapping else model }}" required
+                                               class="input input-sm w-full">
+                                    </fieldset>
+                                    <fieldset class="fieldset">
+                                        <label class="label py-1">Provider Model ID</label>
+                                        <input type="text" name="models[{{ loop.index0 }}][provider_model]"
+                                               value="{{ model.get('provider_model', '') if model is mapping else '' }}" required
+                                               class="input input-sm w-full">
+                                    </fieldset>
+                                    <fieldset class="fieldset">
+                                        <label class="label py-1">Tier</label>
+                                        <select name="models[{{ loop.index0 }}][tier]" required class="select select-sm w-full">
+                                            <option value="low" {% if (model.get('tier') if model is mapping else '') == 'low' %}selected{% endif %}>Low</option>
+                                            <option value="mid" {% if (model.get('tier') if model is mapping else '') == 'mid' %}selected{% endif %}>Mid</option>
+                                            <option value="high" {% if (model.get('tier') if model is mapping else '') == 'high' %}selected{% endif %}>High</option>
+                                        </select>
+                                    </fieldset>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-sm opacity-60">No models configured. Add models below.</p>
+                    {% endif %}
+                </div>
+
+                <button type="button" id="add-model" class="btn btn-outline btn-sm mt-4">Add Model</button>
+
+                <div class="divider"></div>
+
+                <div class="flex gap-2">
+                    <button type="submit" class="btn btn-primary">{% if provider %}Update{% else %}Create{% endif %} Provider</button>
+                    <a href="/admin/providers" class="btn btn-ghost">Cancel</a>
+                </div>
             </div>
-
-            <button type="button" id="add-model" class="secondary">Add Model</button>
-        </section>
-
-        <div class="button-group">
-            <button type="submit">{% if provider %}Update{% else %}Create{% endif %} Provider</button>
-            <a href="/admin/providers" role="button" class="secondary outline">Cancel</a>
-        </div>
+        </form>
     </div>
-</form>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Dynamic model addition
 let modelCount = {{ provider.get('models', []) | length if provider and provider.get('models') else 0 }};
 
 document.getElementById('add-model').addEventListener('click', function() {
     const modelsList = document.getElementById('models-list');
-    const fieldset = document.createElement('fieldset');
-    fieldset.className = 'model-entry';
-    fieldset.innerHTML = `
-        <legend>Model ${modelCount + 1}</legend>
-        <label>
-            Logical Model Name
-            <input type="text" name="models[${modelCount}][logical_name]" required>
-        </label>
-        <label>
-            Provider Model ID
-            <input type="text" name="models[${modelCount}][provider_model]" required>
-        </label>
-        <label>
-            Tier
-            <select name="models[${modelCount}][tier]" required>
-                <option value="low">Low</option>
-                <option value="mid" selected>Mid</option>
-                <option value="high">High</option>
-            </select>
-        </label>
-        <button type="button" class="remove-model secondary outline">Remove</button>
+    const card = document.createElement('div');
+    card.className = 'card bg-base-200 model-entry';
+    card.innerHTML = `
+        <div class="card-body p-4">
+            <div class="flex justify-between items-center mb-2">
+                <h4 class="font-medium">Model ${modelCount + 1}</h4>
+                <button type="button" class="btn btn-ghost btn-xs text-error remove-model">Remove</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <fieldset class="fieldset">
+                    <label class="label py-1">Logical Model Name</label>
+                    <input type="text" name="models[${modelCount}][logical_name]" required class="input input-sm w-full">
+                </fieldset>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Provider Model ID</label>
+                    <input type="text" name="models[${modelCount}][provider_model]" required class="input input-sm w-full">
+                </fieldset>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Tier</label>
+                    <select name="models[${modelCount}][tier]" required class="select select-sm w-full">
+                        <option value="low">Low</option>
+                        <option value="mid" selected>Mid</option>
+                        <option value="high">High</option>
+                    </select>
+                </fieldset>
+            </div>
+        </div>
     `;
-    modelsList.appendChild(fieldset);
+    modelsList.appendChild(card);
     modelCount++;
 
-    // Add remove handler
-    fieldset.querySelector('.remove-model').addEventListener('click', function() {
-        fieldset.remove();
+    card.querySelector('.remove-model').addEventListener('click', function() {
+        card.remove();
     });
 });
 
-// Remove model handlers for existing models
 document.querySelectorAll('.remove-model').forEach(button => {
     button.addEventListener('click', function() {
         this.closest('.model-entry').remove();
