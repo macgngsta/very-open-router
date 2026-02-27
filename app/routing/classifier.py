@@ -1,26 +1,46 @@
 """Complexity classifier for routing decisions."""
-import httpx
+
 import logging
 from typing import Tuple
 
-from app.models.canonical import CanonicalRequest
+import httpx
+
 from app.config import settings
+from app.models.canonical import CanonicalRequest
 
 logger = logging.getLogger(__name__)
 
 
 # Keywords that suggest high complexity tasks
 HIGH_COMPLEXITY_KEYWORDS = [
-    "analyze", "research", "explain in detail", "comprehensive",
-    "compare and contrast", "evaluate", "critique", "complex",
-    "sophisticated", "advanced", "in-depth", "thorough analysis"
+    "analyze",
+    "research",
+    "explain in detail",
+    "comprehensive",
+    "compare and contrast",
+    "evaluate",
+    "critique",
+    "complex",
+    "sophisticated",
+    "advanced",
+    "in-depth",
+    "thorough analysis",
 ]
 
 # Keywords that suggest low complexity tasks
 LOW_COMPLEXITY_KEYWORDS = [
-    "summarize", "list", "simple", "quick", "briefly",
-    "yes or no", "true or false", "extract", "count",
-    "translate", "rewrite", "format"
+    "summarize",
+    "list",
+    "simple",
+    "quick",
+    "briefly",
+    "yes or no",
+    "true or false",
+    "extract",
+    "count",
+    "translate",
+    "rewrite",
+    "format",
 ]
 
 
@@ -128,9 +148,7 @@ async def classify_with_ollama(request: CanonicalRequest) -> Tuple[str, float]:
 
     try:
         # Prepare classification prompt
-        conversation = "\n".join([
-            f"{msg.role}: {msg.content}" for msg in request.messages
-        ])
+        conversation = "\n".join([f"{msg.role}: {msg.content}" for msg in request.messages])
 
         prompt = f"""Classify the following conversation based on task complexity.
 Respond with ONLY one word: LOW, MID, or HIGH.
@@ -151,11 +169,8 @@ Classification:"""
                     "model": settings.classifier_model,
                     "prompt": prompt,
                     "stream": False,
-                    "options": {
-                        "temperature": 0.1,
-                        "num_predict": 10
-                    }
-                }
+                    "options": {"temperature": 0.1, "num_predict": 10},
+                },
             )
 
             if response.status_code == 200:

@@ -1,38 +1,39 @@
 """Unit tests for new features: circuit breaker TTL recovery, config deletion
 detection, and consolidated SQL helpers."""
-import pytest
+
 import asyncio
 import time
-import aiosqlite
 from unittest.mock import AsyncMock, patch
 
-from app.routing.executor import (
-    execute_single_attempt,
-    _timeout_counters,
-    _circuit_open,
-    _circuit_opened_at,
-    CIRCUIT_BREAKER_TTL_SECONDS,
+import aiosqlite
+import pytest
+
+from app.config import settings
+from app.config_manager import ConfigManager
+from app.db import (
+    _REQUEST_LOG_COLUMNS,
+    _entry_to_row,
+    get_db_connection,
+    get_metrics_db_path,
+    write_request_log,
 )
 from app.models.canonical import (
-    CanonicalRequest,
     CanonicalMessage,
+    CanonicalRequest,
     CanonicalResponse,
 )
-from app.config_manager import ConfigManager
-from app.config import settings
-from app.db import (
-    write_request_log,
-    batch_write_request_logs,
-    _entry_to_row,
-    _REQUEST_LOG_COLUMNS,
-    get_metrics_db_path,
-    get_db_connection,
+from app.routing.executor import (
+    CIRCUIT_BREAKER_TTL_SECONDS,
+    _circuit_open,
+    _circuit_opened_at,
+    _timeout_counters,
+    execute_single_attempt,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_request(request_id: str = "test-req-1") -> CanonicalRequest:
     """Build a minimal CanonicalRequest for testing."""
@@ -59,6 +60,7 @@ def _make_response(request_id: str = "test-req-1") -> CanonicalResponse:
 # ===================================================================
 # 1. Circuit Breaker TTL Recovery
 # ===================================================================
+
 
 @pytest.mark.asyncio
 class TestCircuitBreakerTTL:
@@ -88,9 +90,7 @@ class TestCircuitBreakerTTL:
         request = _make_request()
         response_obj = _make_response(request.request_id)
 
-        with patch(
-            "app.routing.router.create_adapter", new_callable=AsyncMock
-        ) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
 
             async def successful_execute(*args, **kwargs):
@@ -123,9 +123,7 @@ class TestCircuitBreakerTTL:
 
         request = _make_request()
 
-        with patch(
-            "app.routing.router.create_adapter", new_callable=AsyncMock
-        ) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
             mock_factory.return_value = mock_adapter
 
@@ -155,9 +153,7 @@ class TestCircuitBreakerTTL:
         request = _make_request()
         response_obj = _make_response(request.request_id)
 
-        with patch(
-            "app.routing.router.create_adapter", new_callable=AsyncMock
-        ) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
 
             async def successful_execute(*args, **kwargs):
@@ -196,9 +192,7 @@ class TestCircuitBreakerTTL:
 
         request = _make_request()
 
-        with patch(
-            "app.routing.router.create_adapter", new_callable=AsyncMock
-        ) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
 
             async def slow_execute(*args, **kwargs):
@@ -229,6 +223,7 @@ class TestCircuitBreakerTTL:
 # ===================================================================
 # 2. Config Manager Deletion Detection
 # ===================================================================
+
 
 @pytest.mark.asyncio
 class TestConfigDeletionDetection:
@@ -269,9 +264,7 @@ class TestConfigDeletionDetection:
 
         # Delete the provider.
         async with aiosqlite.connect(settings.database_path) as db:
-            await db.execute(
-                "DELETE FROM providers WHERE provider_id = ?", ("test-prov",)
-            )
+            await db.execute("DELETE FROM providers WHERE provider_id = ?", ("test-prov",))
             await db.commit()
 
         # Now changes should be detected (row count mismatch).
@@ -323,6 +316,7 @@ class TestConfigDeletionDetection:
 # ===================================================================
 # 3. Consolidated SQL Helpers (db.py)
 # ===================================================================
+
 
 @pytest.mark.asyncio
 class TestConsolidatedSQL:

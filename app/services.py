@@ -5,7 +5,9 @@ eliminating global state and circular imports.
 """
 
 from typing import Optional
+
 from fastapi import Request
+
 from app.config_manager import ConfigManager
 
 
@@ -73,7 +75,7 @@ def get_services_from_app(app) -> Optional[AppServices]:
     Returns:
         AppServices instance or None if not initialized
     """
-    return getattr(app.state, 'services', None)
+    return getattr(app.state, "services", None)
 
 
 def get_services(request: Request) -> AppServices:
@@ -94,9 +96,7 @@ def get_services(request: Request) -> AppServices:
     Raises:
         RuntimeError: If services not initialized in app.state
     """
-    services = getattr(request.app.state, 'services', None)
+    services = getattr(request.app.state, "services", None)
     if services is None:
-        raise RuntimeError(
-            "Services not initialized. Ensure AppServices is created in lifespan."
-        )
+        raise RuntimeError("Services not initialized. Ensure AppServices is created in lifespan.")
     return services

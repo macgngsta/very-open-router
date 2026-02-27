@@ -1,9 +1,11 @@
 """Unit tests for RequestLogQueue (batched request logging)."""
-import pytest
+
 import asyncio
+
 import aiosqlite
-from app.db import RequestLogQueue, batch_write_request_logs, init_db
-from app.config import settings
+import pytest
+
+from app.db import RequestLogQueue, batch_write_request_logs
 
 
 @pytest.mark.asyncio
@@ -24,11 +26,11 @@ class TestRequestLogQueue:
         queue = RequestLogQueue(batch_size=100, flush_interval=10.0)
 
         log_entry = {
-            'request_id': 'test-123',
-            'started_at': 1000,
-            'ended_at': 2000,
-            'ingress_protocol': 'test',
-            'status': 'success'
+            "request_id": "test-123",
+            "started_at": 1000,
+            "ended_at": 2000,
+            "ingress_protocol": "test",
+            "status": "success",
         }
 
         queue.enqueue(log_entry)
@@ -44,23 +46,27 @@ class TestRequestLogQueue:
 
         # Enqueue test entries with all required fields
         for i in range(5):
-            queue.enqueue({
-                'request_id': f'test-flush-{i}',
-                'started_at': 1000 + i,
-                'ended_at': 2000 + i,
-                'ingress_protocol': 'test',
-                'requested_model': 'test-model',
-                'status': 'success',
-                'tier': 'low',
-                'stream': False
-            })
+            queue.enqueue(
+                {
+                    "request_id": f"test-flush-{i}",
+                    "started_at": 1000 + i,
+                    "ended_at": 2000 + i,
+                    "ingress_protocol": "test",
+                    "requested_model": "test-model",
+                    "status": "success",
+                    "tier": "low",
+                    "stream": False,
+                }
+            )
 
         # Flush to database
         await queue.flush()
 
         # Verify entries were written
         async with aiosqlite.connect(test_settings.database_path) as db:
-            async with db.execute("SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'test-flush-%'") as cursor:
+            async with db.execute(
+                "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'test-flush-%'"
+            ) as cursor:
                 row = await cursor.fetchone()
                 assert row[0] == 5, "Should have written 5 entries"
 
@@ -70,14 +76,14 @@ class TestRequestLogQueue:
 
         log_entries = [
             {
-                'request_id': f'batch-test-{i}',
-                'started_at': 1000 + i,
-                'ended_at': 2000 + i,
-                'ingress_protocol': 'test',
-                'requested_model': 'test-model',
-                'status': 'success',
-                'tier': 'low',
-                'stream': False
+                "request_id": f"batch-test-{i}",
+                "started_at": 1000 + i,
+                "ended_at": 2000 + i,
+                "ingress_protocol": "test",
+                "requested_model": "test-model",
+                "status": "success",
+                "tier": "low",
+                "stream": False,
             }
             for i in range(10)
         ]
@@ -104,16 +110,18 @@ class TestRequestLogQueue:
         assert queue._writer_task is not None
 
         # Enqueue some entries with required fields
-        queue.enqueue({
-            'request_id': 'writer-test-1',
-            'started_at': 1000,
-            'ended_at': 2000,
-            'ingress_protocol': 'test',
-            'requested_model': 'test-model',
-            'status': 'success',
-            'tier': 'low',
-            'stream': False
-        })
+        queue.enqueue(
+            {
+                "request_id": "writer-test-1",
+                "started_at": 1000,
+                "ended_at": 2000,
+                "ingress_protocol": "test",
+                "requested_model": "test-model",
+                "status": "success",
+                "tier": "low",
+                "stream": False,
+            }
+        )
 
         # Wait a bit for batch to be processed
         # The writer has a 1s timeout on queue.get(), so we need at least 1.5s
@@ -141,16 +149,18 @@ class TestRequestLogQueue:
 
         # Enqueue exactly batch_size entries
         for i in range(3):
-            queue.enqueue({
-                'request_id': f'batch-size-test-{i}',
-                'started_at': 1000 + i,
-                'ended_at': 2000 + i,
-                'ingress_protocol': 'test',
-                'requested_model': 'test-model',
-                'status': 'success',
-                'tier': 'low',
-                'stream': False
-            })
+            queue.enqueue(
+                {
+                    "request_id": f"batch-size-test-{i}",
+                    "started_at": 1000 + i,
+                    "ended_at": 2000 + i,
+                    "ingress_protocol": "test",
+                    "requested_model": "test-model",
+                    "status": "success",
+                    "tier": "low",
+                    "stream": False,
+                }
+            )
 
         # Wait for batch to be processed (should happen immediately due to batch size)
         await asyncio.sleep(0.5)
@@ -174,16 +184,18 @@ class TestRequestLogQueue:
         await queue.start_writer()
 
         # Enqueue a single entry (well below batch size)
-        queue.enqueue({
-            'request_id': 'interval-test-1',
-            'started_at': 1000,
-            'ended_at': 2000,
-            'ingress_protocol': 'test',
-            'requested_model': 'test-model',
-            'status': 'success',
-            'tier': 'low',
-            'stream': False
-        })
+        queue.enqueue(
+            {
+                "request_id": "interval-test-1",
+                "started_at": 1000,
+                "ended_at": 2000,
+                "ingress_protocol": "test",
+                "requested_model": "test-model",
+                "status": "success",
+                "tier": "low",
+                "stream": False,
+            }
+        )
 
         # Wait for flush interval to pass
         # The writer has a 1s timeout on queue.get() + 0.5s flush interval
@@ -209,16 +221,18 @@ class TestRequestLogQueue:
 
         # Enqueue entries but don't wait for batch/interval
         for i in range(3):
-            queue.enqueue({
-                'request_id': f'stop-flush-test-{i}',
-                'started_at': 1000 + i,
-                'ended_at': 2000 + i,
-                'ingress_protocol': 'test',
-                'requested_model': 'test-model',
-                'status': 'success',
-                'tier': 'low',
-                'stream': False
-            })
+            queue.enqueue(
+                {
+                    "request_id": f"stop-flush-test-{i}",
+                    "started_at": 1000 + i,
+                    "ended_at": 2000 + i,
+                    "ingress_protocol": "test",
+                    "requested_model": "test-model",
+                    "status": "success",
+                    "tier": "low",
+                    "stream": False,
+                }
+            )
 
         # Stop immediately (should flush remaining entries)
         await queue.stop_writer()
@@ -262,11 +276,7 @@ class TestRequestLogQueue:
         # We can't easily test this without modifying Queue maxsize
         # So we just verify enqueue doesn't raise errors
         for i in range(10):
-            queue.enqueue({
-                'request_id': f'test-{i}',
-                'started_at': 1000,
-                'status': 'success'
-            })
+            queue.enqueue({"request_id": f"test-{i}", "started_at": 1000, "status": "success"})
 
         # Should not have raised any errors
         assert queue._queue.qsize() == 10
@@ -285,11 +295,11 @@ class TestBatchWritePerformance:
         # Generate test data
         entries = [
             {
-                'request_id': f'perf-test-{i}',
-                'started_at': 1000 + i,
-                'ended_at': 2000 + i,
-                'ingress_protocol': 'test',
-                'status': 'success'
+                "request_id": f"perf-test-{i}",
+                "started_at": 1000 + i,
+                "ended_at": 2000 + i,
+                "ingress_protocol": "test",
+                "status": "success",
             }
             for i in range(num_entries)
         ]
@@ -300,7 +310,9 @@ class TestBatchWritePerformance:
         batch_time = time.time() - start
 
         # Batch write should be reasonably fast
-        assert batch_time < 1.0, f"Batch write of {num_entries} entries took {batch_time}s (should be < 1s)"
+        assert batch_time < 1.0, (
+            f"Batch write of {num_entries} entries took {batch_time}s (should be < 1s)"
+        )
 
     async def test_large_batch_write(self, test_db):
         """Test that large batches (100+ entries) can be written."""
@@ -308,14 +320,14 @@ class TestBatchWritePerformance:
 
         entries = [
             {
-                'request_id': f'large-batch-{i}',
-                'started_at': 1000 + i,
-                'ended_at': 2000 + i,
-                'ingress_protocol': 'test',
-                'requested_model': 'test-model',
-                'status': 'success',
-                'tier': 'low',
-                'stream': False
+                "request_id": f"large-batch-{i}",
+                "started_at": 1000 + i,
+                "ended_at": 2000 + i,
+                "ingress_protocol": "test",
+                "requested_model": "test-model",
+                "status": "success",
+                "tier": "low",
+                "stream": False,
             }
             for i in range(150)
         ]

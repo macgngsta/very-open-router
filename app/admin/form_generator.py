@@ -4,17 +4,16 @@ Generates HTML form fields from provider configuration schemas.
 """
 
 import logging
-from typing import Dict, Any, Optional
 from html import escape
+from typing import Any, Dict, Optional
 
-from app.providers.registry import get_provider_schema, ConfigField
+from app.providers.registry import ConfigField, get_provider_schema
 
 logger = logging.getLogger(__name__)
 
 
 def generate_provider_form_html(
-    provider_type: str,
-    current_values: Optional[Dict[str, Any]] = None
+    provider_type: str, current_values: Optional[Dict[str, Any]] = None
 ) -> str:
     """Generate HTML form fields for a provider type.
 
@@ -42,7 +41,7 @@ def generate_provider_form_html(
     for field in schema.config_fields:
         html_parts.append(_generate_field_html(field, current_values))
 
-    html_parts.append('</div>')
+    html_parts.append("</div>")
 
     return "\n".join(html_parts)
 
@@ -60,14 +59,12 @@ def _generate_field_html(field: ConfigField, current_values: Dict[str, Any]) -> 
     current_value = current_values.get(field.name, field.default)
 
     # Start field wrapper
-    parts = [f'<div class="form-group">']
+    parts = ['<div class="form-group">']
 
     # Label
-    required_marker = ' <span class="required">*</span>' if field.required else ''
+    required_marker = ' <span class="required">*</span>' if field.required else ""
     parts.append(
-        f'<label for="config-{escape(field.name)}">'
-        f'{escape(field.label)}{required_marker}'
-        f'</label>'
+        f'<label for="config-{escape(field.name)}">{escape(field.label)}{required_marker}</label>'
     )
 
     # Input field based on type
@@ -88,50 +85,50 @@ def _generate_field_html(field: ConfigField, current_values: Dict[str, Any]) -> 
     if field.description or field.env_var_name:
         parts.append('<div class="field-help">')
         if field.description:
-            parts.append(f'<small>{escape(field.description)}</small>')
+            parts.append(f"<small>{escape(field.description)}</small>")
         if field.env_var_name:
             parts.append(
                 f'<small class="env-hint">Environment variable: '
-                f'<code>{escape(field.env_var_name)}</code></small>'
+                f"<code>{escape(field.env_var_name)}</code></small>"
             )
-        parts.append('</div>')
+        parts.append("</div>")
 
     # Close field wrapper
-    parts.append('</div>')
+    parts.append("</div>")
 
     return "\n".join(parts)
 
 
 def _generate_text_field(field: ConfigField, current_value: Any) -> str:
     """Generate text input field."""
-    value_attr = f'value="{escape(str(current_value))}"' if current_value else ''
-    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ''
-    required_attr = 'required' if field.required else ''
+    value_attr = f'value="{escape(str(current_value))}"' if current_value else ""
+    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ""
+    required_attr = "required" if field.required else ""
 
     return (
         f'<input type="text" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
-        f'{value_attr} '
-        f'{placeholder_attr} '
-        f'{required_attr} '
+        f"{value_attr} "
+        f"{placeholder_attr} "
+        f"{required_attr} "
         f'class="form-control">'
     )
 
 
 def _generate_password_field(field: ConfigField, current_value: Any) -> str:
     """Generate password input field."""
-    value_attr = f'value="{escape(str(current_value))}"' if current_value else ''
-    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ''
-    required_attr = 'required' if field.required else ''
+    value_attr = f'value="{escape(str(current_value))}"' if current_value else ""
+    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ""
+    required_attr = "required" if field.required else ""
 
     return (
         f'<input type="password" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
-        f'{value_attr} '
-        f'{placeholder_attr} '
-        f'{required_attr} '
+        f"{value_attr} "
+        f"{placeholder_attr} "
+        f"{required_attr} "
         f'class="form-control" '
         f'autocomplete="off">'
     )
@@ -139,55 +136,55 @@ def _generate_password_field(field: ConfigField, current_value: Any) -> str:
 
 def _generate_url_field(field: ConfigField, current_value: Any) -> str:
     """Generate URL input field."""
-    value_attr = f'value="{escape(str(current_value))}"' if current_value else ''
-    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ''
-    required_attr = 'required' if field.required else ''
+    value_attr = f'value="{escape(str(current_value))}"' if current_value else ""
+    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ""
+    required_attr = "required" if field.required else ""
 
     return (
         f'<input type="url" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
-        f'{value_attr} '
-        f'{placeholder_attr} '
-        f'{required_attr} '
+        f"{value_attr} "
+        f"{placeholder_attr} "
+        f"{required_attr} "
         f'class="form-control">'
     )
 
 
 def _generate_integer_field(field: ConfigField, current_value: Any) -> str:
     """Generate integer input field."""
-    value_attr = f'value="{current_value}"' if current_value is not None else ''
-    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ''
-    required_attr = 'required' if field.required else ''
-    min_attr = f'min="{field.min_value}"' if field.min_value is not None else ''
-    max_attr = f'max="{field.max_value}"' if field.max_value is not None else ''
+    value_attr = f'value="{current_value}"' if current_value is not None else ""
+    placeholder_attr = f'placeholder="{escape(field.placeholder)}"' if field.placeholder else ""
+    required_attr = "required" if field.required else ""
+    min_attr = f'min="{field.min_value}"' if field.min_value is not None else ""
+    max_attr = f'max="{field.max_value}"' if field.max_value is not None else ""
 
     return (
         f'<input type="number" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
-        f'{value_attr} '
-        f'{placeholder_attr} '
-        f'{required_attr} '
-        f'{min_attr} '
-        f'{max_attr} '
+        f"{value_attr} "
+        f"{placeholder_attr} "
+        f"{required_attr} "
+        f"{min_attr} "
+        f"{max_attr} "
         f'class="form-control">'
     )
 
 
 def _generate_boolean_field(field: ConfigField, current_value: Any) -> str:
     """Generate boolean checkbox field."""
-    checked_attr = 'checked' if current_value else ''
+    checked_attr = "checked" if current_value else ""
 
     return (
         f'<div class="checkbox-wrapper">'
         f'<input type="checkbox" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
-        f'{checked_attr} '
+        f"{checked_attr} "
         f'value="true">'
         f'<input type="hidden" name="config_{escape(field.name)}_exists" value="1">'
-        f'</div>'
+        f"</div>"
     )
 
 
@@ -196,13 +193,13 @@ def _generate_select_field(field: ConfigField, current_value: Any) -> str:
     if not field.options:
         return '<p class="error">Select field must have options</p>'
 
-    required_attr = 'required' if field.required else ''
+    required_attr = "required" if field.required else ""
 
     parts = [
-        f'<select '
+        f"<select "
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
-        f'{required_attr} '
+        f"{required_attr} "
         f'class="form-control">'
     ]
 
@@ -212,9 +209,9 @@ def _generate_select_field(field: ConfigField, current_value: Any) -> str:
 
     # Add options
     for option in field.options:
-        selected = 'selected' if option == current_value else ''
+        selected = "selected" if option == current_value else ""
         parts.append(f'<option value="{escape(option)}" {selected}>{escape(option)}</option>')
 
-    parts.append('</select>')
+    parts.append("</select>")
 
     return "\n".join(parts)

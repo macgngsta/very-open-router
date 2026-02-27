@@ -5,8 +5,6 @@ These tests verify security properties of the authentication system.
 
 import asyncio
 import os
-import time
-from typing import List
 
 
 async def test_constant_time_comparison():
@@ -36,8 +34,8 @@ async def test_constant_time_comparison():
 
 async def test_cookie_expiration():
     """Test that session cookies expire correctly."""
-    from app.admin.auth import SESSION_DURATION_HOURS
     from itsdangerous import TimestampSigner
+
     from app.config import settings
 
     print("Testing cookie expiration...")
@@ -52,12 +50,12 @@ async def test_cookie_expiration():
     # Test 1: Fresh cookie should be valid
     from app.admin.auth import verify_session_cookie
 
-    valid = await verify_session_cookie(signed.decode('utf-8'))
+    valid = await verify_session_cookie(signed.decode("utf-8"))
     print(f"  ✓ Fresh cookie is valid: {valid}")
     assert valid, "Fresh cookie should be valid"
 
     # Test 2: Cookie signature format
-    parts = signed.decode('utf-8').split('.')
+    parts = signed.decode("utf-8").split(".")
     print(f"  ✓ Cookie has signature format (parts: {len(parts)})")
     assert len(parts) >= 2, "Cookie should have timestamp signature"
 
@@ -79,7 +77,7 @@ async def test_cookie_tampering():
         ("Modified content", cookie[:-5] + "XXXXX"),
         ("Truncated", cookie[:-10]),
         ("Extended", cookie + "extra"),
-        ("Different signature", cookie.replace(cookie.split('.')[0], "tampered")),
+        ("Different signature", cookie.replace(cookie.split(".")[0], "tampered")),
         ("Empty", ""),
         ("Malformed", "not.a.valid.cookie.format"),
     ]
@@ -118,21 +116,23 @@ async def test_token_uniqueness():
     # Check length
     lengths = [len(t) for t in tokens]
     print(f"  ✓ Token length: {lengths[0]} characters (all consistent)")
-    assert all(l == lengths[0] for l in lengths), "All tokens should have same length"
+    assert all(length == lengths[0] for length in lengths), "All tokens should have same length"
     assert lengths[0] >= 40, "Tokens should be sufficiently long"
 
     # Check character set (URL-safe base64)
     valid_chars = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
     for token in tokens[:5]:  # Check first 5
         token_chars = set(token)
-        assert token_chars.issubset(valid_chars), f"Token contains invalid characters: {token_chars - valid_chars}"
+        assert token_chars.issubset(valid_chars), (
+            f"Token contains invalid characters: {token_chars - valid_chars}"
+        )
 
-    print(f"  ✓ All tokens use valid URL-safe characters\n")
+    print("  ✓ All tokens use valid URL-safe characters\n")
 
 
 async def test_cookie_settings():
     """Test that cookie settings have proper security flags."""
-    from app.admin.auth import get_cookie_settings, SESSION_COOKIE_NAME, SESSION_DURATION_HOURS
+    from app.admin.auth import SESSION_COOKIE_NAME, SESSION_DURATION_HOURS, get_cookie_settings
 
     print("Testing cookie security settings...")
 
@@ -152,14 +152,14 @@ async def test_cookie_settings():
         print(f"  {status} {check_name}: {passed}")
         assert passed, f"{check_name} check failed"
 
-    print(f"  ✓ All cookie security settings correct\n")
+    print("  ✓ All cookie security settings correct\n")
 
 
 async def test_missing_configuration():
     """Test handling of missing configuration."""
-    from app.admin.auth import verify_admin_token, create_session_cookie, MissingConfigError
-    from app.config import Settings
     from app import config
+    from app.admin.auth import MissingConfigError, create_session_cookie, verify_admin_token
+    from app.config import Settings
 
     print("Testing missing configuration handling...")
 
@@ -168,10 +168,7 @@ async def test_missing_configuration():
 
     try:
         # Test with missing ROUTER_ADMIN_TOKEN
-        config.settings = Settings(
-            router_admin_token=None,
-            router_cookie_secret="test-secret"
-        )
+        config.settings = Settings(router_admin_token=None, router_cookie_secret="test-secret")
 
         try:
             await verify_admin_token("test")
@@ -181,10 +178,7 @@ async def test_missing_configuration():
             print("  ✓ MissingConfigError raised for missing admin token")
 
         # Test with missing ROUTER_COOKIE_SECRET
-        config.settings = Settings(
-            router_admin_token="test-token",
-            router_cookie_secret=None
-        )
+        config.settings = Settings(router_admin_token="test-token", router_cookie_secret=None)
 
         try:
             await create_session_cookie()
@@ -220,8 +214,8 @@ async def test_session_isolation():
     # Each session should be independently valid
     for i, session in enumerate(sessions):
         is_valid = await verify_session_cookie(session)
-        print(f"  ✓ Session {i+1} is valid: {is_valid}")
-        assert is_valid, f"Session {i+1} should be valid"
+        print(f"  ✓ Session {i + 1} is valid: {is_valid}")
+        assert is_valid, f"Session {i + 1} should be valid"
 
     print("  ✓ Session isolation tests passed\n")
 
@@ -254,6 +248,7 @@ async def run_all_tests():
             print(f"✗ Test failed: {test_name}")
             print(f"  Error: {e}")
             import traceback
+
             traceback.print_exc()
             failed += 1
 
@@ -270,8 +265,9 @@ if __name__ == "__main__":
     os.environ["ROUTER_COOKIE_SECRET"] = "test-cookie-secret-456"
 
     # Reload settings with test values
-    from app.config import Settings
     from app import config
+    from app.config import Settings
+
     config.settings = Settings()
 
     # Run tests

@@ -57,7 +57,9 @@ class TestModelCandidateAPI:
         assert len(data["candidates"]) == 3  # All are enabled by default
 
     @pytest.mark.asyncio
-    async def test_create_candidate(self, authenticated_client, seed_providers, seed_logical_models):
+    async def test_create_candidate(
+        self, authenticated_client, seed_providers, seed_logical_models
+    ):
         """Test creating new model candidate."""
         candidate_data = {
             "logical_model": "gpt-3.5-turbo",
@@ -67,13 +69,10 @@ class TestModelCandidateAPI:
             "priority": 80,
             "enabled": True,
             "cost_per_1k_prompt_tokens": 0.0005,
-            "cost_per_1k_completion_tokens": 0.0015
+            "cost_per_1k_completion_tokens": 0.0015,
         }
 
-        response = authenticated_client.post(
-            "/admin/api/candidates",
-            json=candidate_data
-        )
+        response = authenticated_client.post("/admin/api/candidates", json=candidate_data)
 
         assert response.status_code == 200
         data = response.json()
@@ -81,7 +80,9 @@ class TestModelCandidateAPI:
         assert "message" in data
 
     @pytest.mark.asyncio
-    async def test_create_candidate_with_features(self, authenticated_client, seed_providers, seed_logical_models):
+    async def test_create_candidate_with_features(
+        self, authenticated_client, seed_providers, seed_logical_models
+    ):
         """Test creating candidate with feature flags."""
         candidate_data = {
             "logical_model": "gpt-4",
@@ -92,13 +93,10 @@ class TestModelCandidateAPI:
             "enabled": True,
             "supports_streaming": True,
             "supports_tools": True,
-            "supports_vision": True
+            "supports_vision": True,
         }
 
-        response = authenticated_client.post(
-            "/admin/api/candidates",
-            json=candidate_data
-        )
+        response = authenticated_client.post("/admin/api/candidates", json=candidate_data)
 
         assert response.status_code == 200
 
@@ -110,14 +108,10 @@ class TestModelCandidateAPI:
         candidates = list_response.json()["candidates"]
         candidate_id = candidates[0]["id"]
 
-        update_data = {
-            "priority": 120,
-            "cost_per_1k_prompt_tokens": 0.012
-        }
+        update_data = {"priority": 120, "cost_per_1k_prompt_tokens": 0.012}
 
         response = authenticated_client.put(
-            f"/admin/api/candidates/{candidate_id}",
-            json=update_data
+            f"/admin/api/candidates/{candidate_id}", json=update_data
         )
 
         assert response.status_code == 200
@@ -132,13 +126,10 @@ class TestModelCandidateAPI:
         candidates = list_response.json()["candidates"]
         candidate_id = candidates[0]["id"]
 
-        update_data = {
-            "tier": "ultra"
-        }
+        update_data = {"tier": "ultra"}
 
         response = authenticated_client.put(
-            f"/admin/api/candidates/{candidate_id}",
-            json=update_data
+            f"/admin/api/candidates/{candidate_id}", json=update_data
         )
 
         assert response.status_code == 200
@@ -147,7 +138,9 @@ class TestModelCandidateAPI:
     async def test_delete_candidate(self, authenticated_client, seed_candidates):
         """Test deleting candidate."""
         # Get candidate ID
-        list_response = authenticated_client.get("/admin/api/candidates?logical_model=gpt-3.5-turbo")
+        list_response = authenticated_client.get(
+            "/admin/api/candidates?logical_model=gpt-3.5-turbo"
+        )
         candidates = list_response.json()["candidates"]
         candidate_id = candidates[0]["id"]
 
@@ -158,7 +151,9 @@ class TestModelCandidateAPI:
         assert data["candidate_id"] == candidate_id
 
         # Verify deletion
-        list_response2 = authenticated_client.get("/admin/api/candidates?logical_model=gpt-3.5-turbo")
+        list_response2 = authenticated_client.get(
+            "/admin/api/candidates?logical_model=gpt-3.5-turbo"
+        )
         assert len(list_response2.json()["candidates"]) == 0
 
     def test_delete_nonexistent_candidate(self, authenticated_client):
@@ -174,10 +169,7 @@ class TestModelCandidateAPI:
             # Missing provider_id, provider_model_id, tier
         }
 
-        response = authenticated_client.post(
-            "/admin/api/candidates",
-            json=candidate_data
-        )
+        response = authenticated_client.post("/admin/api/candidates", json=candidate_data)
 
         assert response.status_code == 422  # Validation error
 
@@ -240,7 +232,9 @@ class TestCandidateTableRows:
     @pytest.mark.asyncio
     async def test_table_rows_with_provider_filter(self, authenticated_client, seed_candidates):
         """Test table rows endpoint respects provider filter."""
-        response = authenticated_client.get("/admin/api/candidates/table-rows?provider_id=openai-test")
+        response = authenticated_client.get(
+            "/admin/api/candidates/table-rows?provider_id=openai-test"
+        )
 
         assert response.status_code == 200
         html = response.text
@@ -251,7 +245,9 @@ class TestCandidateTableRows:
     @pytest.mark.asyncio
     async def test_table_rows_empty_result(self, authenticated_client, seed_candidates):
         """Test table rows with filter that matches no candidates."""
-        response = authenticated_client.get("/admin/api/candidates/table-rows?logical_model=nonexistent")
+        response = authenticated_client.get(
+            "/admin/api/candidates/table-rows?logical_model=nonexistent"
+        )
 
         assert response.status_code == 200
         assert "text/html" in response.headers.get("content-type", "")

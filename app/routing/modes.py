@@ -1,6 +1,8 @@
 """Routing mode detection and selection for v0.2."""
+
 import logging
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
+
 from app.models.canonical import CanonicalRequest
 
 logger = logging.getLogger(__name__)
@@ -8,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 class RoutingMode:
     """Routing mode enumeration."""
+
     PASSTHROUGH = "passthrough"
     FAILOVER = "failover"
     SMART = "smart"
@@ -19,8 +22,7 @@ class RoutingMode:
 
 
 async def determine_routing_mode(
-    request: CanonicalRequest,
-    settings_snapshot: Dict[str, Any]
+    request: CanonicalRequest, settings_snapshot: Dict[str, Any]
 ) -> str:
     """
     Determine which routing mode to use for this request.
@@ -38,7 +40,7 @@ async def determine_routing_mode(
         Routing mode string: "passthrough", "failover", or "smart"
     """
     # 1. Check for per-request override (admin-only, for debugging)
-    if hasattr(request, 'forced_mode') and request.forced_mode:
+    if hasattr(request, "forced_mode") and request.forced_mode:
         mode = request.forced_mode.lower()
         if RoutingMode.is_valid(mode):
             logger.info(f"Using forced routing mode from request: {mode}")
@@ -65,8 +67,7 @@ async def determine_routing_mode(
 
 
 async def get_default_logical_model(
-    ingress_protocol: str,
-    settings_snapshot: Dict[str, Any]
+    ingress_protocol: str, settings_snapshot: Dict[str, Any]
 ) -> str:
     """
     Get the default logical model for an ingress protocol.
@@ -92,8 +93,7 @@ async def get_default_logical_model(
 
 
 async def get_passthrough_provider(
-    ingress_protocol: str,
-    settings_snapshot: Dict[str, Any]
+    ingress_protocol: str, settings_snapshot: Dict[str, Any]
 ) -> Optional[str]:
     """
     Get the pass-through provider for an ingress protocol.
@@ -118,9 +118,7 @@ async def get_passthrough_provider(
 
 
 async def map_passthrough_model(
-    ingress_protocol: str,
-    requested_model: str,
-    settings_snapshot: Dict[str, Any]
+    ingress_protocol: str, requested_model: str, settings_snapshot: Dict[str, Any]
 ) -> str:
     """
     Map a requested model name to upstream model name (pass-through mode).

@@ -2,12 +2,14 @@
 """Create a test API key for E2E testing."""
 
 import asyncio
-import aiosqlite
 import hashlib
 import secrets
 import time
 
+import aiosqlite
+
 DB_PATH = "./data/router.sqlite"
+
 
 async def create_test_key():
     """Create a test API key."""
@@ -24,25 +26,28 @@ async def create_test_key():
 
     async with aiosqlite.connect(DB_PATH) as db:
         # Insert the API key
-        await db.execute("""
+        await db.execute(
+            """
             INSERT INTO api_keys (
                 key_prefix, hashed_key, name,
                 enabled, quota_usd, used_usd,
                 created_at, updated_at
             ) VALUES (?, ?, ?, 1, NULL, 0, ?, ?)
-        """, (key_prefix, hashed_key, "E2E Test Key", now, now))
+        """,
+            (key_prefix, hashed_key, "E2E Test Key", now, now),
+        )
 
         await db.commit()
 
         print("✓ Test API key created successfully!")
         print()
-        print("="*80)
+        print("=" * 80)
         print("API KEY (save this - it won't be shown again):")
-        print("="*80)
+        print("=" * 80)
         print()
         print(f"  {raw_key}")
         print()
-        print("="*80)
+        print("=" * 80)
         print()
         print("Add this to your test script or use it with curl:")
         print()
@@ -54,6 +59,7 @@ async def create_test_key():
         print()
         print(f"  echo 'TEST_API_KEY={raw_key}' > .env.test")
         print()
+
 
 async def main():
     """Main function."""
@@ -67,6 +73,7 @@ async def main():
         sys.exit(1)
 
     await create_test_key()
+
 
 if __name__ == "__main__":
     asyncio.run(main())

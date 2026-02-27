@@ -1,28 +1,32 @@
 """Main FastAPI application for Very Open Router."""
+
 import asyncio
 import logging
 import random
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app import __version__
-from app.config import settings
-from app.db import init_db, write_health, batch_write_health, get_latest_states, get_request_log_queue
-from app.health import check_all
-from app.api.openai_routes import router as openai_router
 from app.api.anthropic_routes import router as anthropic_router
+from app.api.openai_routes import router as openai_router
+from app.config import settings
 from app.config_manager import ConfigManager
-from app.services import AppServices
+from app.db import (
+    batch_write_health,
+    get_latest_states,
+    get_request_log_queue,
+    init_db,
+)
+from app.health import check_all
 from app.providers.client_manager import ProviderClientManager
+from app.services import AppServices
 
 # Configure logging
 logging.basicConfig(
     level=getattr(logging, settings.log_level.upper()),
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
 
@@ -50,7 +54,7 @@ async def health_loop(config_manager: ConfigManager):
             await batch_write_health(results)
 
             # Log summary
-            healthy = sum(1 for r in results.values() if r['ok'])
+            healthy = sum(1 for r in results.values() if r["ok"])
             logger.debug(f"Health check completed: {healthy}/{len(results)} providers healthy")
 
         except Exception as e:
@@ -65,6 +69,7 @@ async def health_loop(config_manager: ConfigManager):
 async def cleanup_loop():
     """Background task that periodically cleans up old logs."""
     from app.cleanup import cleanup_old_logs
+
     logger.info("Starting cleanup loop")
 
     # Wait 1 minute after startup before first cleanup
@@ -75,9 +80,11 @@ async def cleanup_loop():
             # Run cleanup (will only execute once per day)
             result = await cleanup_old_logs(force=False)
 
-            if not result.get('skipped'):
-                logger.info(f"Log cleanup completed: deleted {result.get('request_logs_deleted', 0)} "
-                           f"request logs, {result.get('health_checks_deleted', 0)} health checks")
+            if not result.get("skipped"):
+                logger.info(
+                    f"Log cleanup completed: deleted {result.get('request_logs_deleted', 0)} "
+                    f"request logs, {result.get('health_checks_deleted', 0)} health checks"
+                )
 
         except Exception as e:
             logger.error(f"Error in cleanup loop: {e}", exc_info=True)
@@ -94,6 +101,7 @@ async def lifespan(app: FastAPI):
 
     # Discover and load all provider plugins
     from app.providers.loader import discover_and_load_providers
+
     discover_and_load_providers()
     logger.info("Provider plugins loaded")
 
@@ -107,6 +115,7 @@ async def lifespan(app: FastAPI):
 
     # Auto-initialize provider records
     from app.providers.db_init import auto_initialize_providers
+
     await auto_initialize_providers(settings.database_path)
     logger.info("Provider records initialized")
 
@@ -182,7 +191,7 @@ app = FastAPI(
     title="Very Open Router",
     description="Intelligent routing for multiple LLM providers",
     version=__version__,
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 # Register API routes
@@ -200,6 +209,7 @@ if settings.router_admin_token:
 
     # Mount static files for admin console
     import os
+
     static_dir = os.path.join(os.path.dirname(__file__), "admin", "static")
     if os.path.exists(static_dir):
         app.mount("/admin/static", StaticFiles(directory=static_dir), name="admin_static")
@@ -233,6 +243,6 @@ async def root():
             "openai_models": "/v1/models",
             "anthropic_messages": "/v1/messages",
             "anthropic_count_tokens": "/v1/messages/count_tokens",
-            "anthropic_models": "/v1/models"
-        }
+            "anthropic_models": "/v1/models",
+        },
     }

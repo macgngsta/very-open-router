@@ -1,10 +1,12 @@
 """Migration manager for database schema changes."""
-import logging
-import aiosqlite
-from pathlib import Path
-from typing import List, Dict, Any
+
 import importlib.util
+import logging
 import sys
+from pathlib import Path
+from typing import List
+
+import aiosqlite
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +39,7 @@ class MigrationManager:
     async def init_migration_table(self):
         """Create the migration tracking table."""
         from app.db import get_db_connection
+
         async with get_db_connection(self.db_path) as db:
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -50,6 +53,7 @@ class MigrationManager:
     async def get_applied_migrations(self) -> List[int]:
         """Get list of applied migration versions."""
         from app.db import get_db_connection
+
         async with get_db_connection(self.db_path) as db:
             cursor = await db.execute("""
                 SELECT version FROM schema_migrations ORDER BY version
@@ -77,8 +81,8 @@ class MigrationManager:
 
             try:
                 # Extract version from filename
-                version_str = path.stem.split('_')[0]
-                version = int(version_str)
+                version_str = path.stem.split("_")[0]
+                int(version_str)
 
                 # Import the module
                 spec = importlib.util.spec_from_file_location(path.stem, path)
@@ -87,7 +91,7 @@ class MigrationManager:
                 spec.loader.exec_module(module)
 
                 # Get the migration class (should be named 'migration')
-                if hasattr(module, 'migration'):
+                if hasattr(module, "migration"):
                     migration = module.migration
                     migrations.append(migration)
                     logger.debug(f"Discovered migration: {migration.version} - {migration.name}")
@@ -106,16 +110,20 @@ class MigrationManager:
         logger.info(f"Applying migration {migration.version}: {migration.name}")
 
         from app.db import get_db_connection
+
         async with get_db_connection(self.db_path) as db:
             try:
                 # Apply the migration
                 await migration.up(db)
 
                 # Record that it was applied
-                await db.execute("""
+                await db.execute(
+                    """
                     INSERT INTO schema_migrations (version, name, applied_at)
                     VALUES (?, ?, ?)
-                """, (migration.version, migration.name, int(time.time() * 1000)))
+                """,
+                    (migration.version, migration.name, int(time.time() * 1000)),
+                )
 
                 await db.commit()
                 logger.info(f"Successfully applied migration {migration.version}")

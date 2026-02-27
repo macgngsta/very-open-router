@@ -1,18 +1,20 @@
 """Anthropic provider adapter."""
-import httpx
+
 import json
 from typing import AsyncGenerator
 
-from app.providers.base import ProviderAdapter
-from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
+import httpx
+
+from app.exceptions import NetworkError, classify_http_error
+from app.models.anthropic import Message, MessageRequest, ToolDefinition
 from app.models.canonical import (
-    CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
-    CanonicalUsage
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalStreamChunk,
+    CanonicalUsage,
 )
-from app.models.anthropic import (
-    MessageRequest, Message, ContentBlock, ToolDefinition
-)
-from app.exceptions import classify_http_error, NetworkError
+from app.providers.base import ProviderAdapter
+from app.providers.registry import ConfigField, ProviderConfigSchema, register_provider
 
 
 @register_provider("anthropic")
@@ -22,7 +24,7 @@ class AnthropicAdapter(ProviderAdapter):
     def __init__(self, provider_id: str, model_id: str, api_key: str, base_url: str):
         super().__init__(provider_id, model_id)
         self.api_key = api_key
-        self.base_url = base_url.rstrip('/')
+        self.base_url = base_url.rstrip("/")
 
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
@@ -44,7 +46,7 @@ class AnthropicAdapter(ProviderAdapter):
                     required=True,
                     placeholder="sk-ant-...",
                     env_var_name="ANTHROPIC_API_KEY",
-                    sensitive=True
+                    sensitive=True,
                 ),
                 ConfigField(
                     name="base_url",
@@ -53,9 +55,9 @@ class AnthropicAdapter(ProviderAdapter):
                     description="API base URL (leave default for standard Anthropic API)",
                     required=False,
                     default="https://api.anthropic.com",
-                    env_var_name="ANTHROPIC_BASE_URL"
-                )
-            ]
+                    env_var_name="ANTHROPIC_BASE_URL",
+                ),
+            ],
         )
 
     def _canonical_to_anthropic(self, request: CanonicalRequest) -> MessageRequest:
@@ -65,19 +67,14 @@ class AnthropicAdapter(ProviderAdapter):
         for msg in request.messages:
             # Anthropic doesn't support system role in messages array
             if msg.role != "system":
-                messages.append(Message(
-                    role=msg.role,
-                    content=msg.content
-                ))
+                messages.append(Message(role=msg.role, content=msg.content))
 
         # Convert tools if present
         tools = None
         if request.tools:
             tools = [
                 ToolDefinition(
-                    name=tool.name,
-                    description=tool.description,
-                    input_schema=tool.parameters
+                    name=tool.name, description=tool.description, input_schema=tool.parameters
                 )
                 for tool in request.tools
             ]
@@ -91,7 +88,7 @@ class AnthropicAdapter(ProviderAdapter):
             top_p=request.top_p,
             stop_sequences=request.stop_sequences,
             stream=request.stream,
-            tools=tools
+            tools=tools,
         )
 
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:
@@ -107,30 +104,30 @@ class AnthropicAdapter(ProviderAdapter):
                 headers={
                     "x-api-key": self.api_key,
                     "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
                 },
                 json=anthropic_request.model_dump(exclude_none=True),
-                timeout=self.timeout
+                timeout=self.timeout,
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to Anthropic API: {str(e)}",
                 details={"exception": type(e).__name__},
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
         if response.status_code != 200:
             # Parse error response
             try:
                 error_body = response.json()
-            except:
+            except Exception:
                 error_body = {"message": response.text}
 
             # Use typed exception
             raise classify_http_error(
                 status_code=response.status_code,
                 response_body=error_body,
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
         data = response.json()
@@ -148,7 +145,7 @@ class AnthropicAdapter(ProviderAdapter):
             usage = CanonicalUsage(
                 prompt_tokens=data["usage"]["input_tokens"],
                 completion_tokens=data["usage"]["output_tokens"],
-                total_tokens=data["usage"]["input_tokens"] + data["usage"]["output_tokens"]
+                total_tokens=data["usage"]["input_tokens"] + data["usage"]["output_tokens"],
             )
 
         return CanonicalResponse(
@@ -158,7 +155,7 @@ class AnthropicAdapter(ProviderAdapter):
             provider_id=self.provider_id,
             tier="unknown",  # Will be set by router
             finish_reason=data.get("stop_reason"),
-            usage=usage
+            usage=usage,
         )
 
     async def execute_stream(
@@ -178,24 +175,24 @@ class AnthropicAdapter(ProviderAdapter):
                 headers={
                     "x-api-key": self.api_key,
                     "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
                 },
                 json=anthropic_request.model_dump(exclude_none=True),
-                timeout=self.timeout
+                timeout=self.timeout,
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
                     # Parse error response
                     try:
                         error_body = json.loads(error_text.decode())
-                    except:
+                    except Exception:
                         error_body = {"message": error_text.decode()}
 
                     # Use typed exception
                     raise classify_http_error(
                         status_code=response.status_code,
                         response_body=error_body,
-                        provider_id=self.provider_id
+                        provider_id=self.provider_id,
                     )
 
                 async for line in response.aiter_lines():
@@ -219,7 +216,7 @@ class AnthropicAdapter(ProviderAdapter):
                                     yield CanonicalStreamChunk(
                                         request_id=request.request_id,
                                         delta=delta["text"],
-                                        finish_reason=None
+                                        finish_reason=None,
                                     )
 
                             # Handle message_delta events (final metadata)
@@ -234,7 +231,8 @@ class AnthropicAdapter(ProviderAdapter):
                                     usage = CanonicalUsage(
                                         prompt_tokens=usage_data.get("input_tokens", 0),
                                         completion_tokens=usage_data.get("output_tokens", 0),
-                                        total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
+                                        total_tokens=usage_data.get("input_tokens", 0)
+                                        + usage_data.get("output_tokens", 0),
                                     )
 
                                 if finish_reason or usage:
@@ -242,7 +240,7 @@ class AnthropicAdapter(ProviderAdapter):
                                         request_id=request.request_id,
                                         delta="",
                                         finish_reason=finish_reason,
-                                        usage=usage
+                                        usage=usage,
                                     )
 
                         except json.JSONDecodeError:
@@ -251,5 +249,5 @@ class AnthropicAdapter(ProviderAdapter):
             raise NetworkError(
                 message=f"Failed to connect to Anthropic API: {str(e)}",
                 details={"exception": type(e).__name__},
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )

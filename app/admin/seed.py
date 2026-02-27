@@ -1,8 +1,8 @@
 """Database seeding and migration functions for LLM Gateway."""
+
+import json
 import logging
 import time
-import json
-from typing import Dict, Any, Optional
 
 from app.config import settings
 from app.db import get_db_connection
@@ -28,109 +28,95 @@ async def seed_default_settings():
     default_settings = {
         "routing.weights": {
             "value": {"cost": 0.4, "latency": 0.3, "error_rate": 0.2, "health": 0.1},
-            "description": "Weights for routing score calculation (cost, latency, error_rate, health)"
+            "description": "Weights for routing score calculation (cost, latency, error_rate, health)",
         },
         "health.interval_seconds": {
             "value": 1.0,
-            "description": "Interval in seconds between health checks"
+            "description": "Interval in seconds between health checks",
         },
         "health.timeout_ms": {
             "value": 600,
-            "description": "Timeout in milliseconds for health check requests"
+            "description": "Timeout in milliseconds for health check requests",
         },
         "classifier.enabled": {
             "value": True,
-            "description": "Enable/disable request classification for tier selection"
+            "description": "Enable/disable request classification for tier selection",
         },
         "classifier.ollama_model": {
             "value": "llama3.2:latest",
-            "description": "Ollama model to use for request classification"
+            "description": "Ollama model to use for request classification",
         },
         "classifier.timeout_ms": {
             "value": 5000,
-            "description": "Timeout in milliseconds for classifier requests"
+            "description": "Timeout in milliseconds for classifier requests",
         },
         "classifier.fallback_tier": {
             "value": "mid",
-            "description": "Fallback tier when classification fails or is disabled"
+            "description": "Fallback tier when classification fails or is disabled",
         },
         # v0.2: Routing mode settings
         "routing.mode.global": {
             "value": "smart",
-            "description": "Global routing mode: passthrough, failover, or smart"
+            "description": "Global routing mode: passthrough, failover, or smart",
         },
         "routing.mode.by_ingress": {
-            "value": {
-                "openai_chat": "smart",
-                "anthropic_messages": "smart"
-            },
-            "description": "Routing mode per ingress protocol"
+            "value": {"openai_chat": "smart", "anthropic_messages": "smart"},
+            "description": "Routing mode per ingress protocol",
         },
         "routing.default_logical_model.by_ingress": {
-            "value": {
-                "openai_chat": "auto",
-                "anthropic_messages": "auto"
-            },
-            "description": "Default logical model per ingress protocol"
+            "value": {"openai_chat": "auto", "anthropic_messages": "auto"},
+            "description": "Default logical model per ingress protocol",
         },
         "routing.passthrough.provider_by_ingress": {
-            "value": {
-                "openai_chat": "openai",
-                "anthropic_messages": "anthropic"
-            },
-            "description": "Pass-through provider per ingress protocol"
+            "value": {"openai_chat": "openai", "anthropic_messages": "anthropic"},
+            "description": "Pass-through provider per ingress protocol",
         },
         "routing.passthrough.model_map.by_ingress": {
-            "value": {
-                "anthropic_messages": {},
-                "openai_chat": {}
-            },
-            "description": "Optional model name mapping for pass-through mode"
+            "value": {"anthropic_messages": {}, "openai_chat": {}},
+            "description": "Optional model name mapping for pass-through mode",
         },
         "routing.failover.retryable_status_codes": {
             "value": [429, 500, 502, 503, 504],
-            "description": "HTTP status codes that trigger failover retry"
+            "description": "HTTP status codes that trigger failover retry",
         },
         "routing.failover.non_retryable_status_codes": {
             "value": [400, 401, 403, 404, 422],
-            "description": "HTTP status codes that stop failover immediately"
+            "description": "HTTP status codes that stop failover immediately",
         },
         "routing.failover.per_attempt_timeout_ms": {
             "value": 120000,
-            "description": "Timeout per attempt in failover mode (milliseconds)"
+            "description": "Timeout per attempt in failover mode (milliseconds)",
         },
         "routing.failover.max_attempts": {
             "value": 0,
-            "description": "Maximum failover attempts (0 = no limit, use chain length)"
+            "description": "Maximum failover attempts (0 = no limit, use chain length)",
         },
         "routing.smart.weights": {
             "value": {"cost": 0.5, "latency": 0.3, "error": 0.2},
-            "description": "Weights for smart routing score calculation"
+            "description": "Weights for smart routing score calculation",
         },
         "routing.smart.tier_fallback_order": {
             "value": ["local", "mid", "premium"],
-            "description": "Tier fallback order for smart routing"
+            "description": "Tier fallback order for smart routing",
         },
         "routing.smart.classifier_enabled": {
             "value": True,
-            "description": "Enable classifier for smart routing tier selection"
+            "description": "Enable classifier for smart routing tier selection",
         },
         "routing.smart.classifier_timeout_ms": {
             "value": 400,
-            "description": "Classifier timeout for smart routing (milliseconds)"
+            "description": "Classifier timeout for smart routing (milliseconds)",
         },
         "routing.smart.fallback_tier_when_classifier_down": {
             "value": "mid",
-            "description": "Fallback tier when classifier is unavailable"
-        }
+            "description": "Fallback tier when classifier is unavailable",
+        },
     }
 
     async with get_db_connection(settings.database_path) as db:
         for key, config in default_settings.items():
             # Check if setting already exists
-            async with db.execute(
-                "SELECT key FROM app_settings WHERE key = ?", (key,)
-            ) as cursor:
+            async with db.execute("SELECT key FROM app_settings WHERE key = ?", (key,)) as cursor:
                 existing = await cursor.fetchone()
 
             if existing:
@@ -159,11 +145,14 @@ async def seed_default_settings():
 
             updated_at = int(time.time() * 1000)
 
-            await db.execute("""
+            await db.execute(
+                """
                 INSERT INTO app_settings
                 (key, value, value_type, description, updated_at, updated_by)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (key, value_str, value_type, description, updated_at, "system"))
+            """,
+                (key, value_str, value_type, description, updated_at, "system"),
+            )
 
             logger.info(f"Created default setting: {key}")
 
@@ -243,8 +232,8 @@ async def migrate_model_registry():
                 "api_key_env": None,
                 "region": settings.aws_region,
                 "enabled": (
-                    settings.aws_access_key_id is not None and
-                    settings.aws_secret_access_key is not None
+                    settings.aws_access_key_id is not None
+                    and settings.aws_secret_access_key is not None
                 ),
             },
             {
@@ -261,7 +250,7 @@ async def migrate_model_registry():
             # Check if provider already exists
             async with db.execute(
                 "SELECT provider_id FROM providers WHERE provider_id = ?",
-                (provider_config["provider_id"],)
+                (provider_config["provider_id"],),
             ) as cursor:
                 existing = await cursor.fetchone()
 
@@ -269,29 +258,32 @@ async def migrate_model_registry():
                 logger.debug(f"Provider {provider_config['provider_id']} already exists, skipping")
                 continue
 
-            await db.execute("""
+            await db.execute(
+                """
                 INSERT INTO providers (
                     provider_id, provider_type, display_name, base_url, api_key_env,
                     region, enabled, priority, max_retries, timeout_seconds,
                     rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                provider_config["provider_id"],
-                provider_config["provider_type"],
-                provider_config["display_name"],
-                provider_config.get("base_url"),
-                provider_config.get("api_key_env"),
-                provider_config.get("region"),
-                int(provider_config["enabled"]),
-                100,  # default priority
-                3,    # max_retries
-                30,   # timeout_seconds
-                None, # rate_limit_rpm
-                None, # rate_limit_tpm
-                None, # metadata
-                now,
-                now
-            ))
+            """,
+                (
+                    provider_config["provider_id"],
+                    provider_config["provider_type"],
+                    provider_config["display_name"],
+                    provider_config.get("base_url"),
+                    provider_config.get("api_key_env"),
+                    provider_config.get("region"),
+                    int(provider_config["enabled"]),
+                    100,  # default priority
+                    3,  # max_retries
+                    30,  # timeout_seconds
+                    None,  # rate_limit_rpm
+                    None,  # rate_limit_tpm
+                    None,  # metadata
+                    now,
+                    now,
+                ),
+            )
 
             logger.info(f"Created provider: {provider_config['provider_id']}")
 
@@ -314,10 +306,13 @@ async def migrate_model_registry():
                 logical_model = logical_model_mappings.get(tier, "mid")
 
                 # Check if candidate already exists
-                async with db.execute("""
+                async with db.execute(
+                    """
                     SELECT id FROM model_candidates
                     WHERE logical_model = ? AND provider_id = ? AND provider_model_id = ?
-                """, (logical_model, provider_id, model_id)) as cursor:
+                """,
+                    (logical_model, provider_id, model_id),
+                ) as cursor:
                     existing = await cursor.fetchone()
 
                 if existing:
@@ -328,30 +323,33 @@ async def migrate_model_registry():
 
                 # Note: Using same cost for both prompt and completion tokens
                 # This is a simplification; real-world pricing often differs
-                await db.execute("""
+                await db.execute(
+                    """
                     INSERT INTO model_candidates (
                         logical_model, provider_id, provider_model_id, tier, priority,
                         enabled, cost_per_1k_prompt_tokens, cost_per_1k_completion_tokens,
                         max_tokens, supports_streaming, supports_tools, supports_vision,
                         metadata, created_at, updated_at
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    logical_model,
-                    provider_id,
-                    model_id,
-                    tier,
-                    100,  # priority
-                    1,    # enabled
-                    cost_per_1k,  # cost_per_1k_prompt_tokens
-                    cost_per_1k,  # cost_per_1k_completion_tokens
-                    None, # max_tokens (provider-specific)
-                    1,    # supports_streaming
-                    0,    # supports_tools
-                    0,    # supports_vision
-                    None, # metadata
-                    now,
-                    now
-                ))
+                """,
+                    (
+                        logical_model,
+                        provider_id,
+                        model_id,
+                        tier,
+                        100,  # priority
+                        1,  # enabled
+                        cost_per_1k,  # cost_per_1k_prompt_tokens
+                        cost_per_1k,  # cost_per_1k_completion_tokens
+                        None,  # max_tokens (provider-specific)
+                        1,  # supports_streaming
+                        0,  # supports_tools
+                        0,  # supports_vision
+                        None,  # metadata
+                        now,
+                        now,
+                    ),
+                )
 
                 logger.info(f"Created candidate: {logical_model}/{provider_id}/{model_id}")
 
@@ -378,29 +376,29 @@ async def create_default_logical_models():
             "display_name": "Auto",
             "description": "Automatically select best model based on request complexity",
             "tier": "mid",  # Default tier for auto; actual tier determined by classification
-            "enabled": True
+            "enabled": True,
         },
         {
             "model_name": "low",
             "display_name": "Low Cost",
             "description": "Low-cost models for simple tasks",
             "tier": "low",
-            "enabled": True
+            "enabled": True,
         },
         {
             "model_name": "mid",
             "display_name": "Mid-Tier",
             "description": "Mid-tier models balancing cost and performance",
             "tier": "mid",
-            "enabled": True
+            "enabled": True,
         },
         {
             "model_name": "high",
             "display_name": "High Performance",
             "description": "High-performance models for complex tasks",
             "tier": "high",
-            "enabled": True
-        }
+            "enabled": True,
+        },
     ]
 
     now = int(time.time() * 1000)
@@ -409,8 +407,7 @@ async def create_default_logical_models():
         for model in logical_models:
             # Check if logical model already exists
             async with db.execute(
-                "SELECT model_name FROM logical_models WHERE model_name = ?",
-                (model["model_name"],)
+                "SELECT model_name FROM logical_models WHERE model_name = ?", (model["model_name"],)
             ) as cursor:
                 existing = await cursor.fetchone()
 
@@ -418,20 +415,23 @@ async def create_default_logical_models():
                 logger.debug(f"Logical model {model['model_name']} already exists, skipping")
                 continue
 
-            await db.execute("""
+            await db.execute(
+                """
                 INSERT INTO logical_models (
                     model_name, display_name, description, tier, enabled,
                     created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
-                model["model_name"],
-                model["display_name"],
-                model["description"],
-                model["tier"],
-                int(model["enabled"]),
-                now,
-                now
-            ))
+            """,
+                (
+                    model["model_name"],
+                    model["display_name"],
+                    model["description"],
+                    model["tier"],
+                    int(model["enabled"]),
+                    now,
+                    now,
+                ),
+            )
 
             logger.info(f"Created logical model: {model['model_name']}")
 

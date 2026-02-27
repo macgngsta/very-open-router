@@ -1,21 +1,23 @@
 """Integration tests for v0.2 routing system."""
 
-import pytest
 import json
+
 import aiosqlite
-from app.config import settings
-from app.routing.modes import determine_routing_mode, RoutingMode
-from app.routing.smart_routing import route_smart
+import pytest
+
+from app.db import get_request_log_queue, write_request_log
+from app.models.canonical import CanonicalMessage, CanonicalRequest
 from app.routing.failover import route_failover
+from app.routing.modes import RoutingMode, determine_routing_mode
 from app.routing.passthrough import route_passthrough
-from app.models.canonical import CanonicalRequest, CanonicalMessage
-from app.db import write_request_log, get_recent_requests, get_request_log_queue
+from app.routing.smart_routing import route_smart
 
 
 @pytest.fixture
 async def clean_request_log():
     """Clean request_log table before tests to avoid UNIQUE constraint errors."""
     from app.db import get_metrics_db_path
+
     async with aiosqlite.connect(get_metrics_db_path()) as db:
         await db.execute("DELETE FROM request_log")
         await db.commit()
@@ -29,16 +31,14 @@ async def clean_request_log():
 class TestRoutingIntegration:
     """End-to-end integration tests for v0.2 routing."""
 
-    async def test_smart_routing_end_to_end(
-        self, test_db, mock_config_snapshot, clean_request_log
-    ):
+    async def test_smart_routing_end_to_end(self, test_db, mock_config_snapshot, clean_request_log):
         """Test complete smart routing flow with database logging."""
         request = CanonicalRequest(
             request_id="test-integration-1",
             ingress_protocol="openai_chat",
             model="low",
             messages=[CanonicalMessage(role="user", content="Test smart routing")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {
@@ -48,13 +48,10 @@ class TestRoutingIntegration:
             "routing.smart.classifier_enabled": False,
             "routing.smart.weights": {"cost": 0.5, "latency": 0.3, "error": 0.2},
             "routing.smart.fallback_tier_when_classifier_down": "mid",
-            "routing.smart.tier_fallback_order": ["local", "mid", "premium"]
+            "routing.smart.tier_fallback_order": ["local", "mid", "premium"],
         }
 
-        health_states = {
-            "openai-test": {"ok": True},
-            "anthropic-test": {"ok": True}
-        }
+        health_states = {"openai-test": {"ok": True}, "anthropic-test": {"ok": True}}
 
         # Step 1: Determine mode
         mode = await determine_routing_mode(request, settings_snapshot)
@@ -69,33 +66,35 @@ class TestRoutingIntegration:
         assert len(candidates) > 0
 
         # Step 3: Log request
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": 1000000,
-            "ended_at": 1001000,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": candidates[0][0],
-            "routed_model_id": candidates[0][1],
-            "tier": logical_model,
-            "stream": False,
-            "status": "success",
-            # v0.2 fields
-            "routing_mode": "smart",
-            "logical_model": logical_model,
-            "final_provider_id": candidates[0][0],
-            "final_provider_model_id": candidates[0][1],
-            "attempt_count": 1,
-            "classification_json": json.dumps(classification) if classification else None
-        })
+        await write_request_log(
+            {
+                "request_id": request.request_id,
+                "started_at": 1000000,
+                "ended_at": 1001000,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "routed_provider_id": candidates[0][0],
+                "routed_model_id": candidates[0][1],
+                "tier": logical_model,
+                "stream": False,
+                "status": "success",
+                # v0.2 fields
+                "routing_mode": "smart",
+                "logical_model": logical_model,
+                "final_provider_id": candidates[0][0],
+                "final_provider_model_id": candidates[0][1],
+                "attempt_count": 1,
+                "classification_json": json.dumps(classification) if classification else None,
+            }
+        )
 
         # Step 4: Verify database entry
         from app.db import get_metrics_db_path
+
         async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT * FROM request_log WHERE request_id = ?",
-                (request.request_id,)
+                "SELECT * FROM request_log WHERE request_id = ?", (request.request_id,)
             ) as cursor:
                 row = await cursor.fetchone()
 
@@ -114,7 +113,7 @@ class TestRoutingIntegration:
             ingress_protocol="openai_chat",
             model="mid",
             messages=[CanonicalMessage(role="user", content="Test failover")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {
@@ -124,13 +123,10 @@ class TestRoutingIntegration:
             "routing.failover.per_attempt_timeout_ms": 120000,
             "routing.failover.max_attempts": 0,
             "routing.failover.retryable_status_codes": [429, 500, 502, 503, 504],
-            "routing.failover.non_retryable_status_codes": [400, 401, 403, 404, 422]
+            "routing.failover.non_retryable_status_codes": [400, 401, 403, 404, 422],
         }
 
-        health_states = {
-            "openai-test": {"ok": True},
-            "anthropic-test": {"ok": True}
-        }
+        health_states = {"openai-test": {"ok": True}, "anthropic-test": {"ok": True}}
 
         # Step 1: Determine mode
         mode = await determine_routing_mode(request, settings_snapshot)
@@ -146,32 +142,34 @@ class TestRoutingIntegration:
         assert len(chain) == 2  # Both providers have mid tier
 
         # Step 3: Log request
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": 2000000,
-            "ended_at": 2001000,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": chain[0][0],
-            "routed_model_id": chain[0][1],
-            "tier": logical_model,
-            "stream": False,
-            "status": "success",
-            # v0.2 fields
-            "routing_mode": "failover",
-            "logical_model": logical_model,
-            "final_provider_id": chain[0][0],
-            "final_provider_model_id": chain[0][1],
-            "attempt_count": 1
-        })
+        await write_request_log(
+            {
+                "request_id": request.request_id,
+                "started_at": 2000000,
+                "ended_at": 2001000,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "routed_provider_id": chain[0][0],
+                "routed_model_id": chain[0][1],
+                "tier": logical_model,
+                "stream": False,
+                "status": "success",
+                # v0.2 fields
+                "routing_mode": "failover",
+                "logical_model": logical_model,
+                "final_provider_id": chain[0][0],
+                "final_provider_model_id": chain[0][1],
+                "attempt_count": 1,
+            }
+        )
 
         # Step 4: Verify database entry
         from app.db import get_metrics_db_path
+
         async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT * FROM request_log WHERE request_id = ?",
-                (request.request_id,)
+                "SELECT * FROM request_log WHERE request_id = ?", (request.request_id,)
             ) as cursor:
                 row = await cursor.fetchone()
 
@@ -179,27 +177,21 @@ class TestRoutingIntegration:
                 assert row["routing_mode"] == "failover"
                 assert row["logical_model"] == "mid"
 
-    async def test_passthrough_routing_end_to_end(
-        self, test_db, clean_request_log
-    ):
+    async def test_passthrough_routing_end_to_end(self, test_db, clean_request_log):
         """Test complete passthrough routing flow."""
         request = CanonicalRequest(
             request_id="test-integration-3",
             ingress_protocol="openai_chat",
             model="gpt-4-turbo",
             messages=[CanonicalMessage(role="user", content="Test passthrough")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {
             "routing.mode.global": "passthrough",
             "routing.mode.by_ingress": {},
-            "routing.passthrough.provider_by_ingress": {
-                "openai_chat": "openai-test"
-            },
-            "routing.passthrough.model_map.by_ingress": {
-                "openai_chat": {}
-            }
+            "routing.passthrough.provider_by_ingress": {"openai_chat": "openai-test"},
+            "routing.passthrough.model_map.by_ingress": {"openai_chat": {}},
         }
 
         # Step 1: Determine mode
@@ -216,31 +208,33 @@ class TestRoutingIntegration:
         assert logical_model is None
 
         # Step 3: Log request
-        await write_request_log({
-            "request_id": request.request_id,
-            "started_at": 3000000,
-            "ended_at": 3001000,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": provider_id,
-            "routed_model_id": model_id,
-            "stream": False,
-            "status": "success",
-            # v0.2 fields
-            "routing_mode": "passthrough",
-            "logical_model": logical_model,
-            "final_provider_id": provider_id,
-            "final_provider_model_id": model_id,
-            "attempt_count": 1
-        })
+        await write_request_log(
+            {
+                "request_id": request.request_id,
+                "started_at": 3000000,
+                "ended_at": 3001000,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "routed_provider_id": provider_id,
+                "routed_model_id": model_id,
+                "stream": False,
+                "status": "success",
+                # v0.2 fields
+                "routing_mode": "passthrough",
+                "logical_model": logical_model,
+                "final_provider_id": provider_id,
+                "final_provider_model_id": model_id,
+                "attempt_count": 1,
+            }
+        )
 
         # Step 4: Verify database entry
         from app.db import get_metrics_db_path
+
         async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT * FROM request_log WHERE request_id = ?",
-                (request.request_id,)
+                "SELECT * FROM request_log WHERE request_id = ?", (request.request_id,)
             ) as cursor:
                 row = await cursor.fetchone()
 
@@ -249,22 +243,15 @@ class TestRoutingIntegration:
                 assert row["logical_model"] is None
                 assert row["final_provider_id"] == "openai-test"
 
-    async def test_mode_switching(
-        self, test_db, mock_config_snapshot
-    ):
+    async def test_mode_switching(self, test_db, mock_config_snapshot):
         """Test switching between routing modes without restart."""
         request = CanonicalRequest(
             request_id="test-integration-4",
             ingress_protocol="openai_chat",
             model="mid",
             messages=[CanonicalMessage(role="user", content="Test mode switching")],
-            stream=False
+            stream=False,
         )
-
-        health_states = {
-            "openai-test": {"ok": True},
-            "anthropic-test": {"ok": True}
-        }
 
         # Test smart mode
         settings_smart = {
@@ -274,7 +261,7 @@ class TestRoutingIntegration:
             "routing.smart.classifier_enabled": False,
             "routing.smart.weights": {"cost": 0.5, "latency": 0.3, "error": 0.2},
             "routing.smart.fallback_tier_when_classifier_down": "mid",
-            "routing.smart.tier_fallback_order": ["local", "mid", "premium"]
+            "routing.smart.tier_fallback_order": ["local", "mid", "premium"],
         }
 
         mode = await determine_routing_mode(request, settings_smart)
@@ -286,7 +273,7 @@ class TestRoutingIntegration:
             "routing.mode.by_ingress": {},
             "routing.default_logical_model.by_ingress": {"openai_chat": "mid"},
             "routing.failover.per_attempt_timeout_ms": 120000,
-            "routing.failover.max_attempts": 0
+            "routing.failover.max_attempts": 0,
         }
 
         mode = await determine_routing_mode(request, settings_failover)
@@ -296,44 +283,30 @@ class TestRoutingIntegration:
         settings_passthrough = {
             "routing.mode.global": "passthrough",
             "routing.mode.by_ingress": {},
-            "routing.passthrough.provider_by_ingress": {
-                "openai_chat": "openai-test"
-            },
-            "routing.passthrough.model_map.by_ingress": {
-                "openai_chat": {}
-            }
+            "routing.passthrough.provider_by_ingress": {"openai_chat": "openai-test"},
+            "routing.passthrough.model_map.by_ingress": {"openai_chat": {}},
         }
 
         mode = await determine_routing_mode(request, settings_passthrough)
         assert mode == RoutingMode.PASSTHROUGH
 
-    async def test_per_ingress_mode_override(
-        self, test_db, mock_config_snapshot
-    ):
+    async def test_per_ingress_mode_override(self, test_db, mock_config_snapshot):
         """Test that different ingress protocols can use different modes."""
-        health_states = {
-            "openai-test": {"ok": True},
-            "anthropic-test": {"ok": True}
-        }
 
         settings_snapshot = {
             "routing.mode.global": "smart",
             "routing.mode.by_ingress": {
                 "openai_chat": "passthrough",
-                "anthropic_messages": "failover"
+                "anthropic_messages": "failover",
             },
             "routing.default_logical_model.by_ingress": {
                 "openai_chat": "low",
-                "anthropic_messages": "mid"
+                "anthropic_messages": "mid",
             },
-            "routing.passthrough.provider_by_ingress": {
-                "openai_chat": "openai-test"
-            },
-            "routing.passthrough.model_map.by_ingress": {
-                "openai_chat": {}
-            },
+            "routing.passthrough.provider_by_ingress": {"openai_chat": "openai-test"},
+            "routing.passthrough.model_map.by_ingress": {"openai_chat": {}},
             "routing.failover.per_attempt_timeout_ms": 120000,
-            "routing.failover.max_attempts": 0
+            "routing.failover.max_attempts": 0,
         }
 
         # OpenAI Chat should use passthrough
@@ -342,7 +315,7 @@ class TestRoutingIntegration:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         mode = await determine_routing_mode(request_openai, settings_snapshot)
@@ -354,22 +327,16 @@ class TestRoutingIntegration:
             ingress_protocol="anthropic_messages",
             model="claude-3-opus",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         mode = await determine_routing_mode(request_anthropic, settings_snapshot)
         assert mode == RoutingMode.FAILOVER
 
-    async def test_database_v02_fields_populated(
-        self, test_db, clean_request_log
-    ):
+    async def test_database_v02_fields_populated(self, test_db, clean_request_log):
         """Test that all v0.2 database fields are properly populated."""
         # Write a request log with all v0.2 fields
-        classification = {
-            "tier": "mid",
-            "confidence": 0.85,
-            "used_classifier": True
-        }
+        classification = {"tier": "mid", "confidence": 0.85, "used_classifier": True}
 
         attempts = [
             {
@@ -378,38 +345,40 @@ class TestRoutingIntegration:
                 "started_at": 1000000,
                 "ended_at": 1001000,
                 "ok": True,
-                "status_code": 200
+                "status_code": 200,
             }
         ]
 
-        await write_request_log({
-            "request_id": "test-v02-fields",
-            "started_at": 1000000,
-            "ended_at": 1001000,
-            "ingress_protocol": "openai_chat",
-            "requested_model": "mid",
-            "routed_provider_id": "openai-test",
-            "routed_model_id": "gpt-4o-mini",
-            "tier": "mid",
-            "stream": False,
-            "status": "success",
-            # v0.2 fields
-            "routing_mode": "smart",
-            "logical_model": "mid",
-            "final_provider_id": "openai-test",
-            "final_provider_model_id": "gpt-4o-mini",
-            "attempt_count": 1,
-            "attempts_json": json.dumps(attempts),
-            "classification_json": json.dumps(classification)
-        })
+        await write_request_log(
+            {
+                "request_id": "test-v02-fields",
+                "started_at": 1000000,
+                "ended_at": 1001000,
+                "ingress_protocol": "openai_chat",
+                "requested_model": "mid",
+                "routed_provider_id": "openai-test",
+                "routed_model_id": "gpt-4o-mini",
+                "tier": "mid",
+                "stream": False,
+                "status": "success",
+                # v0.2 fields
+                "routing_mode": "smart",
+                "logical_model": "mid",
+                "final_provider_id": "openai-test",
+                "final_provider_model_id": "gpt-4o-mini",
+                "attempt_count": 1,
+                "attempts_json": json.dumps(attempts),
+                "classification_json": json.dumps(classification),
+            }
+        )
 
         # Verify all fields
         from app.db import get_metrics_db_path
+
         async with aiosqlite.connect(get_metrics_db_path()) as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                "SELECT * FROM request_log WHERE request_id = ?",
-                ("test-v02-fields",)
+                "SELECT * FROM request_log WHERE request_id = ?", ("test-v02-fields",)
             ) as cursor:
                 row = await cursor.fetchone()
 

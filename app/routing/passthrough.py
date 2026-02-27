@@ -1,6 +1,8 @@
 """Pass-through routing mode implementation."""
+
 import logging
-from typing import Dict, Any, Tuple
+from typing import Any, Dict, Tuple
+
 from app.models.canonical import CanonicalRequest
 from app.routing.modes import get_passthrough_provider, map_passthrough_model
 
@@ -8,9 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 async def route_passthrough(
-    request: CanonicalRequest,
-    settings_snapshot: Dict[str, Any],
-    config_snapshot: Any
+    request: CanonicalRequest, settings_snapshot: Dict[str, Any], config_snapshot: Any
 ) -> Tuple[str, str, str]:
     """
     Route request in pass-through mode.
@@ -53,9 +53,7 @@ async def route_passthrough(
     # Map model name if configured (e.g., "sonnet" → "claude-3-7-sonnet-latest")
     requested_model = request.model or "default"
     upstream_model = await map_passthrough_model(
-        request.ingress_protocol,
-        requested_model,
-        settings_snapshot
+        request.ingress_protocol, requested_model, settings_snapshot
     )
 
     logger.info(

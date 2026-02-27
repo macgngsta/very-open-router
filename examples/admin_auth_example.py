@@ -5,17 +5,18 @@ This example demonstrates how to use the admin authentication system
 in a FastAPI application.
 """
 
-from fastapi import FastAPI, Response, HTTPException, Header, Cookie, Depends
 from typing import Optional
 
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
+
 from app.admin import (
-    verify_admin_token,
-    create_session_cookie,
-    verify_session_cookie,
-    get_cookie_settings,
-    check_auth_configured,
-    MissingConfigError,
     SESSION_COOKIE_NAME,
+    MissingConfigError,
+    check_auth_configured,
+    create_session_cookie,
+    get_cookie_settings,
+    verify_admin_token,
+    verify_session_cookie,
 )
 
 app = FastAPI(title="Admin Auth Example")
@@ -27,16 +28,14 @@ async def startup_event():
     """Check if admin authentication is configured on startup."""
     is_configured, missing = await check_auth_configured()
     if not is_configured:
-        print(f"⚠️  Warning: Admin authentication not configured!")
+        print("⚠️  Warning: Admin authentication not configured!")
         print(f"   Missing: {', '.join(missing)}")
     else:
         print("✓ Admin authentication is configured")
 
 
 # Dependency for protected routes
-async def require_auth(
-    admin_session: Optional[str] = Cookie(None, alias=SESSION_COOKIE_NAME)
-):
+async def require_auth(admin_session: Optional[str] = Cookie(None, alias=SESSION_COOKIE_NAME)):
     """Dependency that requires valid admin authentication."""
     if not admin_session:
         raise HTTPException(

@@ -5,36 +5,41 @@ Tests basic functionality without needing external tools
 """
 
 import os
-import sys
-import time
-import json
 import sqlite3
+import sys
 from pathlib import Path
+
 
 # Colors for terminal output
 class Colors:
-    GREEN = '\033[0;32m'
-    RED = '\033[0;31m'
-    YELLOW = '\033[1;33m'
-    BLUE = '\033[0;34m'
-    NC = '\033[0m'
+    GREEN = "\033[0;32m"
+    RED = "\033[0;31m"
+    YELLOW = "\033[1;33m"
+    BLUE = "\033[0;34m"
+    NC = "\033[0m"
+
 
 def print_header(text):
-    print(f"\n{Colors.BLUE}{'='*60}{Colors.NC}")
+    print(f"\n{Colors.BLUE}{'=' * 60}{Colors.NC}")
     print(f"{Colors.BLUE}{text}{Colors.NC}")
-    print(f"{Colors.BLUE}{'='*60}{Colors.NC}\n")
+    print(f"{Colors.BLUE}{'=' * 60}{Colors.NC}\n")
+
 
 def print_success(text):
     print(f"{Colors.GREEN}✓{Colors.NC} {text}")
 
+
 def print_error(text):
     print(f"{Colors.RED}✗{Colors.NC} {text}")
+
 
 def print_warning(text):
     print(f"{Colors.YELLOW}⚠{Colors.NC} {text}")
 
+
 def print_info(text):
     print(f"{Colors.BLUE}ℹ{Colors.NC} {text}")
+
 
 def check_environment():
     """Check if environment is properly configured"""
@@ -107,7 +112,7 @@ def check_environment():
         "app/admin/api_routes.py",
         "app/admin/web_routes.py",
         "app/admin/queries.py",
-        "app/admin/seed.py"
+        "app/admin/seed.py",
     ]
     missing_files = [f for f in required_files if not Path(f).exists()]
     if not missing_files:
@@ -118,6 +123,7 @@ def check_environment():
 
     print(f"\nEnvironment check: {checks_passed}/{total_checks} passed")
     return checks_passed == total_checks
+
 
 def check_database():
     """Check database structure"""
@@ -143,14 +149,14 @@ def check_database():
         tables = [row[0] for row in cursor.fetchall()]
 
         expected_tables = [
-            'app_settings',
-            'audit_log',
-            'health_checks',
-            'logical_models',
-            'model_candidates',
-            'providers',
-            'request_log',
-            'strategy_state'
+            "app_settings",
+            "audit_log",
+            "health_checks",
+            "logical_models",
+            "model_candidates",
+            "providers",
+            "request_log",
+            "strategy_state",
         ]
 
         print_info(f"Found {len(tables)} tables:")
@@ -179,6 +185,7 @@ def check_database():
     except Exception as e:
         print_error(f"Database error: {e}")
         return False
+
 
 def check_dependencies():
     """Check if required Python packages are installed"""
@@ -211,6 +218,7 @@ def check_dependencies():
 
     return checks_passed == len(required_packages)
 
+
 def generate_test_env():
     """Generate a test .env file if needed"""
     print_header("Environment Setup")
@@ -218,13 +226,14 @@ def generate_test_env():
     if Path(".env").exists():
         print_info(".env file already exists")
         response = input("Generate a new .env file? (y/N): ")
-        if response.lower() != 'y':
+        if response.lower() != "y":
             return
 
     print_info("Generating .env file...")
 
     # Generate secure tokens
     import secrets
+
     admin_token = secrets.token_urlsafe(32)
     cookie_secret = secrets.token_hex(32)
 
@@ -275,6 +284,7 @@ ROUTER_COOKIE_SECRET={cookie_secret}
     print_info("Save this token - you'll need it to login to the admin console")
     print_warning("\nDon't forget to add your provider API keys to .env!")
 
+
 def main():
     """Main test runner"""
     print(f"{Colors.BLUE}")
@@ -286,6 +296,7 @@ def main():
     # Load .env if it exists
     if Path(".env").exists():
         from dotenv import load_dotenv
+
         load_dotenv()
 
     # Run checks
@@ -295,11 +306,11 @@ def main():
     # Offer to generate .env if needed
     if not env_ok:
         response = input("\nWould you like to generate a .env file? (y/N): ")
-        if response.lower() == 'y':
+        if response.lower() == "y":
             generate_test_env()
 
     # Check database if it exists
-    db_ok = check_database()
+    check_database()
 
     # Summary
     print_header("Test Summary")
@@ -320,10 +331,14 @@ def main():
         print_info("\nPlease fix the issues above and run this script again")
         sys.exit(1)
 
+
 if __name__ == "__main__":
     # Check if dotenv is available
     try:
-        from dotenv import load_dotenv
+        import importlib.util
+
+        if importlib.util.find_spec("dotenv") is None:
+            raise ImportError
     except ImportError:
         print_warning("python-dotenv not installed")
         print_info("Install it with: pip install python-dotenv")

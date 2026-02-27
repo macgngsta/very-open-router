@@ -4,9 +4,9 @@ This module provides the decorator-based registration system that allows
 providers to self-register and declare their configuration schemas.
 """
 
-from typing import Dict, List, Any, Optional, Type, Literal
+from typing import Any, Dict, List, Literal, Optional, Type
+
 from pydantic import BaseModel, Field
-from dataclasses import dataclass
 
 
 class ConfigField(BaseModel):
@@ -40,7 +40,9 @@ class ProviderConfigSchema(BaseModel):
     supports_streaming: bool = Field(default=False, description="Supports streaming responses")
     supports_tools: bool = Field(default=False, description="Supports function calling")
     supports_vision: bool = Field(default=False, description="Supports image inputs")
-    config_fields: List[ConfigField] = Field(default_factory=list, description="Configuration fields")
+    config_fields: List[ConfigField] = Field(
+        default_factory=list, description="Configuration fields"
+    )
 
 
 # Global registry mapping provider_type -> adapter class
@@ -58,6 +60,7 @@ def register_provider(provider_type: str):
     Args:
         provider_type: Unique identifier for the provider type
     """
+
     def decorator(cls):
         if provider_type in _PROVIDER_REGISTRY:
             raise ValueError(f"Provider type '{provider_type}' is already registered")
@@ -94,7 +97,7 @@ def get_provider_schema(provider_type: str) -> Optional[ProviderConfigSchema]:
         return None
 
     # Call get_config_schema() method if it exists
-    if hasattr(provider_class, 'get_config_schema'):
+    if hasattr(provider_class, "get_config_schema"):
         return provider_class.get_config_schema()
 
     return None
@@ -144,8 +147,7 @@ def get_registry_info() -> Dict[str, Any]:
     return {
         "total_providers": len(_PROVIDER_REGISTRY),
         "provider_types": get_all_provider_types(),
-        "providers_with_schemas": len([
-            p for p in get_all_provider_types()
-            if get_provider_schema(p) is not None
-        ])
+        "providers_with_schemas": len(
+            [p for p in get_all_provider_types() if get_provider_schema(p) is not None]
+        ),
     }

@@ -22,14 +22,10 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_update_single_setting(self, authenticated_client, seed_settings):
         """Test updating single setting."""
-        update_data = {
-            "value": 2.0,
-            "description": "Updated interval"
-        }
+        update_data = {"value": 2.0, "description": "Updated interval"}
 
         response = authenticated_client.put(
-            "/admin/api/settings/health.interval_seconds",
-            json=update_data
+            "/admin/api/settings/health.interval_seconds", json=update_data
         )
 
         assert response.status_code == 200
@@ -40,13 +36,10 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_update_boolean_setting(self, authenticated_client, seed_settings):
         """Test updating boolean setting."""
-        update_data = {
-            "value": False
-        }
+        update_data = {"value": False}
 
         response = authenticated_client.put(
-            "/admin/api/settings/classifier.enabled",
-            json=update_data
+            "/admin/api/settings/classifier.enabled", json=update_data
         )
 
         assert response.status_code == 200
@@ -56,13 +49,10 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_update_string_setting(self, authenticated_client, seed_settings):
         """Test updating string setting."""
-        update_data = {
-            "value": "llama3.2:7b"
-        }
+        update_data = {"value": "llama3.2:7b"}
 
         response = authenticated_client.put(
-            "/admin/api/settings/classifier.ollama_model",
-            json=update_data
+            "/admin/api/settings/classifier.ollama_model", json=update_data
         )
 
         assert response.status_code == 200
@@ -75,13 +65,10 @@ class TestSettingsAPI:
         form_data = {
             "health.interval_seconds": "1.5",
             "health.timeout_ms": "800",
-            "classifier.enabled": "true"
+            "classifier.enabled": "true",
         }
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
         data = response.json()
@@ -100,13 +87,10 @@ class TestSettingsAPI:
             "routing.weights.cost": "0.5",
             "routing.weights.latency": "0.25",
             "routing.weights.error_rate": "0.15",
-            "routing.weights.health": "0.1"
+            "routing.weights.health": "0.1",
         }
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
 
@@ -130,13 +114,10 @@ class TestSettingsAPI:
         form_data = {
             "classifier.enabled": "true",  # String to bool
             "health.interval_seconds": "2.5",  # String to float
-            "classifier.ollama_model": "llama3.2:3b"  # String stays string
+            "classifier.ollama_model": "llama3.2:3b",  # String stays string
         }
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
 
@@ -162,14 +143,9 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_settings_type_conversion_false(self, authenticated_client, seed_settings):
         """Test boolean false conversion."""
-        form_data = {
-            "classifier.enabled": "false"
-        }
+        form_data = {"classifier.enabled": "false"}
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
 
@@ -180,14 +156,9 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_settings_type_conversion_on(self, authenticated_client, seed_settings):
         """Test 'on' checkbox value conversion to True."""
-        form_data = {
-            "classifier.enabled": "on"
-        }
+        form_data = {"classifier.enabled": "on"}
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
 
@@ -198,14 +169,9 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_update_nonexistent_setting(self, authenticated_client):
         """Test updating setting that doesn't exist creates it."""
-        update_data = {
-            "value": "test_value"
-        }
+        update_data = {"value": "test_value"}
 
-        response = authenticated_client.put(
-            "/admin/api/settings/new.setting.key",
-            json=update_data
-        )
+        response = authenticated_client.put("/admin/api/settings/new.setting.key", json=update_data)
 
         assert response.status_code == 200
 
@@ -218,14 +184,9 @@ class TestSettingsAPI:
     async def test_bulk_update_partial_nested(self, authenticated_client, seed_settings):
         """Test bulk update of partial nested settings."""
         # Update only some nested keys
-        form_data = {
-            "routing.weights.cost": "0.6"
-        }
+        form_data = {"routing.weights.cost": "0.6"}
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
 
@@ -242,14 +203,10 @@ class TestSettingsAPI:
     @pytest.mark.asyncio
     async def test_settings_with_description(self, authenticated_client):
         """Test updating setting with description."""
-        update_data = {
-            "value": 3.0,
-            "description": "Test description for health interval"
-        }
+        update_data = {"value": 3.0, "description": "Test description for health interval"}
 
         response = authenticated_client.put(
-            "/admin/api/settings/health.interval_seconds",
-            json=update_data
+            "/admin/api/settings/health.interval_seconds", json=update_data
         )
 
         assert response.status_code == 200
@@ -259,10 +216,7 @@ class TestSettingsAPI:
         """Test bulk update with empty dict."""
         form_data = {}
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
         data = response.json()
@@ -274,17 +228,12 @@ class TestSettingsAPI:
         """Test that nested dict settings preserve their structure after updates."""
         # Get original structure
         get_response1 = authenticated_client.get("/admin/api/settings")
-        original_weights = get_response1.json()["settings"]["routing.weights"]["value"]
+        get_response1.json()["settings"]["routing.weights"]["value"]
 
         # Update one key
-        form_data = {
-            "routing.weights.latency": "0.35"
-        }
+        form_data = {"routing.weights.latency": "0.35"}
 
-        response = authenticated_client.post(
-            "/admin/api/settings",
-            json=form_data
-        )
+        response = authenticated_client.post("/admin/api/settings", json=form_data)
 
         assert response.status_code == 200
 

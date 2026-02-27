@@ -1,8 +1,10 @@
 """Efficient SQLite queries for admin dashboard metrics."""
-import aiosqlite
+
 import time
-from typing import Dict, List, Any
-from app.config import settings
+from typing import Any, Dict, List
+
+import aiosqlite
+
 from app.db import get_db_connection
 
 
@@ -26,11 +28,13 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get counts and basic stats
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 COUNT(*) as total_calls,
                 SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) as success_count,
@@ -38,13 +42,15 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
                 AVG(CASE WHEN ended_at IS NOT NULL THEN ended_at - started_at END) as avg_latency_ms
             FROM request_log
             WHERE started_at >= ?
-        """, (cutoff_time,)) as cursor:
+        """,
+            (cutoff_time,),
+        ) as cursor:
             row = await cursor.fetchone()
 
-            total_calls = row['total_calls'] or 0
-            success_count = row['success_count'] or 0
-            error_count = row['error_count'] or 0
-            avg_latency_ms = row['avg_latency_ms'] or 0
+            total_calls = row["total_calls"] or 0
+            success_count = row["success_count"] or 0
+            error_count = row["error_count"] or 0
+            avg_latency_ms = row["avg_latency_ms"] or 0
 
         # Calculate success rate
         success_rate = (success_count / total_calls * 100) if total_calls > 0 else 0.0
@@ -54,13 +60,16 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
         p95_latency_ms = 0.0
 
         if total_calls > 0:
-            async with db.execute("""
+            async with db.execute(
+                """
                 SELECT (ended_at - started_at) as latency_ms
                 FROM request_log
                 WHERE started_at >= ? AND ended_at IS NOT NULL
                 ORDER BY latency_ms
-            """, (cutoff_time,)) as cursor:
-                latencies = [row['latency_ms'] for row in await cursor.fetchall()]
+            """,
+                (cutoff_time,),
+            ) as cursor:
+                latencies = [row["latency_ms"] for row in await cursor.fetchall()]
 
                 if latencies:
                     n = len(latencies)
@@ -68,13 +77,13 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
                     p95_latency_ms = float(latencies[min(n * 95 // 100, n - 1)])
 
         return {
-            'total_calls': total_calls,
-            'success_count': success_count,
-            'error_count': error_count,
-            'success_rate': round(success_rate, 2),
-            'avg_latency_ms': round(avg_latency_ms, 2),
-            'p50_latency_ms': round(p50_latency_ms, 2),
-            'p95_latency_ms': round(p95_latency_ms, 2)
+            "total_calls": total_calls,
+            "success_count": success_count,
+            "error_count": error_count,
+            "success_rate": round(success_rate, 2),
+            "avg_latency_ms": round(avg_latency_ms, 2),
+            "p50_latency_ms": round(p50_latency_ms, 2),
+            "p95_latency_ms": round(p95_latency_ms, 2),
         }
 
 
@@ -100,11 +109,13 @@ async def get_provider_metrics(window_ms: int) -> List[Dict[str, Any]]:
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get request stats per provider
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 rl.routed_provider_id as provider_id,
                 COUNT(*) as total_calls,
@@ -119,27 +130,31 @@ async def get_provider_metrics(window_ms: int) -> List[Dict[str, Any]]:
             WHERE rl.started_at >= ? AND rl.routed_provider_id IS NOT NULL
             GROUP BY rl.routed_provider_id
             ORDER BY total_calls DESC
-        """, (cutoff_time,)) as cursor:
+        """,
+            (cutoff_time,),
+        ) as cursor:
             rows = await cursor.fetchall()
 
             results = []
             for row in rows:
-                total_calls = row['total_calls'] or 0
-                success_count = row['success_count'] or 0
-                error_count = row['error_count'] or 0
+                total_calls = row["total_calls"] or 0
+                success_count = row["success_count"] or 0
+                error_count = row["error_count"] or 0
                 success_rate = (success_count / total_calls * 100) if total_calls > 0 else 0.0
 
-                results.append({
-                    'provider_id': row['provider_id'],
-                    'total_calls': total_calls,
-                    'success_count': success_count,
-                    'error_count': error_count,
-                    'success_rate': round(success_rate, 2),
-                    'avg_latency_ms': round(row['avg_latency_ms'] or 0, 2),
-                    'current_health': 'ok' if row['current_health'] else 'error',
-                    'last_checked_at': row['last_checked_at'],
-                    'last_error_message': row['last_error_message']
-                })
+                results.append(
+                    {
+                        "provider_id": row["provider_id"],
+                        "total_calls": total_calls,
+                        "success_count": success_count,
+                        "error_count": error_count,
+                        "success_rate": round(success_rate, 2),
+                        "avg_latency_ms": round(row["avg_latency_ms"] or 0, 2),
+                        "current_health": "ok" if row["current_health"] else "error",
+                        "last_checked_at": row["last_checked_at"],
+                        "last_error_message": row["last_error_message"],
+                    }
+                )
 
             return results
 
@@ -165,10 +180,12 @@ async def get_model_metrics(window_ms: int) -> List[Dict[str, Any]]:
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 routed_model_id as model_id,
                 COUNT(*) as total_calls,
@@ -182,26 +199,30 @@ async def get_model_metrics(window_ms: int) -> List[Dict[str, Any]]:
             GROUP BY routed_model_id
             ORDER BY total_calls DESC
             LIMIT 20
-        """, (cutoff_time,)) as cursor:
+        """,
+            (cutoff_time,),
+        ) as cursor:
             rows = await cursor.fetchall()
 
             results = []
             for row in rows:
-                total_calls = row['total_calls'] or 0
-                success_count = row['success_count'] or 0
-                error_count = row['error_count'] or 0
+                total_calls = row["total_calls"] or 0
+                success_count = row["success_count"] or 0
+                error_count = row["error_count"] or 0
                 success_rate = (success_count / total_calls * 100) if total_calls > 0 else 0.0
 
-                results.append({
-                    'model_id': row['model_id'],
-                    'total_calls': total_calls,
-                    'success_count': success_count,
-                    'error_count': error_count,
-                    'success_rate': round(success_rate, 2),
-                    'avg_latency_ms': round(row['avg_latency_ms'] or 0, 2),
-                    'total_prompt_tokens': row['total_prompt_tokens'] or 0,
-                    'total_completion_tokens': row['total_completion_tokens'] or 0
-                })
+                results.append(
+                    {
+                        "model_id": row["model_id"],
+                        "total_calls": total_calls,
+                        "success_count": success_count,
+                        "error_count": error_count,
+                        "success_rate": round(success_rate, 2),
+                        "avg_latency_ms": round(row["avg_latency_ms"] or 0, 2),
+                        "total_prompt_tokens": row["total_prompt_tokens"] or 0,
+                        "total_completion_tokens": row["total_completion_tokens"] or 0,
+                    }
+                )
 
             return results
 
@@ -228,10 +249,12 @@ async def get_recent_errors(window_ms: int, limit: int = 50) -> List[Dict[str, A
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 request_id,
                 started_at,
@@ -248,19 +271,24 @@ async def get_recent_errors(window_ms: int, limit: int = 50) -> List[Dict[str, A
             WHERE started_at >= ? AND status = 'error'
             ORDER BY started_at DESC
             LIMIT ?
-        """, (cutoff_time, limit)) as cursor:
+        """,
+            (cutoff_time, limit),
+        ) as cursor:
             rows = await cursor.fetchall()
 
-            return [{
-                'request_id': row['request_id'],
-                'started_at': row['started_at'],
-                'provider_id': row['provider_id'],
-                'model_id': row['model_id'],
-                'tier': row['tier'],
-                'error_type': row['error_type'],
-                'error_message': row['error_message'],
-                'latency_ms': row['latency_ms']
-            } for row in rows]
+            return [
+                {
+                    "request_id": row["request_id"],
+                    "started_at": row["started_at"],
+                    "provider_id": row["provider_id"],
+                    "model_id": row["model_id"],
+                    "tier": row["tier"],
+                    "error_type": row["error_type"],
+                    "error_message": row["error_message"],
+                    "latency_ms": row["latency_ms"],
+                }
+                for row in rows
+            ]
 
 
 async def create_dashboard_indexes():
@@ -269,6 +297,7 @@ async def create_dashboard_indexes():
     These indexes optimize the dashboard queries for filtering and aggregation.
     """
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         # Index for filtering by status and time window
         await db.execute("""
@@ -310,10 +339,12 @@ async def get_routing_mode_stats(window_ms: int) -> Dict[str, Any]:
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 COUNT(*) as total_calls,
                 SUM(CASE WHEN routing_mode = 'smart' THEN 1 ELSE 0 END) as smart_count,
@@ -321,21 +352,27 @@ async def get_routing_mode_stats(window_ms: int) -> Dict[str, Any]:
                 SUM(CASE WHEN routing_mode = 'passthrough' THEN 1 ELSE 0 END) as passthrough_count
             FROM request_log
             WHERE started_at >= ? AND routing_mode IS NOT NULL
-        """, (cutoff_time,)) as cursor:
+        """,
+            (cutoff_time,),
+        ) as cursor:
             row = await cursor.fetchone()
 
-            total_calls = row['total_calls'] or 0
-            smart_count = row['smart_count'] or 0
-            failover_count = row['failover_count'] or 0
-            passthrough_count = row['passthrough_count'] or 0
+            total_calls = row["total_calls"] or 0
+            smart_count = row["smart_count"] or 0
+            failover_count = row["failover_count"] or 0
+            passthrough_count = row["passthrough_count"] or 0
 
             return {
-                'smart_count': smart_count,
-                'smart_pct': round((smart_count / total_calls * 100) if total_calls > 0 else 0, 1),
-                'failover_count': failover_count,
-                'failover_pct': round((failover_count / total_calls * 100) if total_calls > 0 else 0, 1),
-                'passthrough_count': passthrough_count,
-                'passthrough_pct': round((passthrough_count / total_calls * 100) if total_calls > 0 else 0, 1),
+                "smart_count": smart_count,
+                "smart_pct": round((smart_count / total_calls * 100) if total_calls > 0 else 0, 1),
+                "failover_count": failover_count,
+                "failover_pct": round(
+                    (failover_count / total_calls * 100) if total_calls > 0 else 0, 1
+                ),
+                "passthrough_count": passthrough_count,
+                "passthrough_pct": round(
+                    (passthrough_count / total_calls * 100) if total_calls > 0 else 0, 1
+                ),
             }
 
 
@@ -352,11 +389,13 @@ async def get_smart_routing_stats(window_ms: int) -> Dict[str, Any]:
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get tier distribution and classifier usage
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 COUNT(*) as total_smart_requests,
                 SUM(CASE WHEN logical_model = 'low' THEN 1 ELSE 0 END) as low_count,
@@ -369,24 +408,28 @@ async def get_smart_routing_stats(window_ms: int) -> Dict[str, Any]:
                 ) as classifier_used_count
             FROM request_log
             WHERE started_at >= ? AND routing_mode = 'smart'
-        """, (cutoff_time,)) as cursor:
+        """,
+            (cutoff_time,),
+        ) as cursor:
             row = await cursor.fetchone()
 
-            total = row['total_smart_requests'] or 0
-            low_count = row['low_count'] or 0
-            mid_count = row['mid_count'] or 0
-            high_count = row['high_count'] or 0
-            classifier_used_count = row['classifier_used_count'] or 0
+            total = row["total_smart_requests"] or 0
+            low_count = row["low_count"] or 0
+            mid_count = row["mid_count"] or 0
+            high_count = row["high_count"] or 0
+            classifier_used_count = row["classifier_used_count"] or 0
 
             return {
-                'low_count': low_count,
-                'low_pct': round((low_count / total * 100) if total > 0 else 0, 1),
-                'mid_count': mid_count,
-                'mid_pct': round((mid_count / total * 100) if total > 0 else 0, 1),
-                'high_count': high_count,
-                'high_pct': round((high_count / total * 100) if total > 0 else 0, 1),
-                'classifier_used_count': classifier_used_count,
-                'classifier_used_pct': round((classifier_used_count / total * 100) if total > 0 else 0, 1),
+                "low_count": low_count,
+                "low_pct": round((low_count / total * 100) if total > 0 else 0, 1),
+                "mid_count": mid_count,
+                "mid_pct": round((mid_count / total * 100) if total > 0 else 0, 1),
+                "high_count": high_count,
+                "high_pct": round((high_count / total * 100) if total > 0 else 0, 1),
+                "classifier_used_count": classifier_used_count,
+                "classifier_used_pct": round(
+                    (classifier_used_count / total * 100) if total > 0 else 0, 1
+                ),
             }
 
 
@@ -403,11 +446,13 @@ async def get_failover_stats(window_ms: int) -> Dict[str, Any]:
     cutoff_time = int(time.time() * 1000) - window_ms
 
     from app.db import get_metrics_db_path
+
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
 
         # Get attempt statistics
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 COUNT(*) as total_requests,
                 SUM(CASE WHEN attempt_count > 1 THEN 1 ELSE 0 END) as multi_attempt_count,
@@ -415,24 +460,26 @@ async def get_failover_stats(window_ms: int) -> Dict[str, Any]:
                 MAX(attempt_count) as max_attempts
             FROM request_log
             WHERE started_at >= ? AND attempt_count IS NOT NULL
-        """, (cutoff_time,)) as cursor:
+        """,
+            (cutoff_time,),
+        ) as cursor:
             row = await cursor.fetchone()
 
-            total = row['total_requests'] or 0
-            multi_attempt_count = row['multi_attempt_count'] or 0
-            avg_attempts = row['avg_attempts'] or 1.0
-            max_attempts = row['max_attempts'] or 1
+            total = row["total_requests"] or 0
+            multi_attempt_count = row["multi_attempt_count"] or 0
+            avg_attempts = row["avg_attempts"] or 1.0
+            max_attempts = row["max_attempts"] or 1
 
         # Get top failover reasons (from attempts_json)
         # This is a simplified version - in production you'd parse the JSON
         top_reasons = []
 
         stats = {
-            'multi_attempt_count': multi_attempt_count,
-            'multi_attempt_pct': round((multi_attempt_count / total * 100) if total > 0 else 0, 1),
-            'avg_attempts': round(avg_attempts, 2),
-            'max_attempts': max_attempts,
-            'top_reasons': top_reasons
+            "multi_attempt_count": multi_attempt_count,
+            "multi_attempt_pct": round((multi_attempt_count / total * 100) if total > 0 else 0, 1),
+            "avg_attempts": round(avg_attempts, 2),
+            "max_attempts": max_attempts,
+            "top_reasons": top_reasons,
         }
 
         return stats

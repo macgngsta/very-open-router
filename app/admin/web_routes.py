@@ -13,44 +13,41 @@ authentication via session cookies (except /admin/login).
 """
 
 import logging
+from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, Request, Response, Cookie, Form, Depends
+
+from fastapi import APIRouter, Cookie, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from pathlib import Path
-
-from app.services import AppServices, get_services
 
 from app.admin.auth import (
-    verify_admin_token,
-    create_session_cookie,
-    verify_session_cookie,
-    get_cookie_settings,
     SESSION_COOKIE_NAME,
-    InvalidTokenError,
     MissingConfigError,
-    require_admin_auth,
+    create_session_cookie,
     generate_csrf_token,
-    verify_csrf_token,
+    get_cookie_settings,
+    verify_admin_token,
+    verify_session_cookie,
 )
 from app.admin.queries import (
-    get_summary_metrics,
-    get_provider_metrics,
+    get_failover_stats,
     get_model_metrics,
+    get_provider_metrics,
     get_recent_errors,
     get_routing_mode_stats,
     get_smart_routing_stats,
-    get_failover_stats,
+    get_summary_metrics,
 )
 from app.db import (
     get_all_settings,
-    get_providers,
-    get_provider,
-    get_logical_models,
     get_candidates,
-    get_recent_requests,
     get_health_history,
+    get_logical_models,
+    get_provider,
+    get_providers,
+    get_recent_requests,
 )
+from app.services import AppServices, get_services
 
 logger = logging.getLogger(__name__)
 
@@ -66,11 +63,13 @@ templates = Jinja2Templates(directory=str(templates_dir))
 # Custom Jinja2 Filters
 # ============================================================================
 
+
 def format_timestamp(timestamp_ms):
     """Format Unix timestamp (milliseconds) to human-readable date/time."""
     if not timestamp_ms:
         return "N/A"
     from datetime import datetime
+
     try:
         dt = datetime.fromtimestamp(timestamp_ms / 1000)
         return dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -96,6 +95,7 @@ templates.env.filters["format_number"] = format_number
 # ============================================================================
 # Authentication Helper
 # ============================================================================
+
 
 async def check_auth(request: Request, admin_session: Optional[str] = None) -> bool:
     """Check if the user is authenticated via session cookie.
@@ -125,6 +125,7 @@ async def check_auth(request: Request, admin_session: Optional[str] = None) -> b
 # Login
 # ============================================================================
 
+
 @router.get("/admin/login", response_class=HTMLResponse)
 async def login_page(request: Request, error: Optional[str] = None):
     """Display the login page.
@@ -137,7 +138,7 @@ async def login_page(request: Request, error: Optional[str] = None):
         {
             "request": request,
             "error": error,
-        }
+        },
     )
 
 
@@ -157,10 +158,7 @@ async def login_submit(
 
         if not is_valid:
             # Invalid token - redirect back to login with error
-            return RedirectResponse(
-                url="/admin/login?error=Invalid+token",
-                status_code=303
-            )
+            return RedirectResponse(url="/admin/login?error=Invalid+token", status_code=303)
 
         # Create session cookie
         session_cookie = await create_session_cookie()
@@ -170,10 +168,7 @@ async def login_submit(
 
         # Set session cookie
         cookie_settings = get_cookie_settings()
-        redirect.set_cookie(
-            value=session_cookie,
-            **cookie_settings
-        )
+        redirect.set_cookie(value=session_cookie, **cookie_settings)
 
         logger.info("Admin user logged in successfully")
         return redirect
@@ -181,15 +176,11 @@ async def login_submit(
     except MissingConfigError as e:
         logger.error(f"Configuration error during login: {e}")
         return RedirectResponse(
-            url="/admin/login?error=Authentication+not+configured",
-            status_code=303
+            url="/admin/login?error=Authentication+not+configured", status_code=303
         )
     except Exception as e:
         logger.error(f"Error during login: {e}")
-        return RedirectResponse(
-            url="/admin/login?error=Login+failed",
-            status_code=303
-        )
+        return RedirectResponse(url="/admin/login?error=Login+failed", status_code=303)
 
 
 @router.post("/admin/logout")
@@ -203,6 +194,7 @@ async def logout(response: Response):
 # ============================================================================
 # Dashboard
 # ============================================================================
+
 
 @router.get("/admin", response_class=HTMLResponse)
 async def dashboard(
@@ -247,7 +239,7 @@ async def dashboard(
                 "routing_stats": routing_stats,
                 "smart_stats": smart_stats,
                 "failover_stats": failover_stats,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading dashboard: {e}", exc_info=True)
@@ -257,13 +249,14 @@ async def dashboard(
                 "request": request,
                 "error_message": f"Failed to load dashboard: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
 # ============================================================================
 # Settings
 # ============================================================================
+
 
 @router.get("/admin/settings", response_class=HTMLResponse)
 async def settings_page(
@@ -285,11 +278,11 @@ async def settings_page(
         config = {}
         for key, setting_data in settings_raw.items():
             # Extract just the value for simpler template access
-            value = setting_data['value']
+            value = setting_data["value"]
 
             # Handle nested keys (e.g., "scoring_weights.cost" -> config.scoring_weights.cost)
-            if '.' in key:
-                parts = key.split('.')
+            if "." in key:
+                parts = key.split(".")
                 current = config
                 for part in parts[:-1]:
                     if part not in current:
@@ -325,7 +318,7 @@ async def settings_page(
             {
                 "request": request,
                 "config": config_obj,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading settings: {e}", exc_info=True)
@@ -335,13 +328,14 @@ async def settings_page(
                 "request": request,
                 "error_message": f"Failed to load settings: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
 # ============================================================================
 # Providers
 # ============================================================================
+
 
 @router.get("/admin/routing", response_class=HTMLResponse)
 async def routing_config(
@@ -361,7 +355,7 @@ async def routing_config(
 
         def __getattr__(self, name):
             # If name starts with _, it's likely a private attribute or Jinja2 check
-            if name.startswith('_'):
+            if name.startswith("_"):
                 raise AttributeError(name)
             value = self._data.get(name, {})
             if isinstance(value, dict):
@@ -417,13 +411,13 @@ async def routing_config(
                     "logical_models": ["low", "mid", "high"],
                     "chain_preview": {},
                     "csrf_token": None,
-                }
+                },
             )
 
         # Convert flat settings dict to nested structure for template
         settings_nested = {}
         for key, value in config.settings.items():
-            parts = key.split('.')
+            parts = key.split(".")
             current = settings_nested
             for part in parts[:-1]:
                 if part not in current:
@@ -437,7 +431,9 @@ async def routing_config(
         providers = list(config.providers.values())
 
         # Get logical models for default selection
-        logical_models = list(config.logical_models.keys()) if config.logical_models else ["low", "mid", "high"]
+        logical_models = (
+            list(config.logical_models.keys()) if config.logical_models else ["low", "mid", "high"]
+        )
 
         # Build chain preview
         chain_preview = {}
@@ -465,7 +461,7 @@ async def routing_config(
                 "logical_models": logical_models,
                 "chain_preview": chain_preview,
                 "csrf_token": csrf_token,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading routing config page: {e}", exc_info=True)
@@ -479,7 +475,7 @@ async def routing_config(
                 "logical_models": ["low", "mid", "high"],
                 "chain_preview": {},
                 "csrf_token": None,
-            }
+            },
         )
 
 
@@ -502,7 +498,7 @@ async def providers_list(
             {
                 "request": request,
                 "providers": providers,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading providers: {e}", exc_info=True)
@@ -512,7 +508,7 @@ async def providers_list(
                 "request": request,
                 "error_message": f"Failed to load providers: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
@@ -528,6 +524,7 @@ async def provider_new(
 
     # Get all provider schemas for the dropdown
     from app.providers.registry import get_all_provider_schemas
+
     provider_schemas = get_all_provider_schemas()
 
     return templates.TemplateResponse(
@@ -537,7 +534,7 @@ async def provider_new(
             "provider": None,  # No existing provider data
             "mode": "create",
             "provider_schemas": provider_schemas,
-        }
+        },
     )
 
 
@@ -589,11 +586,12 @@ async def provider_edit(
                     "request": request,
                     "error_message": f"Provider '{provider_id}' not found",
                 },
-                status_code=404
+                status_code=404,
             )
 
         # Get all provider schemas for the dropdown
         from app.providers.registry import get_all_provider_schemas
+
         provider_schemas = get_all_provider_schemas()
 
         return templates.TemplateResponse(
@@ -603,7 +601,7 @@ async def provider_edit(
                 "provider": provider,
                 "mode": "edit",
                 "provider_schemas": provider_schemas,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading provider: {e}", exc_info=True)
@@ -613,13 +611,14 @@ async def provider_edit(
                 "request": request,
                 "error_message": f"Failed to load provider: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
 # ============================================================================
 # Models and Candidates
 # ============================================================================
+
 
 @router.get("/admin/models", response_class=HTMLResponse)
 async def models_list(
@@ -644,15 +643,17 @@ async def models_list(
         # Calculate counts for logical models
         models_with_counts = []
         for model in logical_models:
-            model_candidates = await get_candidates(logical_model=model['model_name'])
-            active_count = sum(1 for c in model_candidates if c.get('enabled', True))
-            models_with_counts.append({
-                'name': model['model_name'],
-                'display_name': model.get('display_name', model['model_name']),
-                'tier': model['tier'],
-                'candidate_count': len(model_candidates),
-                'active_candidates': active_count
-            })
+            model_candidates = await get_candidates(logical_model=model["model_name"])
+            active_count = sum(1 for c in model_candidates if c.get("enabled", True))
+            models_with_counts.append(
+                {
+                    "name": model["model_name"],
+                    "display_name": model.get("display_name", model["model_name"]),
+                    "tier": model["tier"],
+                    "candidate_count": len(model_candidates),
+                    "active_candidates": active_count,
+                }
+            )
 
         return templates.TemplateResponse(
             "models.html",
@@ -661,7 +662,7 @@ async def models_list(
                 "logical_models": models_with_counts,
                 "candidates": candidates,
                 "providers": providers,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading models: {e}", exc_info=True)
@@ -671,7 +672,7 @@ async def models_list(
                 "request": request,
                 "error_message": f"Failed to load models: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
@@ -696,7 +697,7 @@ async def model_candidates(
                 "request": request,
                 "model": model,
                 "candidates": candidates,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading candidates for model {model}: {e}", exc_info=True)
@@ -706,7 +707,7 @@ async def model_candidates(
                 "request": request,
                 "error_message": f"Failed to load candidates: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
@@ -735,7 +736,7 @@ async def new_candidate_form(
                 "providers": providers,
                 "prefill_provider_id": provider_id,
                 "prefill_model_id": model_id,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading candidate form: {e}", exc_info=True)
@@ -745,13 +746,14 @@ async def new_candidate_form(
                 "request": request,
                 "error_message": f"Failed to load form: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
 # ============================================================================
 # Request Log
 # ============================================================================
+
 
 @router.get("/admin/requests", response_class=HTMLResponse)
 async def requests_log(
@@ -806,7 +808,7 @@ async def requests_log(
                 "total_count": len(requests),
                 "page": 1,
                 "total_pages": 1,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading request log: {e}", exc_info=True)
@@ -816,13 +818,14 @@ async def requests_log(
                 "request": request,
                 "error_message": f"Failed to load request log: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
 # ============================================================================
 # Health History
 # ============================================================================
+
 
 @router.get("/admin/health", response_class=HTMLResponse)
 async def health_history(
@@ -857,10 +860,7 @@ async def health_history(
         total_pages = 0
         if provider_id:
             health_checks, total_count = await get_health_history(
-                provider_id,
-                limit=limit,
-                page=page,
-                page_size=page_size
+                provider_id, limit=limit, page=page, page_size=page_size
             )
             total_pages = (total_count + page_size - 1) // page_size  # Ceiling division
 
@@ -880,6 +880,7 @@ async def health_history(
 
         # Get current health for selected provider
         from app.db import get_latest_states
+
         latest_states = await get_latest_states()
         current_health = None
         stats = {
@@ -953,7 +954,7 @@ async def health_history(
                 "page_size": page_size,
                 "total_count": total_count,
                 "total_pages": total_pages,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading health history: {e}", exc_info=True)
@@ -963,15 +964,12 @@ async def health_history(
                 "request": request,
                 "error_message": f"Failed to load health history: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )
 
 
 @router.get("/admin/maintenance", response_class=HTMLResponse)
-async def maintenance_page(
-    request: Request,
-    admin_session: Optional[str] = Cookie(None)
-):
+async def maintenance_page(request: Request, admin_session: Optional[str] = Cookie(None)):
     """Render database maintenance page."""
     # Check authentication
     if not await check_auth(request, admin_session):
@@ -982,7 +980,7 @@ async def maintenance_page(
             "maintenance.html",
             {
                 "request": request,
-            }
+            },
         )
     except Exception as e:
         logger.error(f"Error loading maintenance page: {e}", exc_info=True)
@@ -992,5 +990,5 @@ async def maintenance_page(
                 "request": request,
                 "error_message": f"Failed to load maintenance page: {str(e)}",
             },
-            status_code=500
+            status_code=500,
         )

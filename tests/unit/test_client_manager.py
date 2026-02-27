@@ -1,6 +1,8 @@
 """Unit tests for ProviderClientManager (HTTP connection pooling)."""
-import pytest
+
 import httpx
+import pytest
+
 from app.providers.client_manager import ProviderClientManager
 
 
@@ -29,9 +31,9 @@ class TestProviderClientManager:
 
         assert manager._initialized, "Manager should be initialized"
         assert len(manager._clients) >= 3, "Should have multiple client pools"
-        assert 'default' in manager._clients
-        assert 'ollama' in manager._clients
-        assert 'local' in manager._clients
+        assert "default" in manager._clients
+        assert "ollama" in manager._clients
+        assert "local" in manager._clients
 
         # Cleanup
         await ProviderClientManager.reset()
@@ -41,7 +43,7 @@ class TestProviderClientManager:
         await ProviderClientManager.reset()
 
         manager = await ProviderClientManager.get_instance()
-        client = manager.get_client('default')
+        client = manager.get_client("default")
 
         assert isinstance(client, httpx.AsyncClient)
         assert client.timeout.read == 60.0, "Default timeout should be 60s"
@@ -54,7 +56,7 @@ class TestProviderClientManager:
         await ProviderClientManager.reset()
 
         manager = await ProviderClientManager.get_instance()
-        client = manager.get_client('ollama')
+        client = manager.get_client("ollama")
 
         assert isinstance(client, httpx.AsyncClient)
         assert client.timeout.read == 120.0, "Ollama timeout should be 120s"
@@ -67,10 +69,10 @@ class TestProviderClientManager:
         await ProviderClientManager.reset()
 
         manager = await ProviderClientManager.get_instance()
-        client = manager.get_client('unknown_type')
+        client = manager.get_client("unknown_type")
 
         assert isinstance(client, httpx.AsyncClient)
-        assert client is manager.get_client('default')
+        assert client is manager.get_client("default")
 
         # Cleanup
         await ProviderClientManager.reset()
@@ -83,14 +85,14 @@ class TestProviderClientManager:
         manager = ProviderClientManager()
 
         with pytest.raises(RuntimeError, match="not initialized"):
-            manager.get_client('default')
+            manager.get_client("default")
 
     async def test_connection_limits(self):
         """Test that clients have proper connection limits configured."""
         await ProviderClientManager.reset()
 
         manager = await ProviderClientManager.get_instance()
-        client = manager.get_client('default')
+        client = manager.get_client("default")
 
         # Check that client is initialized with limits
         # httpx.AsyncClient stores limits internally, verify it's the right type
@@ -136,9 +138,9 @@ class TestProviderClientManager:
 
         manager = await ProviderClientManager.get_instance()
 
-        client1 = manager.get_client('default')
-        client2 = manager.get_client('default')
-        client3 = manager.get_client('default')
+        client1 = manager.get_client("default")
+        client2 = manager.get_client("default")
+        client3 = manager.get_client("default")
 
         assert client1 is client2, "Should reuse same client instance"
         assert client2 is client3, "Should reuse same client instance"
@@ -152,9 +154,9 @@ class TestProviderClientManager:
 
         manager = await ProviderClientManager.get_instance()
 
-        default_client = manager.get_client('default')
-        ollama_client = manager.get_client('ollama')
-        local_client = manager.get_client('local')
+        default_client = manager.get_client("default")
+        ollama_client = manager.get_client("ollama")
+        local_client = manager.get_client("local")
 
         assert default_client is not ollama_client
         assert default_client is not local_client
