@@ -3,177 +3,194 @@
 {% block title %}Request Logs{% endblock %}
 
 {% block content %}
-<h1>Request Logs</h1>
+<h1 class="text-2xl font-bold mb-6">Request Logs</h1>
 
 <!-- Filters -->
-<form id="filter-form" class="filter-bar" hx-get="/admin/requests" hx-target="#requests-content" hx-trigger="change" hx-swap="innerHTML">
-    <div class="grid">
-        <label>
-            Status
-            <select name="status">
-                <option value="">All</option>
-                <option value="success" {% if filters.status == 'success' %}selected{% endif %}>Success</option>
-                <option value="error" {% if filters.status == 'error' %}selected{% endif %}>Error</option>
-            </select>
-        </label>
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body p-4">
+        <form id="filter-form" hx-get="/admin/requests" hx-target="#requests-content" hx-trigger="change" hx-swap="innerHTML">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                <fieldset class="fieldset">
+                    <label class="label py-1">Status</label>
+                    <select name="status" class="select select-sm w-full">
+                        <option value="">All</option>
+                        <option value="success" {% if filters.status == 'success' %}selected{% endif %}>Success</option>
+                        <option value="error" {% if filters.status == 'error' %}selected{% endif %}>Error</option>
+                    </select>
+                </fieldset>
 
-        <label>
-            Provider
-            <select name="provider">
-                <option value="">All Providers</option>
-                {% for provider in available_providers %}
-                <option value="{{ provider }}" {% if filters.provider == provider %}selected{% endif %}>{{ provider }}</option>
-                {% endfor %}
-            </select>
-        </label>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Provider</label>
+                    <select name="provider" class="select select-sm w-full">
+                        <option value="">All Providers</option>
+                        {% for provider in available_providers %}
+                        <option value="{{ provider }}" {% if filters.provider == provider %}selected{% endif %}>{{ provider }}</option>
+                        {% endfor %}
+                    </select>
+                </fieldset>
 
-        <label>
-            Model
-            <select name="model">
-                <option value="">All Models</option>
-                {% for model in available_models %}
-                <option value="{{ model }}" {% if filters.model == model %}selected{% endif %}>{{ model }}</option>
-                {% endfor %}
-            </select>
-        </label>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Model</label>
+                    <select name="model" class="select select-sm w-full">
+                        <option value="">All Models</option>
+                        {% for model in available_models %}
+                        <option value="{{ model }}" {% if filters.model == model %}selected{% endif %}>{{ model }}</option>
+                        {% endfor %}
+                    </select>
+                </fieldset>
 
-        <label>
-            Tier
-            <select name="tier">
-                <option value="">All Tiers</option>
-                <option value="low" {% if filters.tier == 'low' %}selected{% endif %}>Low</option>
-                <option value="mid" {% if filters.tier == 'mid' %}selected{% endif %}>Mid</option>
-                <option value="high" {% if filters.tier == 'high' %}selected{% endif %}>High</option>
-            </select>
-        </label>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Tier</label>
+                    <select name="tier" class="select select-sm w-full">
+                        <option value="">All Tiers</option>
+                        <option value="low" {% if filters.tier == 'low' %}selected{% endif %}>Low</option>
+                        <option value="mid" {% if filters.tier == 'mid' %}selected{% endif %}>Mid</option>
+                        <option value="high" {% if filters.tier == 'high' %}selected{% endif %}>High</option>
+                    </select>
+                </fieldset>
 
-        <label>
-            Time Window
-            <select name="window_ms">
-                <option value="3600000" {% if filters.window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
-                <option value="21600000" {% if filters.window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
-                <option value="86400000" {% if filters.window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
-                <option value="604800000" {% if filters.window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
-            </select>
-        </label>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Time Window</label>
+                    <select name="window_ms" class="select select-sm w-full">
+                        <option value="3600000" {% if filters.window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
+                        <option value="21600000" {% if filters.window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
+                        <option value="86400000" {% if filters.window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
+                        <option value="604800000" {% if filters.window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
+                    </select>
+                </fieldset>
 
-        <label>
-            Limit
-            <select name="limit">
-                <option value="50" {% if filters.limit == 50 %}selected{% endif %}>50</option>
-                <option value="100" {% if filters.limit == 100 %}selected{% endif %}>100</option>
-                <option value="500" {% if filters.limit == 500 %}selected{% endif %}>500</option>
-            </select>
-        </label>
+                <fieldset class="fieldset">
+                    <label class="label py-1">Limit</label>
+                    <select name="limit" class="select select-sm w-full">
+                        <option value="50" {% if filters.limit == 50 %}selected{% endif %}>50</option>
+                        <option value="100" {% if filters.limit == 100 %}selected{% endif %}>100</option>
+                        <option value="500" {% if filters.limit == 500 %}selected{% endif %}>500</option>
+                    </select>
+                </fieldset>
+            </div>
+
+            <div class="mt-3">
+                <button type="button" class="btn btn-ghost btn-sm"
+                        onclick="document.getElementById('filter-form').reset(); htmx.trigger('#filter-form', 'change');">
+                    Clear Filters
+                </button>
+            </div>
+        </form>
     </div>
-
-    <button type="button" onclick="document.getElementById('filter-form').reset(); htmx.trigger('#filter-form', 'change');" class="secondary outline">
-        Clear Filters
-    </button>
-</form>
+</div>
 
 <!-- Results -->
-<section id="requests-content">
-    <div id="results-summary">
-        <p>Showing {{ requests | length }} of {{ total_count }} requests</p>
-    </div>
+<div id="requests-content">
+    <p class="text-sm opacity-70 mb-3">Showing {{ requests | length }} of {{ total_count }} requests</p>
 
-    <figure>
-        <table id="requests-table">
-            <thead>
-                <tr>
-                    <th>Time</th>
-                    <th>Status</th>
-                    <th>Provider</th>
-                    <th>Model</th>
-                    <th>Tier</th>
-                    <th>Latency</th>
-                    <th>Tokens</th>
-                    <th>Details</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for request in requests %}
-                <tr class="request-row {% if request.status == 'error' %}error-row{% endif %}">
-                    <td>
-                        <time class="timeago" datetime="{{ request.started_at }}">
-                            {{ request.started_at | format_timestamp }}
-                        </time>
-                    </td>
-                    <td>
-                        <span class="status-badge status-{{ request.status }}">
-                            {{ request.status }}
-                        </span>
-                    </td>
-                    <td>{{ request.routed_provider_id or '-' }}</td>
-                    <td><code>{{ request.routed_model_id or '-' }}</code></td>
-                    <td>
-                        {% if request.tier %}
-                        <span class="tier-badge tier-{{ request.tier }}">{{ request.tier }}</span>
-                        {% else %}
-                        -
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if request.latency_ms %}
-                        {{ request.latency_ms }}ms
-                        {% else %}
-                        -
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if request.total_tokens %}
-                        {{ request.total_tokens | format_number }}
-                        <small>({{ request.prompt_tokens or 0 }}+{{ request.completion_tokens or 0 }})</small>
-                        {% else %}
-                        -
-                        {% endif %}
-                    </td>
-                    <td>
-                        <button class="secondary outline small"
-                                hx-get="/admin/api/requests/{{ request.request_id }}"
-                                hx-target="#request-details"
-                                hx-swap="innerHTML">
-                            View
-                        </button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
+    <div class="card bg-base-100 shadow">
+        <div class="card-body p-0">
+            <div class="overflow-x-auto">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Status</th>
+                            <th>Provider</th>
+                            <th>Model</th>
+                            <th>Tier</th>
+                            <th>Latency</th>
+                            <th>Tokens</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for request in requests %}
+                        <tr class="hover:bg-base-300 {% if request.status == 'error' %}bg-error/5{% endif %}">
+                            <td>
+                                <time class="timeago text-xs" datetime="{{ request.started_at }}">
+                                    {{ request.started_at | format_timestamp }}
+                                </time>
+                            </td>
+                            <td>
+                                {% if request.status == 'success' %}
+                                <span class="badge badge-success badge-sm">{{ request.status }}</span>
+                                {% else %}
+                                <span class="badge badge-error badge-sm">{{ request.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ request.routed_provider_id or '-' }}</td>
+                            <td><code class="text-xs bg-base-200 px-1 rounded">{{ request.routed_model_id or '-' }}</code></td>
+                            <td>
+                                {% if request.tier %}
+                                {% if request.tier == 'low' %}
+                                <span class="badge badge-info badge-sm">{{ request.tier }}</span>
+                                {% elif request.tier == 'mid' %}
+                                <span class="badge badge-warning badge-sm">{{ request.tier }}</span>
+                                {% elif request.tier == 'high' %}
+                                <span class="badge badge-error badge-sm">{{ request.tier }}</span>
+                                {% endif %}
+                                {% else %}
+                                <span class="opacity-50">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if request.latency_ms %}
+                                {{ request.latency_ms }}ms
+                                {% else %}
+                                <span class="opacity-50">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if request.total_tokens %}
+                                {{ request.total_tokens | format_number }}
+                                <span class="text-xs opacity-60">({{ request.prompt_tokens or 0 }}+{{ request.completion_tokens or 0 }})</span>
+                                {% else %}
+                                <span class="opacity-50">-</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <button class="btn btn-ghost btn-xs"
+                                        hx-get="/admin/api/requests/{{ request.request_id }}"
+                                        hx-target="#request-details"
+                                        hx-swap="innerHTML">
+                                    View
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
     <!-- Pagination -->
     {% if total_pages > 1 %}
-    <nav class="pagination">
+    <div class="flex justify-center items-center gap-4 mt-6">
         {% if page > 1 %}
-        <a href="/admin/requests?page={{ page - 1 }}" role="button" class="secondary">Previous</a>
+        <a href="/admin/requests?page={{ page - 1 }}" class="btn btn-outline btn-sm">Previous</a>
         {% endif %}
-
-        <span>Page {{ page }} of {{ total_pages }}</span>
-
+        <span class="text-sm">Page {{ page }} of {{ total_pages }}</span>
         {% if page < total_pages %}
-        <a href="/admin/requests?page={{ page + 1 }}" role="button" class="secondary">Next</a>
+        <a href="/admin/requests?page={{ page + 1 }}" class="btn btn-outline btn-sm">Next</a>
         {% endif %}
-    </nav>
+    </div>
     {% endif %}
-</section>
+</div>
 
-<!-- Request Details Modal (populated via HTMX) -->
-<dialog id="request-details-modal">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="document.getElementById('request-details-modal').close()"></button>
-            <h3>Request Details</h3>
-        </header>
+<!-- Request Details Modal -->
+<dialog id="request-details-modal" class="modal">
+    <div class="modal-box w-11/12 max-w-3xl">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold">Request Details</h3>
+            <button class="btn btn-sm btn-circle btn-ghost" onclick="document.getElementById('request-details-modal').close()">✕</button>
+        </div>
         <div id="request-details"></div>
-    </article>
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button>close</button>
+    </form>
 </dialog>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Auto-open modal when details are loaded
 document.body.addEventListener('htmx:afterSwap', function(event) {
     if (event.detail.target.id === 'request-details') {
         document.getElementById('request-details-modal').showModal();

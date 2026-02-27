@@ -135,7 +135,7 @@ def test_dashboard_initial_load_returns_full_page(
 
     # Should contain full page structure
     assert b"<!DOCTYPE html>" in response.content or b"<html" in response.content
-    assert b"<nav" in response.content  # Navigation menu
+    assert b"navbar" in response.content  # Navigation menu
     assert b"Dashboard" in response.content
     assert b"Total Requests" in response.content
 
@@ -160,13 +160,13 @@ def test_dashboard_htmx_refresh_returns_partial(
     # Should NOT contain full page structure
     assert b"<!DOCTYPE html>" not in response.content
     assert b"<html" not in response.content
-    assert b"<nav" not in response.content  # No navigation
+    assert b"navbar" not in response.content  # No navigation
     assert b"<footer" not in response.content  # No footer
 
     # Should contain dashboard content
     assert b"Total Requests" in response.content
     assert b"Provider Health" in response.content
-    assert b"metrics-cards" in response.content
+    assert b"stat-title" in response.content
 
 
 def test_dashboard_time_window_selector_htmx(test_client, mock_auth_success, mock_dashboard_data):
@@ -185,10 +185,10 @@ def test_dashboard_time_window_selector_htmx(test_client, mock_auth_success, moc
 
     # Should be partial HTML
     assert b"<!DOCTYPE html>" not in response.content
-    assert b"<nav" not in response.content
+    assert b"navbar" not in response.content
 
     # Should contain dashboard metrics
-    assert b"metrics-cards" in response.content
+    assert b"stat-title" in response.content
 
 
 # ============================================================================
@@ -328,7 +328,7 @@ def test_dashboard_supports_multiple_time_windows(
     )
 
     assert response.status_code == 200
-    assert b"metrics-cards" in response.content
+    assert b"stat-title" in response.content
 
 
 # ============================================================================

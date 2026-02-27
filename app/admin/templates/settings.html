@@ -3,146 +3,141 @@
 {% block title %}Settings{% endblock %}
 
 {% block content %}
-<h1>Gateway Settings</h1>
+<h1 class="text-2xl font-bold mb-6">Gateway Settings</h1>
 
 <form hx-post="/admin/api/settings" hx-swap="outerHTML" hx-target="#settings-form">
-    <div id="settings-form">
+    <div id="settings-form" class="space-y-6">
         <!-- Health Check Settings -->
-        <section>
-            <h2>Health Checks</h2>
+        <div class="card bg-base-100 shadow">
+            <div class="card-body">
+                <h2 class="card-title">Health Checks</h2>
 
-            <label for="health_interval_seconds">
-                Health Check Interval (seconds)
-                <input type="number" id="health_interval_seconds" name="health.interval_seconds"
-                       value="{{ config.health.interval_seconds or 1 }}" min="1" max="300" step="0.1" required>
-                <small>How often to check provider health (1-300 seconds)</small>
-            </label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <fieldset class="fieldset">
+                        <label class="label" for="health_interval_seconds">
+                            Health Check Interval (seconds)
+                        </label>
+                        <input type="number" id="health_interval_seconds" name="health.interval_seconds"
+                               value="{{ config.health.interval_seconds or 1 }}" min="1" max="300" step="0.1" required
+                               class="input w-full">
+                        <label class="label">How often to check provider health (1-300 seconds)</label>
+                    </fieldset>
 
-            <label for="health_timeout_ms">
-                Health Check Timeout (milliseconds)
-                <input type="number" id="health_timeout_ms" name="health.timeout_ms"
-                       value="{{ config.health.timeout_ms or 600 }}" min="100" max="10000" required>
-                <small>Maximum time to wait for health check response (100-10000 ms)</small>
-            </label>
-        </section>
+                    <fieldset class="fieldset">
+                        <label class="label" for="health_timeout_ms">
+                            Health Check Timeout (milliseconds)
+                        </label>
+                        <input type="number" id="health_timeout_ms" name="health.timeout_ms"
+                               value="{{ config.health.timeout_ms or 600 }}" min="100" max="10000" required
+                               class="input w-full">
+                        <label class="label">Maximum time to wait for health check response (100-10000 ms)</label>
+                    </fieldset>
+                </div>
+            </div>
+        </div>
 
         <!-- Routing Settings -->
-        <section>
-            <h2>Routing Configuration</h2>
+        <div class="card bg-base-100 shadow">
+            <div class="card-body">
+                <h2 class="card-title">Routing Configuration</h2>
 
-            <fieldset>
-                <legend>Scoring Weights</legend>
+                <h3 class="font-semibold mt-2 mb-2">Scoring Weights</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <fieldset class="fieldset">
+                        <label class="label" for="weight_cost">Cost Weight</label>
+                        <input type="number" id="weight_cost" name="routing.weights.cost"
+                               value="{{ config.routing.weights.cost or 0.4 }}" min="0" max="1" step="0.01" required
+                               class="input w-full">
+                        <label class="label">Weight for cost optimization (0-1)</label>
+                    </fieldset>
 
-                <label for="weight_cost">
-                    Cost Weight
-                    <input type="number" id="weight_cost" name="routing.weights.cost"
-                           value="{{ config.routing.weights.cost or 0.4 }}" min="0" max="1" step="0.01" required>
-                    <small>Weight for cost optimization (0-1)</small>
-                </label>
+                    <fieldset class="fieldset">
+                        <label class="label" for="weight_latency">Latency Weight</label>
+                        <input type="number" id="weight_latency" name="routing.weights.latency"
+                               value="{{ config.routing.weights.latency or 0.3 }}" min="0" max="1" step="0.01" required
+                               class="input w-full">
+                        <label class="label">Weight for latency optimization (0-1)</label>
+                    </fieldset>
 
-                <label for="weight_latency">
-                    Latency Weight
-                    <input type="number" id="weight_latency" name="routing.weights.latency"
-                           value="{{ config.routing.weights.latency or 0.3 }}" min="0" max="1" step="0.01" required>
-                    <small>Weight for latency optimization (0-1)</small>
-                </label>
+                    <fieldset class="fieldset">
+                        <label class="label" for="weight_error_rate">Error Rate Weight</label>
+                        <input type="number" id="weight_error_rate" name="routing.weights.error_rate"
+                               value="{{ config.routing.weights.error_rate or 0.2 }}" min="0" max="1" step="0.01" required
+                               class="input w-full">
+                        <label class="label">Weight for error rate consideration (0-1)</label>
+                    </fieldset>
 
-                <label for="weight_error_rate">
-                    Error Rate Weight
-                    <input type="number" id="weight_error_rate" name="routing.weights.error_rate"
-                           value="{{ config.routing.weights.error_rate or 0.2 }}" min="0" max="1" step="0.01" required>
-                    <small>Weight for error rate consideration (0-1)</small>
-                </label>
-
-                <label for="weight_health">
-                    Health Weight
-                    <input type="number" id="weight_health" name="routing.weights.health"
-                           value="{{ config.routing.weights.health or 0.1 }}" min="0" max="1" step="0.01" required>
-                    <small>Weight for health status (0-1)</small>
-                </label>
-            </fieldset>
-        </section>
+                    <fieldset class="fieldset">
+                        <label class="label" for="weight_health">Health Weight</label>
+                        <input type="number" id="weight_health" name="routing.weights.health"
+                               value="{{ config.routing.weights.health or 0.1 }}" min="0" max="1" step="0.01" required
+                               class="input w-full">
+                        <label class="label">Weight for health status (0-1)</label>
+                    </fieldset>
+                </div>
+            </div>
+        </div>
 
         <!-- Classifier Settings -->
-        <section>
-            <h2>Complexity Classifier</h2>
+        <div class="card bg-base-100 shadow">
+            <div class="card-body">
+                <h2 class="card-title">Complexity Classifier</h2>
 
-            <label>
-                <input type="checkbox" id="classifier_enabled" name="classifier.enabled"
-                       {% if config.classifier.enabled %}checked{% endif %}>
-                Enable Ollama-based classifier
-                <small>Use Ollama for advanced complexity classification (requires Ollama setup)</small>
-            </label>
+                <fieldset class="fieldset mb-4">
+                    <label class="label cursor-pointer justify-start gap-3">
+                        <input type="checkbox" id="classifier_enabled" name="classifier.enabled"
+                               class="checkbox checkbox-primary"
+                               {% if config.classifier.enabled %}checked{% endif %}>
+                        <div>
+                            Enable Ollama-based classifier
+                            <p class="text-xs opacity-60">Use Ollama for advanced complexity classification (requires Ollama setup)</p>
+                        </div>
+                    </label>
+                </fieldset>
 
-            <label for="classifier_model">
-                Classifier Model
-                <input type="text" id="classifier_model" name="classifier.ollama_model"
-                       value="{{ config.classifier.ollama_model or 'llama3.2:3b' }}"
-                       placeholder="llama3.2:3b">
-                <small>Ollama model to use for classification</small>
-            </label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <fieldset class="fieldset">
+                        <label class="label" for="classifier_model">Classifier Model</label>
+                        <input type="text" id="classifier_model" name="classifier.ollama_model"
+                               value="{{ config.classifier.ollama_model or 'llama3.2:3b' }}"
+                               placeholder="llama3.2:3b"
+                               class="input w-full">
+                        <label class="label">Ollama model to use for classification</label>
+                    </fieldset>
 
-            <label for="classifier_fallback_tier">
-                Default Tier (when classifier unavailable)
-                <select id="classifier_fallback_tier" name="classifier.fallback_tier" required>
-                    <option value="low" {% if config.classifier.fallback_tier == 'low' %}selected{% endif %}>Low</option>
-                    <option value="mid" {% if config.classifier.fallback_tier == 'mid' %}selected{% endif %}>Mid</option>
-                    <option value="high" {% if config.classifier.fallback_tier == 'high' %}selected{% endif %}>High</option>
-                </select>
-                <small>Fallback tier when classifier is unavailable</small>
-            </label>
-        </section>
+                    <fieldset class="fieldset">
+                        <label class="label" for="classifier_fallback_tier">Default Tier (when classifier unavailable)</label>
+                        <select id="classifier_fallback_tier" name="classifier.fallback_tier" required class="select w-full">
+                            <option value="low" {% if config.classifier.fallback_tier == 'low' %}selected{% endif %}>Low</option>
+                            <option value="mid" {% if config.classifier.fallback_tier == 'mid' %}selected{% endif %}>Mid</option>
+                            <option value="high" {% if config.classifier.fallback_tier == 'high' %}selected{% endif %}>High</option>
+                        </select>
+                        <label class="label">Fallback tier when classifier is unavailable</label>
+                    </fieldset>
+                </div>
+            </div>
+        </div>
 
-        <!-- Request Logging -->
-        <!-- Disabled until logging settings are added to database
-        <section>
-            <h2>Request Logging</h2>
-
-            <label>
-                <input type="checkbox" id="log_requests" name="logging.requests_enabled"
-                       {% if config.logging.requests_enabled %}checked{% endif %}>
-                Log all requests
-                <small>Store request details in database for analytics</small>
-            </label>
-
-            <label>
-                <input type="checkbox" id="log_request_bodies" name="logging.bodies_enabled"
-                       {% if config.logging.bodies_enabled %}checked{% endif %}>
-                Log request bodies
-                <small>Include full request/response bodies in logs (may contain sensitive data)</small>
-            </label>
-
-            <label for="log_retention_days">
-                Log Retention (days)
-                <input type="number" id="log_retention_days" name="logging.retention_days"
-                       value="{{ config.logging.retention_days or 30 }}" min="1" max="365" required>
-                <small>How long to keep request logs (1-365 days)</small>
-            </label>
-        </section>
-        -->
-
-        <button type="submit">Save Settings</button>
+        <button type="submit" class="btn btn-primary">Save Settings</button>
     </div>
 </form>
 
-<div id="settings-status" style="margin-top: 1rem;"></div>
+<div id="settings-status" class="mt-4"></div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-// Show success/error messages
 document.body.addEventListener('htmx:afterSwap', function(event) {
     if (event.detail.target.id === 'settings-form') {
         const statusDiv = document.getElementById('settings-status');
-        statusDiv.innerHTML = '<article class="success"><p>Settings saved successfully!</p></article>';
+        statusDiv.innerHTML = '<div class="alert alert-success"><span>Settings saved successfully!</span></div>';
         setTimeout(() => statusDiv.innerHTML = '', 3000);
     }
 });
 
-// Handle errors
 document.body.addEventListener('htmx:responseError', function(event) {
     const statusDiv = document.getElementById('settings-status');
-    statusDiv.innerHTML = '<article class="error"><p>Failed to save settings. Please try again.</p></article>';
+    statusDiv.innerHTML = '<div class="alert alert-error"><span>Failed to save settings. Please try again.</span></div>';
 });
 </script>
 {% endblock %}

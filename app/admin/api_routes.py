@@ -1091,11 +1091,10 @@ async def get_current_routing_mode(
         snapshot = services.config.get_snapshot()
 
         if not snapshot:
-            # Return error state if snapshot is None
-            html = """<div class="routing-mode-widget">
-                <span class="routing-mode-label">Mode:</span>
-                <span class="routing-mode-value mode-error" title="Config unavailable">Error</span>
-                <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+            html = """<div class="flex items-center gap-2">
+                <span class="text-xs opacity-60">Mode:</span>
+                <span class="badge badge-error badge-sm" title="Config unavailable">Error</span>
+                <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
             </div>"""
             return Response(content=html, media_type="text/html")
 
@@ -1118,23 +1117,29 @@ async def get_current_routing_mode(
             display_mode = global_mode
             mode_label = global_mode
 
-        html = f"""<div class="routing-mode-widget"
+        mode_badge_class = {
+            "passthrough": "badge-info",
+            "failover": "badge-warning",
+            "smart": "badge-success",
+        }.get(display_mode, "badge-ghost")
+
+        html = f"""<div class="flex items-center gap-2"
              hx-get="/admin/api/routing/current-mode"
              hx-trigger="every 10s"
              hx-swap="outerHTML">
-        <span class="routing-mode-label">Mode:</span>
-        <span class="routing-mode-value mode-{display_mode}">{mode_label}</span>
-        <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+        <span class="text-xs opacity-60">Mode:</span>
+        <span class="badge {mode_badge_class} badge-sm">{mode_label}</span>
+        <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
     </div>"""
 
         return Response(content=html, media_type="text/html")
 
     except Exception as e:
         # Return error state on any exception
-        html = f"""<div class="routing-mode-widget">
-            <span class="routing-mode-label">Mode:</span>
-            <span class="routing-mode-value mode-error" title="Error: {str(e)}">Error</span>
-            <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
+        html = f"""<div class="flex items-center gap-2">
+            <span class="text-xs opacity-60">Mode:</span>
+            <span class="badge badge-error badge-sm" title="Error: {str(e)}">Error</span>
+            <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
         </div>"""
         return Response(content=html, media_type="text/html")
 
