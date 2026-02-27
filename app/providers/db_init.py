@@ -34,13 +34,8 @@ async def auto_initialize_providers(db_path: str) -> None:
 
     logger.info(f"Auto-initializing {len(provider_types)} provider types")
 
-    # Connect to database
-    db_file = Path(db_path)
-    if not db_file.exists():
-        logger.error(f"Database file not found: {db_path}")
-        return
-
-    async with aiosqlite.connect(str(db_file)) as db:
+    from app.db import get_db_connection
+    async with get_db_connection(db_path) as db:
         db.row_factory = aiosqlite.Row
 
         try:
@@ -96,6 +91,7 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
         db: Database connection
         provider_type: Provider type identifier
     """
+    import os
     schema = get_provider_schema(provider_type)
 
     # Generate provider_id (use provider_type as base)
@@ -103,6 +99,23 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
 
     # Get display name from schema if available
     display_name = schema.display_name if schema else provider_type.title()
+
+    # Detect if secrets are present in environment
+    env_vars = {
+        "openai": "OPENAI_API_KEY",
+        "anthropic": "ANTHROPIC_API_KEY",
+        "gemini": "GEMINI_API_KEY",
+        "bedrock": "AWS_ACCESS_KEY_ID",
+        "internal": "INTERNAL_API_KEY",
+    }
+    
+    api_key_env = env_vars.get(provider_type)
+    has_secrets = False
+    if api_key_env and os.environ.get(api_key_env):
+        has_secrets = True
+    elif provider_type == "ollama":
+        # Ollama doesn't usually need a secret, assume it's available if master switch is on
+        has_secrets = True
 
     # Build metadata JSON
     metadata = {
@@ -115,22 +128,24 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
         "auto_initialized": True,
     }
 
-    # Insert record (disabled by default)
+    # Insert record (enabled=1 if secrets found)
     await db.execute(
         """
         INSERT INTO providers (
             provider_id,
             provider_type,
             display_name,
+            api_key_env,
             enabled,
             metadata
-        ) VALUES (?, ?, ?, ?, json(?))
+        ) VALUES (?, ?, ?, ?, ?, json(?))
         """,
         (
             provider_id,
             provider_type,
             display_name,
-            0,  # Disabled by default
+            api_key_env,
+            1 if has_secrets else 0,
             _json_dumps(metadata),
         )
     )

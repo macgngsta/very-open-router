@@ -13,6 +13,10 @@ logger = logging.getLogger(__name__)
 # Circuit breaker tracking for timeout enforcement
 _timeout_counters: Dict[str, int] = {}  # provider_id -> consecutive timeout count
 _circuit_open: Dict[str, bool] = {}  # provider_id -> is circuit open
+_circuit_opened_at: Dict[str, float] = {}  # provider_id -> timestamp when circuit opened
+
+# Circuit breaker recovery TTL: after this many seconds, allow a probe request
+CIRCUIT_BREAKER_TTL_SECONDS = 60
 
 
 class ExecutionAttempt:
@@ -107,13 +111,18 @@ async def execute_single_attempt(
         provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
 
         # Create adapter
-        adapter = create_adapter(provider_id, model_id, provider_config_dict)
+        adapter = await create_adapter(provider_id, model_id, provider_config_dict)
 
-        # Check circuit breaker
+        # Check circuit breaker (with half-open recovery)
         if _circuit_open.get(provider_id, False):
-            logger.warning(f"Circuit breaker open for {provider_id}, skipping attempt")
-            attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
-            return None, attempt
+            opened_at = _circuit_opened_at.get(provider_id, 0)
+            elapsed = time.time() - opened_at
+            if elapsed < CIRCUIT_BREAKER_TTL_SECONDS:
+                logger.warning(f"Circuit breaker open for {provider_id} ({elapsed:.0f}s/{CIRCUIT_BREAKER_TTL_SECONDS}s), skipping attempt")
+                attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
+                return None, attempt
+            else:
+                logger.info(f"Circuit breaker half-open for {provider_id} after {elapsed:.0f}s, allowing probe request")
 
         # Execute request with timeout enforcement
         try:
@@ -126,9 +135,10 @@ async def execute_single_attempt(
             else:
                 response = await adapter.execute(request)
 
-            # Reset timeout counter on success
+            # Reset timeout counter and close circuit on success
             _timeout_counters[provider_id] = 0
             _circuit_open[provider_id] = False
+            _circuit_opened_at.pop(provider_id, None)
 
         except asyncio.TimeoutError:
             logger.error(f"Request timeout for {provider_id}/{model_id} after {timeout_ms}ms")
@@ -139,6 +149,7 @@ async def execute_single_attempt(
             # Open circuit breaker after 3 consecutive timeouts
             if _timeout_counters[provider_id] >= 3:
                 _circuit_open[provider_id] = True
+                _circuit_opened_at[provider_id] = time.time()
                 logger.error(f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts")
 
             attempt.finish(ok=False, status_code=408, error_message=f"Request timeout after {timeout_ms}ms")
@@ -179,13 +190,18 @@ async def execute_single_attempt_stream(
         provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
 
         # Create adapter
-        adapter = create_adapter(provider_id, model_id, provider_config_dict)
+        adapter = await create_adapter(provider_id, model_id, provider_config_dict)
 
-        # Check circuit breaker
+        # Check circuit breaker (with half-open recovery)
         if _circuit_open.get(provider_id, False):
-            logger.warning(f"Circuit breaker open for {provider_id}, skipping streaming attempt")
-            attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
-            return None, attempt
+            opened_at = _circuit_opened_at.get(provider_id, 0)
+            elapsed = time.time() - opened_at
+            if elapsed < CIRCUIT_BREAKER_TTL_SECONDS:
+                logger.warning(f"Circuit breaker open for {provider_id} ({elapsed:.0f}s/{CIRCUIT_BREAKER_TTL_SECONDS}s), skipping streaming attempt")
+                attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
+                return None, attempt
+            else:
+                logger.info(f"Circuit breaker half-open for {provider_id} after {elapsed:.0f}s, allowing probe request")
 
         # Execute streaming request with timeout for initial connection
         # Note: We return the generator directly. Success/Failure of the stream
@@ -200,9 +216,10 @@ async def execute_single_attempt_stream(
             else:
                 stream = adapter.execute_stream(request)
 
-            # Reset timeout counter on successful connection
+            # Reset timeout counter and close circuit on successful connection
             _timeout_counters[provider_id] = 0
             _circuit_open[provider_id] = False
+            _circuit_opened_at.pop(provider_id, None)
 
         except asyncio.TimeoutError:
             logger.error(f"Streaming timeout for {provider_id}/{model_id} after {timeout_ms}ms")
@@ -213,6 +230,7 @@ async def execute_single_attempt_stream(
             # Open circuit breaker after 3 consecutive timeouts
             if _timeout_counters[provider_id] >= 3:
                 _circuit_open[provider_id] = True
+                _circuit_opened_at[provider_id] = time.time()
                 logger.error(f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts")
 
             attempt.finish(ok=False, status_code=408, error_message=f"Streaming timeout after {timeout_ms}ms")

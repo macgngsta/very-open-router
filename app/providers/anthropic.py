@@ -197,60 +197,59 @@ class AnthropicAdapter(ProviderAdapter):
                         response_body=error_body,
                         provider_id=self.provider_id
                     )
+
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+
+                    # Anthropic SSE format: "event: event_type\ndata: {json}"
+                    if line.startswith("event:"):
+                        continue
+
+                    if line.startswith("data:"):
+                        data_json = line.split(":", 1)[1].strip()
+
+                        try:
+                            event_data = json.loads(data_json)
+
+                            # Handle content_block_delta events (text content)
+                            if event_data.get("type") == "content_block_delta":
+                                delta = event_data.get("delta", {})
+                                if delta.get("type") == "text_delta" and delta.get("text"):
+                                    yield CanonicalStreamChunk(
+                                        request_id=request.request_id,
+                                        delta=delta["text"],
+                                        finish_reason=None
+                                    )
+
+                            # Handle message_delta events (final metadata)
+                            elif event_data.get("type") == "message_delta":
+                                delta = event_data.get("delta", {})
+                                finish_reason = delta.get("stop_reason")
+
+                                # Extract usage if present
+                                usage = None
+                                if event_data.get("usage"):
+                                    usage_data = event_data["usage"]
+                                    usage = CanonicalUsage(
+                                        prompt_tokens=usage_data.get("input_tokens", 0),
+                                        completion_tokens=usage_data.get("output_tokens", 0),
+                                        total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
+                                    )
+
+                                if finish_reason or usage:
+                                    yield CanonicalStreamChunk(
+                                        request_id=request.request_id,
+                                        delta="",
+                                        finish_reason=finish_reason,
+                                        usage=usage
+                                    )
+
+                        except json.JSONDecodeError:
+                            continue  # Skip invalid JSON
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to Anthropic API: {str(e)}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id
             )
-
-            async for line in response.aiter_lines():
-                if not line.strip():
-                    continue
-
-                # Anthropic SSE format: "event: event_type\ndata: {json}"
-                if line.startswith("event:"):
-                    event_type = line.split(":", 1)[1].strip()
-                    continue
-
-                if line.startswith("data:"):
-                    data_json = line.split(":", 1)[1].strip()
-
-                    try:
-                        event_data = json.loads(data_json)
-
-                        # Handle content_block_delta events (text content)
-                        if event_data.get("type") == "content_block_delta":
-                            delta = event_data.get("delta", {})
-                            if delta.get("type") == "text_delta" and delta.get("text"):
-                                yield CanonicalStreamChunk(
-                                    request_id=request.request_id,
-                                    delta=delta["text"],
-                                    finish_reason=None
-                                )
-
-                        # Handle message_delta events (final metadata)
-                        elif event_data.get("type") == "message_delta":
-                            delta = event_data.get("delta", {})
-                            finish_reason = delta.get("stop_reason")
-
-                            # Extract usage if present
-                            usage = None
-                            if event_data.get("usage"):
-                                usage_data = event_data["usage"]
-                                usage = CanonicalUsage(
-                                    prompt_tokens=usage_data.get("input_tokens", 0),
-                                    completion_tokens=usage_data.get("output_tokens", 0),
-                                    total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
-                                )
-
-                            if finish_reason or usage:
-                                yield CanonicalStreamChunk(
-                                    request_id=request.request_id,
-                                    delta="",
-                                    finish_reason=finish_reason,
-                                    usage=usage
-                                )
-
-                    except json.JSONDecodeError:
-                        continue  # Skip invalid JSON

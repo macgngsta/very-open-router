@@ -1,0 +1,11 @@
+services:
+  router:
+    build: .
+    env_file: .env
+    ports:
+      - "${PORT:-5001}:5001"
+    volumes:
+      - router-data:/data
+
+volumes:
+  router-data:

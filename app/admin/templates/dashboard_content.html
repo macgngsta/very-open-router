@@ -48,6 +48,7 @@
 </section>
 
 <!-- Smart Routing Details -->
+{% if smart_stats and (smart_stats.low_count or smart_stats.mid_count or smart_stats.high_count) %}
 <section>
     <h2>Smart Routing Tier Distribution</h2>
     <div class="metrics-cards">
@@ -76,8 +77,10 @@
         </article>
     </div>
 </section>
+{% endif %}
 
 <!-- Failover Statistics -->
+{% if failover_stats and failover_stats.multi_attempt_count %}
 <section>
     <h2>Failover Statistics</h2>
     <div class="metrics-cards">
@@ -118,6 +121,7 @@
     </figure>
     {% endif %}
 </section>
+{% endif %}
 
 <!-- Provider Health Table -->
 <section>
@@ -196,6 +200,7 @@
 </section>
 
 <!-- Recent Errors -->
+{% if recent_errors %}
 <section>
     <h2>Recent Errors</h2>
     <figure>
@@ -229,3 +234,4 @@
         </table>
     </figure>
 </section>
+{% endif %}

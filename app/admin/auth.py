@@ -18,7 +18,7 @@ from typing import Optional
 from itsdangerous import BadSignature, SignatureExpired, TimestampSigner, URLSafeTimedSerializer
 from fastapi import Request, Cookie, HTTPException
 
-from app.config import settings
+import app.config
 
 logger = logging.getLogger(__name__)
 
@@ -59,13 +59,13 @@ async def verify_admin_token(token: str) -> bool:
     Raises:
         MissingConfigError: If ROUTER_ADMIN_TOKEN is not configured
     """
-    if not settings.router_admin_token:
+    if not app.config.settings.router_admin_token:
         logger.error("ROUTER_ADMIN_TOKEN environment variable is not set")
         raise MissingConfigError("Admin authentication is not configured")
 
     # Use constant-time comparison to prevent timing attacks
     try:
-        return secrets.compare_digest(token, settings.router_admin_token)
+        return secrets.compare_digest(token, app.config.settings.router_admin_token)
     except Exception as e:
         logger.warning(f"Error comparing tokens: {e}")
         return False
@@ -83,12 +83,12 @@ async def create_session_cookie() -> str:
     Raises:
         MissingConfigError: If ROUTER_COOKIE_SECRET is not configured
     """
-    if not settings.router_cookie_secret:
+    if not app.config.settings.router_cookie_secret:
         logger.error("ROUTER_COOKIE_SECRET environment variable is not set")
         raise MissingConfigError("Cookie signing is not configured")
 
     # Create a signer with the configured secret
-    signer = TimestampSigner(settings.router_cookie_secret)
+    signer = TimestampSigner(app.config.settings.router_cookie_secret)
 
     # Generate a random session ID
     session_id = secrets.token_urlsafe(32)
@@ -113,7 +113,7 @@ async def verify_session_cookie(cookie: str) -> bool:
     Raises:
         MissingConfigError: If ROUTER_COOKIE_SECRET is not configured
     """
-    if not settings.router_cookie_secret:
+    if not app.config.settings.router_cookie_secret:
         logger.error("ROUTER_COOKIE_SECRET environment variable is not set")
         raise MissingConfigError("Cookie signing is not configured")
 
@@ -122,7 +122,7 @@ async def verify_session_cookie(cookie: str) -> bool:
         return False
 
     # Create a signer with the configured secret
-    signer = TimestampSigner(settings.router_cookie_secret)
+    signer = TimestampSigner(app.config.settings.router_cookie_secret)
 
     try:
         # Verify signature and check expiration
@@ -179,10 +179,10 @@ async def check_auth_configured() -> tuple[bool, list[str]]:
     """
     missing = []
 
-    if not settings.router_admin_token:
+    if not app.config.settings.router_admin_token:
         missing.append("ROUTER_ADMIN_TOKEN")
 
-    if not settings.router_cookie_secret:
+    if not app.config.settings.router_cookie_secret:
         missing.append("ROUTER_COOKIE_SECRET")
 
     is_configured = len(missing) == 0
@@ -264,11 +264,11 @@ def generate_csrf_token(session_cookie: str) -> str:
     Raises:
         MissingConfigError: If ROUTER_COOKIE_SECRET is not configured
     """
-    if not settings.router_cookie_secret:
+    if not app.config.settings.router_cookie_secret:
         logger.error("ROUTER_COOKIE_SECRET environment variable is not set")
         raise MissingConfigError("Cookie signing is not configured")
 
-    serializer = URLSafeTimedSerializer(settings.router_cookie_secret)
+    serializer = URLSafeTimedSerializer(app.config.settings.router_cookie_secret)
     return serializer.dumps(session_cookie, salt="csrf")
 
 
@@ -283,7 +283,7 @@ def verify_csrf_token(csrf_token: str, session_cookie: str, max_age: int = CSRF_
     Returns:
         bool: True if the token is valid and matches the session, False otherwise
     """
-    if not settings.router_cookie_secret:
+    if not app.config.settings.router_cookie_secret:
         logger.error("ROUTER_COOKIE_SECRET environment variable is not set")
         return False
 
@@ -291,7 +291,7 @@ def verify_csrf_token(csrf_token: str, session_cookie: str, max_age: int = CSRF_
         logger.debug("Missing CSRF token or session cookie")
         return False
 
-    serializer = URLSafeTimedSerializer(settings.router_cookie_secret)
+    serializer = URLSafeTimedSerializer(app.config.settings.router_cookie_secret)
     try:
         data = serializer.loads(csrf_token, salt="csrf", max_age=max_age)
         return secrets.compare_digest(data, session_cookie)

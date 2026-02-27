@@ -36,7 +36,8 @@ class MigrationManager:
 
     async def init_migration_table(self):
         """Create the migration tracking table."""
-        async with aiosqlite.connect(self.db_path) as db:
+        from app.db import get_db_connection
+        async with get_db_connection(self.db_path) as db:
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS schema_migrations (
                     version INTEGER PRIMARY KEY,
@@ -48,7 +49,8 @@ class MigrationManager:
 
     async def get_applied_migrations(self) -> List[int]:
         """Get list of applied migration versions."""
-        async with aiosqlite.connect(self.db_path) as db:
+        from app.db import get_db_connection
+        async with get_db_connection(self.db_path) as db:
             cursor = await db.execute("""
                 SELECT version FROM schema_migrations ORDER BY version
             """)
@@ -103,7 +105,8 @@ class MigrationManager:
 
         logger.info(f"Applying migration {migration.version}: {migration.name}")
 
-        async with aiosqlite.connect(self.db_path) as db:
+        from app.db import get_db_connection
+        async with get_db_connection(self.db_path) as db:
             try:
                 # Apply the migration
                 await migration.up(db)

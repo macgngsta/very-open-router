@@ -1,9 +1,9 @@
 """Log cleanup utilities for Very Open Router."""
+import aiosqlite
 import logging
 import time
-import aiosqlite
 from app.config import settings
-from app.db import get_setting, set_setting
+from app.db import get_setting, set_setting, get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,10 @@ async def cleanup_old_logs(force: bool = False) -> dict:
 
     logger.info(f"Running log cleanup: deleting logs older than {retention_days} days")
 
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    metrics_db_path = get_metrics_db_path()
+
+    async with get_db_connection(metrics_db_path) as db:
         # Count records before cleanup
         cursor = await db.execute("""
             SELECT COUNT(*) FROM request_log WHERE started_at < ?
@@ -68,11 +71,11 @@ async def cleanup_old_logs(force: bool = False) -> dict:
 
         await db.commit()
 
-        # Vacuum to reclaim space (optional, can be slow on large DBs)
-        logger.info("Running VACUUM to reclaim disk space")
+        # Vacuum to reclaim space
+        logger.info(f"Running VACUUM on {metrics_db_path} to reclaim disk space")
         await db.execute("VACUUM")
 
-    # Update last cleanup timestamp
+    # Update last cleanup timestamp (Config DB)
     await set_setting('last_log_cleanup_at', now_ms, updated_by='system_cleanup')
 
     result = {
@@ -92,7 +95,10 @@ async def cleanup_old_logs(force: bool = False) -> dict:
 
 async def get_log_stats() -> dict:
     """Get statistics about log storage."""
-    async with aiosqlite.connect(settings.database_path) as db:
+    from app.db import get_metrics_db_path
+    metrics_db_path = get_metrics_db_path()
+    
+    async with get_db_connection(metrics_db_path) as db:
         db.row_factory = aiosqlite.Row
 
         # Get request log stats
@@ -117,7 +123,7 @@ async def get_log_stats() -> dict:
 
         # Get database file size
         import os
-        db_size_bytes = os.path.getsize(settings.database_path) if os.path.exists(settings.database_path) else 0
+        db_size_bytes = os.path.getsize(metrics_db_path) if os.path.exists(metrics_db_path) else 0
         db_size_mb = db_size_bytes / (1024 * 1024)
 
         return {
