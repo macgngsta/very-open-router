@@ -1546,7 +1546,7 @@ For specific topics, refer to these companion documents:
 ### Getting Started
 - **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 minutes)
 - **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - One-page cheat sheet
-- **[README.md](README.md)** - Project overview
+- **[README.md](../README.md)** - Project overview
 
 ### Admin Console
 - **[docs/admin/README.md](docs/admin/README.md)** - Admin documentation index
