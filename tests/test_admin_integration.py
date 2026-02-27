@@ -12,11 +12,10 @@ class TestAdminIntegrationFlows:
         """Test complete provider CRUD workflow."""
         # 1. Login
         login_response = test_client.post(
-            "/admin/api/auth/login",
-            json={"token": "test-admin-token-secure-123"}
+            "/admin/api/auth/login", json={"token": "test-admin-token-secure-123"}
         )
         assert login_response.status_code == 200
-        
+
         # Set cookie manually
         session_cookie = login_response.cookies.get("admin_session")
         assert session_cookie is not None
@@ -34,7 +33,7 @@ class TestAdminIntegrationFlows:
             "provider_type": "openai",
             "display_name": "Test Workflow Provider",
             "enabled": True,
-            "priority": 100
+            "priority": 100,
         }
         create_response = test_client.post("/admin/api/providers", json=provider_data)
         assert create_response.status_code == 200
@@ -54,7 +53,7 @@ class TestAdminIntegrationFlows:
         # 6. Update provider
         update_response = test_client.put(
             "/admin/api/providers/test-workflow-provider",
-            json={"display_name": "Updated Name", "priority": 150}
+            json={"display_name": "Updated Name", "priority": 150},
         )
         assert update_response.status_code == 200
 
@@ -98,7 +97,7 @@ class TestAdminIntegrationFlows:
             "provider_type": "openai",
             "display_name": "Workflow OpenAI",
             "enabled": True,
-            "priority": 100
+            "priority": 100,
         }
         provider_response = authenticated_client.post("/admin/api/providers", json=provider_data)
         assert provider_response.status_code == 200
@@ -114,9 +113,11 @@ class TestAdminIntegrationFlows:
             "provider_model_id": "gpt-4-turbo",
             "tier": "high",
             "priority": 100,
-            "enabled": True
+            "enabled": True,
         }
-        candidate1_response = authenticated_client.post("/admin/api/candidates", json=candidate1_data)
+        candidate1_response = authenticated_client.post(
+            "/admin/api/candidates", json=candidate1_data
+        )
         assert candidate1_response.status_code == 200
         candidate1_id = candidate1_response.json()["candidate_id"]
 
@@ -127,13 +128,17 @@ class TestAdminIntegrationFlows:
             "provider_model_id": "gpt-3.5-turbo-0125",
             "tier": "mid",
             "priority": 80,
-            "enabled": True
+            "enabled": True,
         }
-        candidate2_response = authenticated_client.post("/admin/api/candidates", json=candidate2_data)
+        candidate2_response = authenticated_client.post(
+            "/admin/api/candidates", json=candidate2_data
+        )
         assert candidate2_response.status_code == 200
 
         # 5. List all candidates for this provider
-        list_response = authenticated_client.get("/admin/api/candidates?provider_id=workflow-openai")
+        list_response = authenticated_client.get(
+            "/admin/api/candidates?provider_id=workflow-openai"
+        )
         candidates = list_response.json()["candidates"]
         assert len(candidates) == 2
 
@@ -145,8 +150,7 @@ class TestAdminIntegrationFlows:
 
         # 7. Update candidate priority
         update_response = authenticated_client.put(
-            f"/admin/api/candidates/{candidate1_id}",
-            json={"priority": 120}
+            f"/admin/api/candidates/{candidate1_id}", json={"priority": 120}
         )
         assert update_response.status_code == 200
 
@@ -155,7 +159,9 @@ class TestAdminIntegrationFlows:
         assert delete_response.status_code == 200
 
         # 9. Verify only one candidate remains
-        list_response2 = authenticated_client.get("/admin/api/candidates?provider_id=workflow-openai")
+        list_response2 = authenticated_client.get(
+            "/admin/api/candidates?provider_id=workflow-openai"
+        )
         remaining = list_response2.json()["candidates"]
         assert len(remaining) == 1
         assert remaining[0]["logical_model"] == "gpt-3.5-turbo"
@@ -168,7 +174,7 @@ class TestAdminIntegrationFlows:
             "health.interval_seconds": "2.0",
             "health.timeout_ms": "500",
             "classifier.enabled": "true",
-            "classifier.ollama_model": "llama3.2:3b"
+            "classifier.ollama_model": "llama3.2:3b",
         }
         bulk_response = authenticated_client.post("/admin/api/settings", json=settings_data)
         assert bulk_response.status_code == 200
@@ -183,13 +189,9 @@ class TestAdminIntegrationFlows:
         assert settings["classifier.ollama_model"]["value"] == "llama3.2:3b"
 
         # 3. Update a single setting
-        single_update = {
-            "value": 3.0,
-            "description": "Updated health check interval"
-        }
+        single_update = {"value": 3.0, "description": "Updated health check interval"}
         single_response = authenticated_client.put(
-            "/admin/api/settings/health.interval_seconds",
-            json=single_update
+            "/admin/api/settings/health.interval_seconds", json=single_update
         )
         assert single_response.status_code == 200
 
@@ -203,7 +205,7 @@ class TestAdminIntegrationFlows:
             "routing.weights.cost": "0.5",
             "routing.weights.latency": "0.3",
             "routing.weights.error_rate": "0.15",
-            "routing.weights.health": "0.05"
+            "routing.weights.health": "0.05",
         }
         nested_response = authenticated_client.post("/admin/api/settings", json=nested_data)
         assert nested_response.status_code == 200
@@ -216,7 +218,9 @@ class TestAdminIntegrationFlows:
         assert weights["latency"] == 0.3
 
     @pytest.mark.asyncio
-    async def test_multi_provider_candidate_scenario(self, authenticated_client, seed_logical_models):
+    async def test_multi_provider_candidate_scenario(
+        self, authenticated_client, seed_logical_models
+    ):
         """Test scenario with multiple providers and their candidates."""
         # 1. Create OpenAI provider
         openai_provider = {
@@ -224,7 +228,7 @@ class TestAdminIntegrationFlows:
             "provider_type": "openai",
             "display_name": "Multi OpenAI",
             "enabled": True,
-            "priority": 100
+            "priority": 100,
         }
         authenticated_client.post("/admin/api/providers", json=openai_provider)
 
@@ -234,7 +238,7 @@ class TestAdminIntegrationFlows:
             "provider_type": "anthropic",
             "display_name": "Multi Anthropic",
             "enabled": True,
-            "priority": 90
+            "priority": 90,
         }
         authenticated_client.post("/admin/api/providers", json=anthropic_provider)
 
@@ -244,7 +248,7 @@ class TestAdminIntegrationFlows:
             "provider_id": "multi-openai",
             "provider_model_id": "gpt-4-turbo",
             "tier": "high",
-            "priority": 100
+            "priority": 100,
         }
         authenticated_client.post("/admin/api/candidates", json=gpt4_candidate)
 
@@ -254,7 +258,7 @@ class TestAdminIntegrationFlows:
             "provider_id": "multi-anthropic",
             "provider_model_id": "claude-3-opus-20240229",
             "tier": "high",
-            "priority": 95
+            "priority": 95,
         }
         authenticated_client.post("/admin/api/candidates", json=claude_candidate)
 
@@ -264,10 +268,14 @@ class TestAdminIntegrationFlows:
         assert len(providers) == 2
 
         # 6. Verify candidates are distributed correctly
-        openai_candidates = authenticated_client.get("/admin/api/candidates?provider_id=multi-openai")
+        openai_candidates = authenticated_client.get(
+            "/admin/api/candidates?provider_id=multi-openai"
+        )
         assert len(openai_candidates.json()["candidates"]) == 1
 
-        anthropic_candidates = authenticated_client.get("/admin/api/candidates?provider_id=multi-anthropic")
+        anthropic_candidates = authenticated_client.get(
+            "/admin/api/candidates?provider_id=multi-anthropic"
+        )
         assert len(anthropic_candidates.json()["candidates"]) == 1
 
         # 7. Filter by tier (should get both)
@@ -288,9 +296,7 @@ class TestAdminIntegrationFlows:
 
         # 3. Submit login form
         login_submit = test_client.post(
-            "/admin/login",
-            data={"token": "test-admin-token-secure-123"},
-            follow_redirects=False
+            "/admin/login", data={"token": "test-admin-token-secure-123"}, follow_redirects=False
         )
         assert login_submit.status_code == 303
         assert "/admin" in login_submit.headers.get("location", "")
@@ -325,7 +331,7 @@ class TestAdminIntegrationFlows:
             "provider_type": "openai",
             "display_name": "First",
             "enabled": True,
-            "priority": 100
+            "priority": 100,
         }
         first_create = authenticated_client.post("/admin/api/providers", json=provider_data)
         assert first_create.status_code == 200
@@ -336,8 +342,7 @@ class TestAdminIntegrationFlows:
 
         # 2. Try to update nonexistent provider
         update_response = authenticated_client.put(
-            "/admin/api/providers/nonexistent",
-            json={"priority": 100}
+            "/admin/api/providers/nonexistent", json={"priority": 100}
         )
         assert update_response.status_code == 404
 
@@ -354,7 +359,7 @@ class TestAdminIntegrationFlows:
             "logical_model": "gpt-4",
             "provider_id": "nonexistent-provider",
             "provider_model_id": "gpt-4",
-            "tier": "high"
+            "tier": "high",
         }
         candidate_response = authenticated_client.post("/admin/api/candidates", json=candidate_data)
         # Should fail with foreign key constraint or similar

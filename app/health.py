@@ -3,9 +3,10 @@
 This module provides config-driven health checks that automatically discover
 and test all enabled providers via the plugin registry system.
 """
-import time
+
 import logging
-from typing import Dict, Any, Optional
+import time
+from typing import Any, Dict, Optional
 
 from app.config_manager import ConfigManager
 from app.providers.factory import create_adapter
@@ -14,8 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 async def check_provider(
-    provider_id: str,
-    provider_config: Dict[str, Any]
+    provider_id: str, provider_config: Dict[str, Any]
 ) -> tuple[bool, Optional[float], Optional[str]]:
     """Check health of a specific provider using its test_connection method.
 
@@ -43,7 +43,7 @@ async def check_provider(
         adapter = await create_adapter(
             provider_id=provider_id,
             model_id=f"test-{provider_type}",
-            provider_config=provider_config
+            provider_config=provider_config,
         )
 
         # Run the provider's test_connection method
@@ -95,15 +95,14 @@ async def check_all(config_manager: ConfigManager) -> Dict[str, Dict[str, Any]]:
     results = {}
     for provider_id, provider_config in providers.items():
         ok, latency_ms, error_message = await check_provider(
-            provider_id=provider_id,
-            provider_config=provider_config.model_dump()
+            provider_id=provider_id, provider_config=provider_config.model_dump()
         )
 
         results[provider_id] = {
             "ok": ok,
             "latency_ms": latency_ms,
             "error_message": error_message,
-            "checked_at": int(time.time() * 1000)
+            "checked_at": int(time.time() * 1000),
         }
 
     healthy_count = sum(1 for r in results.values() if r["ok"])

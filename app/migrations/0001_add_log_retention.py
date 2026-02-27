@@ -5,6 +5,7 @@ This migration:
 2. Creates a stored procedure equivalent (trigger) to auto-cleanup old logs
 3. Adds an index on started_at for faster cleanup queries
 """
+
 from app.migrations.migration_manager import Migration
 
 
@@ -19,30 +20,36 @@ class LogRetentionMigration(Migration):
         import time
 
         # Add log retention setting (default 90 days)
-        await db.execute("""
+        await db.execute(
+            """
             INSERT OR IGNORE INTO app_settings (key, value, value_type, description, updated_at, updated_by)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            'log_retention_days',
-            '90',
-            'int',
-            'Number of days to keep request logs (0 = keep forever)',
-            int(time.time() * 1000),
-            'system_migration'
-        ))
+        """,
+            (
+                "log_retention_days",
+                "90",
+                "int",
+                "Number of days to keep request logs (0 = keep forever)",
+                int(time.time() * 1000),
+                "system_migration",
+            ),
+        )
 
         # Add last_cleanup_at tracking
-        await db.execute("""
+        await db.execute(
+            """
             INSERT OR IGNORE INTO app_settings (key, value, value_type, description, updated_at, updated_by)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (
-            'last_log_cleanup_at',
-            '0',
-            'int',
-            'Timestamp of last log cleanup operation',
-            int(time.time() * 1000),
-            'system_migration'
-        ))
+        """,
+            (
+                "last_log_cleanup_at",
+                "0",
+                "int",
+                "Timestamp of last log cleanup operation",
+                int(time.time() * 1000),
+                "system_migration",
+            ),
+        )
 
         # Ensure we have an index on started_at for efficient cleanup
         # This might already exist from init_db, but we add it here for safety

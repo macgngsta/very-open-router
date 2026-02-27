@@ -5,9 +5,9 @@ all registered providers that don't have records yet.
 """
 
 import logging
-import aiosqlite
 from typing import Set
-from pathlib import Path
+
+import aiosqlite
 
 from app.providers.registry import get_all_provider_types, get_provider_schema
 
@@ -35,6 +35,7 @@ async def auto_initialize_providers(db_path: str) -> None:
     logger.info(f"Auto-initializing {len(provider_types)} provider types")
 
     from app.db import get_db_connection
+
     async with get_db_connection(db_path) as db:
         db.row_factory = aiosqlite.Row
 
@@ -53,8 +54,7 @@ async def auto_initialize_providers(db_path: str) -> None:
                         logger.info(f"Created database record for provider: {provider_type}")
                     except Exception as e:
                         logger.error(
-                            f"Failed to create record for {provider_type}: {e}",
-                            exc_info=True
+                            f"Failed to create record for {provider_type}: {e}", exc_info=True
                         )
 
             # Commit all changes
@@ -92,6 +92,7 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
         provider_type: Provider type identifier
     """
     import os
+
     schema = get_provider_schema(provider_type)
 
     # Generate provider_id (use provider_type as base)
@@ -108,7 +109,7 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
         "bedrock": "AWS_ACCESS_KEY_ID",
         "internal": "INTERNAL_API_KEY",
     }
-    
+
     api_key_env = env_vars.get(provider_type)
     has_secrets = False
     if api_key_env and os.environ.get(api_key_env):
@@ -147,7 +148,7 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
             api_key_env,
             1 if has_secrets else 0,
             _json_dumps(metadata),
-        )
+        ),
     )
 
 
@@ -161,4 +162,5 @@ def _json_dumps(obj: dict) -> str:
         JSON string
     """
     import json
+
     return json.dumps(obj)

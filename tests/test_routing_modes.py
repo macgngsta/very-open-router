@@ -1,8 +1,9 @@
 """Tests for v0.2 routing mode detection (app/routing/modes.py)."""
 
 import pytest
-from app.routing.modes import determine_routing_mode, RoutingMode
-from app.models.canonical import CanonicalRequest, CanonicalMessage
+
+from app.models.canonical import CanonicalMessage, CanonicalRequest
+from app.routing.modes import RoutingMode, determine_routing_mode
 
 
 @pytest.mark.asyncio
@@ -16,13 +17,10 @@ class TestRoutingModeDetection:
             ingress_protocol="openai_chat",
             model="low",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
-        settings_snapshot = {
-            "routing.mode.global": "smart",
-            "routing.mode.by_ingress": {}
-        }
+        settings_snapshot = {"routing.mode.global": "smart", "routing.mode.by_ingress": {}}
 
         mode = await determine_routing_mode(request, settings_snapshot)
         assert mode == RoutingMode.SMART
@@ -34,14 +32,12 @@ class TestRoutingModeDetection:
             ingress_protocol="openai_chat",
             model="low",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {
             "routing.mode.global": "smart",
-            "routing.mode.by_ingress": {
-                "openai_chat": "failover"
-            }
+            "routing.mode.by_ingress": {"openai_chat": "failover"},
         }
 
         mode = await determine_routing_mode(request, settings_snapshot)
@@ -55,14 +51,12 @@ class TestRoutingModeDetection:
             model="low",
             messages=[CanonicalMessage(role="user", content="Test")],
             stream=False,
-            forced_mode="passthrough"  # Per-request override
+            forced_mode="passthrough",  # Per-request override
         )
 
         settings_snapshot = {
             "routing.mode.global": "smart",
-            "routing.mode.by_ingress": {
-                "openai_chat": "failover"
-            }
+            "routing.mode.by_ingress": {"openai_chat": "failover"},
         }
 
         mode = await determine_routing_mode(request, settings_snapshot)
@@ -76,13 +70,10 @@ class TestRoutingModeDetection:
             model="low",
             messages=[CanonicalMessage(role="user", content="Test")],
             stream=False,
-            forced_mode="invalid_mode"
+            forced_mode="invalid_mode",
         )
 
-        settings_snapshot = {
-            "routing.mode.global": "smart",
-            "routing.mode.by_ingress": {}
-        }
+        settings_snapshot = {"routing.mode.global": "smart", "routing.mode.by_ingress": {}}
 
         mode = await determine_routing_mode(request, settings_snapshot)
         assert mode == RoutingMode.SMART
@@ -95,14 +86,12 @@ class TestRoutingModeDetection:
             ingress_protocol="anthropic_messages",
             model="mid",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {
             "routing.mode.global": "smart",
-            "routing.mode.by_ingress": {
-                "anthropic_messages": "passthrough"
-            }
+            "routing.mode.by_ingress": {"anthropic_messages": "passthrough"},
         }
 
         mode = await determine_routing_mode(request, settings_snapshot)

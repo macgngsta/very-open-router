@@ -1,30 +1,35 @@
 """OpenAI API ingress routes."""
-import time
+
 import json
 import logging
-from typing import List
+import time
 
-from fastapi import APIRouter, Request, Depends, HTTPException
-from fastapi.responses import StreamingResponse, JSONResponse
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.models.openai import (
-    ChatCompletionRequest, ChatCompletionResponse, ChatCompletionChoice,
-    ChatMessage, ChatCompletionUsage, ChatCompletionChunk,
-    ChatCompletionChunkChoice, ChatCompletionChunkDelta,
-    Model, ModelListResponse
-)
-from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalToolDefinition
-from app.routing.router import (
-    execute_with_v02_routing, execute_stream_with_v02_routing
-)
 from app.api.auth import verify_api_key
+from app.models.canonical import CanonicalMessage, CanonicalRequest, CanonicalToolDefinition
+from app.models.openai import (
+    ChatCompletionChoice,
+    ChatCompletionChunk,
+    ChatCompletionChunkChoice,
+    ChatCompletionChunkDelta,
+    ChatCompletionRequest,
+    ChatCompletionResponse,
+    ChatCompletionUsage,
+    ChatMessage,
+    Model,
+    ModelListResponse,
+)
+from app.routing.router import execute_stream_with_v02_routing, execute_with_v02_routing
 from app.services import AppServices, get_services
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 security = HTTPBearer()
+
 
 async def get_tenant(credentials: HTTPAuthorizationCredentials = Depends(security)):
     """Validate API key and return tenant info."""
@@ -45,11 +50,9 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
         if msg.role == "system":
             system_msg = msg.content
         else:
-            messages.append(CanonicalMessage(
-                role=msg.role,
-                content=msg.content or "",
-                name=msg.name
-            ))
+            messages.append(
+                CanonicalMessage(role=msg.role, content=msg.content or "", name=msg.name)
+            )
 
     # Convert tools
     tools = None
@@ -58,7 +61,7 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
             CanonicalToolDefinition(
                 name=tool.function.name,
                 description=tool.function.description or "",
-                parameters=tool.function.parameters
+                parameters=tool.function.parameters,
             )
             for tool in openai_req.tools
         ]
@@ -81,7 +84,7 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
         tools=tools,
         system=system_msg,
         stop_sequences=stop_sequences,
-        ingress_protocol="openai_chat"  # v0.2: Use consistent ingress protocol naming
+        ingress_protocol="openai_chat",  # v0.2: Use consistent ingress protocol naming
     )
 
 
@@ -89,7 +92,7 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
 async def chat_completions(
     request: Request,
     tenant: dict = Depends(get_tenant),
-    services: AppServices = Depends(get_services)
+    services: AppServices = Depends(get_services),
 ):
     """OpenAI Chat Completions endpoint."""
     try:
@@ -103,10 +106,13 @@ async def chat_completions(
 
         # Handle streaming
         if canonical_req.stream:
+
             async def stream_generator():
                 """Generate SSE stream in OpenAI format."""
                 try:
-                    async for chunk in execute_stream_with_v02_routing(canonical_req, config_manager=services.config):
+                    async for chunk in execute_stream_with_v02_routing(
+                        canonical_req, config_manager=services.config
+                    ):
                         # Convert to OpenAI chunk format
                         openai_chunk = ChatCompletionChunk(
                             id=canonical_req.request_id,
@@ -118,9 +124,9 @@ async def chat_completions(
                                     delta=ChatCompletionChunkDelta(
                                         content=chunk.delta if chunk.delta else None
                                     ),
-                                    finish_reason=chunk.finish_reason
+                                    finish_reason=chunk.finish_reason,
                                 )
-                            ]
+                            ],
                         )
 
                         # Send as SSE
@@ -131,21 +137,13 @@ async def chat_completions(
 
                 except Exception as e:
                     logger.error(f"Streaming error: {e}", exc_info=True)
-                    error_data = {
-                        "error": {
-                            "message": str(e),
-                            "type": "stream_error"
-                        }
-                    }
+                    error_data = {"error": {"message": str(e), "type": "stream_error"}}
                     yield f"data: {json.dumps(error_data)}\n\n"
 
             return StreamingResponse(
                 stream_generator(),
                 media_type="text/event-stream",
-                headers={
-                    "Cache-Control": "no-cache",
-                    "Connection": "keep-alive"
-                }
+                headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
             )
 
         # Non-streaming request
@@ -157,12 +155,7 @@ async def chat_completions(
             if response.error:
                 return JSONResponse(
                     status_code=500,
-                    content={
-                        "error": {
-                            "message": response.error,
-                            "type": "provider_error"
-                        }
-                    }
+                    content={"error": {"message": response.error, "type": "provider_error"}},
                 )
 
             # Convert to OpenAI format
@@ -173,18 +166,17 @@ async def chat_completions(
                 choices=[
                     ChatCompletionChoice(
                         index=0,
-                        message=ChatMessage(
-                            role="assistant",
-                            content=response.content
-                        ),
-                        finish_reason=response.finish_reason
+                        message=ChatMessage(role="assistant", content=response.content),
+                        finish_reason=response.finish_reason,
                     )
                 ],
                 usage=ChatCompletionUsage(
                     prompt_tokens=response.usage.prompt_tokens if response.usage else 0,
                     completion_tokens=response.usage.completion_tokens if response.usage else 0,
-                    total_tokens=response.usage.total_tokens if response.usage else 0
-                ) if response.usage else None
+                    total_tokens=response.usage.total_tokens if response.usage else 0,
+                )
+                if response.usage
+                else None,
             )
 
             return openai_response
@@ -192,13 +184,7 @@ async def chat_completions(
     except Exception as e:
         logger.error(f"Chat completion error: {e}", exc_info=True)
         return JSONResponse(
-            status_code=500,
-            content={
-                "error": {
-                    "message": str(e),
-                    "type": "internal_error"
-                }
-            }
+            status_code=500, content={"error": {"message": str(e), "type": "internal_error"}}
         )
 
 
@@ -207,41 +193,13 @@ async def list_models():
     """List available models."""
     # Return a simplified list of available models
     models = [
-        Model(
-            id="auto",
-            created=int(time.time()),
-            owned_by="llm-gateway"
-        ),
-        Model(
-            id="gpt-4o",
-            created=int(time.time()),
-            owned_by="openai"
-        ),
-        Model(
-            id="gpt-4o-mini",
-            created=int(time.time()),
-            owned_by="openai"
-        ),
-        Model(
-            id="gpt-3.5-turbo",
-            created=int(time.time()),
-            owned_by="openai"
-        ),
-        Model(
-            id="claude-3-opus-20240229",
-            created=int(time.time()),
-            owned_by="anthropic"
-        ),
-        Model(
-            id="claude-3-5-sonnet-20241022",
-            created=int(time.time()),
-            owned_by="anthropic"
-        ),
-        Model(
-            id="claude-3-haiku-20240307",
-            created=int(time.time()),
-            owned_by="anthropic"
-        )
+        Model(id="auto", created=int(time.time()), owned_by="llm-gateway"),
+        Model(id="gpt-4o", created=int(time.time()), owned_by="openai"),
+        Model(id="gpt-4o-mini", created=int(time.time()), owned_by="openai"),
+        Model(id="gpt-3.5-turbo", created=int(time.time()), owned_by="openai"),
+        Model(id="claude-3-opus-20240229", created=int(time.time()), owned_by="anthropic"),
+        Model(id="claude-3-5-sonnet-20241022", created=int(time.time()), owned_by="anthropic"),
+        Model(id="claude-3-haiku-20240307", created=int(time.time()), owned_by="anthropic"),
     ]
 
     return ModelListResponse(data=models)

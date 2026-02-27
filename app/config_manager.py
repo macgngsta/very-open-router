@@ -4,17 +4,19 @@ This module provides runtime configuration loading from the database with
 automatic hot-reload capabilities. Configuration changes in the database
 are detected and loaded without requiring application restart.
 """
+
 import asyncio
 import json
-import time
 import logging
-from typing import Dict, Any, Optional, List
+import time
 from dataclasses import dataclass, field
 from threading import RLock
+from typing import Any, Dict, List, Optional
+
 import aiosqlite
 from pydantic import BaseModel
-from app.db import get_db_connection
 
+from app.db import get_db_connection
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +24,7 @@ logger = logging.getLogger(__name__)
 # Pydantic models for type-safe configuration
 class ProviderConfig(BaseModel):
     """Provider/strategy configuration."""
+
     provider_id: str
     provider_type: str
     display_name: str
@@ -41,6 +44,7 @@ class ProviderConfig(BaseModel):
 
 class ModelConfig(BaseModel):
     """Model candidate configuration."""
+
     id: int
     logical_model: str
     provider_id: str
@@ -61,6 +65,7 @@ class ModelConfig(BaseModel):
 
 class LogicalModelConfig(BaseModel):
     """Logical model configuration."""
+
     model_name: str
     display_name: str
     description: Optional[str] = None
@@ -85,6 +90,7 @@ class ConfigSnapshot:
         model_registry: Dictionary mapping logical_model to List[ModelConfig]
         loaded_at: Unix timestamp (seconds) when this snapshot was created
     """
+
     version: int
     settings: Dict[str, Any] = field(default_factory=dict)
     providers: Dict[str, ProviderConfig] = field(default_factory=dict)
@@ -210,7 +216,7 @@ class ConfigManager:
                 providers=providers,
                 logical_models=logical_models,
                 model_registry=model_registry,
-                loaded_at=time.time()
+                loaded_at=time.time(),
             )
             self._current_snapshot = snapshot
 
@@ -227,26 +233,28 @@ class ConfigManager:
         """Load app settings from database."""
         settings = {}
 
-        async with db.execute("SELECT key, value, value_type, updated_at FROM app_settings") as cursor:
+        async with db.execute(
+            "SELECT key, value, value_type, updated_at FROM app_settings"
+        ) as cursor:
             rows = await cursor.fetchall()
 
             for row in rows:
-                key = row['key']
-                value = row['value']
-                value_type = row['value_type']
+                key = row["key"]
+                value = row["value"]
+                value_type = row["value_type"]
 
                 # Update last update time for change detection
-                self._last_settings_update = max(self._last_settings_update, row['updated_at'])
+                self._last_settings_update = max(self._last_settings_update, row["updated_at"])
 
                 # Parse value based on type
-                if value_type == 'json':
+                if value_type == "json":
                     settings[key] = json.loads(value)
-                elif value_type == 'int':
+                elif value_type == "int":
                     settings[key] = int(value)
-                elif value_type == 'float':
+                elif value_type == "float":
                     settings[key] = float(value)
-                elif value_type == 'bool':
-                    settings[key] = value.lower() in ('true', '1', 'yes')
+                elif value_type == "bool":
+                    settings[key] = value.lower() in ("true", "1", "yes")
                 else:  # string
                     settings[key] = value
 
@@ -266,32 +274,34 @@ class ConfigManager:
 
             for row in rows:
                 # Update last update time for change detection
-                self._last_providers_update = max(self._last_providers_update, row['updated_at'])
+                self._last_providers_update = max(self._last_providers_update, row["updated_at"])
 
                 # Parse metadata if present
                 metadata = None
-                if row['metadata']:
+                if row["metadata"]:
                     try:
-                        metadata = json.loads(row['metadata'])
+                        metadata = json.loads(row["metadata"])
                     except json.JSONDecodeError:
-                        logger.warning(f"Failed to parse metadata for provider {row['provider_id']}")
+                        logger.warning(
+                            f"Failed to parse metadata for provider {row['provider_id']}"
+                        )
 
                 provider = ProviderConfig(
-                    provider_id=row['provider_id'],
-                    provider_type=row['provider_type'],
-                    display_name=row['display_name'],
-                    base_url=row['base_url'],
-                    api_key_env=row['api_key_env'],
-                    region=row['region'],
-                    enabled=bool(row['enabled']),
-                    priority=row['priority'],
-                    max_retries=row['max_retries'],
-                    timeout_seconds=row['timeout_seconds'],
-                    rate_limit_rpm=row['rate_limit_rpm'],
-                    rate_limit_tpm=row['rate_limit_tpm'],
+                    provider_id=row["provider_id"],
+                    provider_type=row["provider_type"],
+                    display_name=row["display_name"],
+                    base_url=row["base_url"],
+                    api_key_env=row["api_key_env"],
+                    region=row["region"],
+                    enabled=bool(row["enabled"]),
+                    priority=row["priority"],
+                    max_retries=row["max_retries"],
+                    timeout_seconds=row["timeout_seconds"],
+                    rate_limit_rpm=row["rate_limit_rpm"],
+                    rate_limit_tpm=row["rate_limit_tpm"],
                     metadata=metadata,
-                    created_at=row['created_at'],
-                    updated_at=row['updated_at']
+                    created_at=row["created_at"],
+                    updated_at=row["updated_at"],
                 )
                 providers[provider.provider_id] = provider
 
@@ -309,16 +319,18 @@ class ConfigManager:
 
             for row in rows:
                 # Update last update time for change detection
-                self._last_logical_models_update = max(self._last_logical_models_update, row['updated_at'])
+                self._last_logical_models_update = max(
+                    self._last_logical_models_update, row["updated_at"]
+                )
 
                 model = LogicalModelConfig(
-                    model_name=row['model_name'],
-                    display_name=row['display_name'],
-                    description=row['description'],
-                    tier=row['tier'],
-                    enabled=bool(row['enabled']),
-                    created_at=row['created_at'],
-                    updated_at=row['updated_at']
+                    model_name=row["model_name"],
+                    display_name=row["display_name"],
+                    description=row["description"],
+                    tier=row["tier"],
+                    enabled=bool(row["enabled"]),
+                    created_at=row["created_at"],
+                    updated_at=row["updated_at"],
                 )
                 logical_models[model.model_name] = model
 
@@ -343,33 +355,33 @@ class ConfigManager:
 
             for row in rows:
                 # Update last update time for change detection
-                self._last_models_update = max(self._last_models_update, row['updated_at'])
+                self._last_models_update = max(self._last_models_update, row["updated_at"])
 
                 # Parse metadata if present
                 metadata = None
-                if row['metadata']:
+                if row["metadata"]:
                     try:
-                        metadata = json.loads(row['metadata'])
+                        metadata = json.loads(row["metadata"])
                     except json.JSONDecodeError:
                         logger.warning(f"Failed to parse metadata for model candidate {row['id']}")
 
                 model = ModelConfig(
-                    id=row['id'],
-                    logical_model=row['logical_model'],
-                    provider_id=row['provider_id'],
-                    provider_model_id=row['provider_model_id'],
-                    tier=row['tier'],
-                    priority=row['priority'],
-                    enabled=bool(row['enabled']),
-                    cost_per_1k_prompt_tokens=row['cost_per_1k_prompt_tokens'],
-                    cost_per_1k_completion_tokens=row['cost_per_1k_completion_tokens'],
-                    max_tokens=row['max_tokens'],
-                    supports_streaming=bool(row['supports_streaming']),
-                    supports_tools=bool(row['supports_tools']),
-                    supports_vision=bool(row['supports_vision']),
+                    id=row["id"],
+                    logical_model=row["logical_model"],
+                    provider_id=row["provider_id"],
+                    provider_model_id=row["provider_model_id"],
+                    tier=row["tier"],
+                    priority=row["priority"],
+                    enabled=bool(row["enabled"]),
+                    cost_per_1k_prompt_tokens=row["cost_per_1k_prompt_tokens"],
+                    cost_per_1k_completion_tokens=row["cost_per_1k_completion_tokens"],
+                    max_tokens=row["max_tokens"],
+                    supports_streaming=bool(row["supports_streaming"]),
+                    supports_tools=bool(row["supports_tools"]),
+                    supports_vision=bool(row["supports_vision"]),
                     metadata=metadata,
-                    created_at=row['created_at'],
-                    updated_at=row['updated_at']
+                    created_at=row["created_at"],
+                    updated_at=row["updated_at"],
                 )
 
                 # Build registry structure (list of models per logical model)
@@ -399,8 +411,9 @@ class ConfigManager:
                 ) as cursor:
                     row = await cursor.fetchone()
                     if row:
-                        if (row['max_updated'] and row['max_updated'] > self._last_settings_update) or \
-                           row['cnt'] != self._last_settings_count:
+                        if (
+                            row["max_updated"] and row["max_updated"] > self._last_settings_update
+                        ) or row["cnt"] != self._last_settings_count:
                             return True
 
                 # Check providers
@@ -409,8 +422,9 @@ class ConfigManager:
                 ) as cursor:
                     row = await cursor.fetchone()
                     if row:
-                        if (row['max_updated'] and row['max_updated'] > self._last_providers_update) or \
-                           row['cnt'] != self._last_providers_count:
+                        if (
+                            row["max_updated"] and row["max_updated"] > self._last_providers_update
+                        ) or row["cnt"] != self._last_providers_count:
                             return True
 
                 # Check logical models
@@ -419,8 +433,10 @@ class ConfigManager:
                 ) as cursor:
                     row = await cursor.fetchone()
                     if row:
-                        if (row['max_updated'] and row['max_updated'] > self._last_logical_models_update) or \
-                           row['cnt'] != self._last_logical_models_count:
+                        if (
+                            row["max_updated"]
+                            and row["max_updated"] > self._last_logical_models_update
+                        ) or row["cnt"] != self._last_logical_models_count:
                             return True
 
                 # Check model candidates
@@ -429,8 +445,9 @@ class ConfigManager:
                 ) as cursor:
                     row = await cursor.fetchone()
                     if row:
-                        if (row['max_updated'] and row['max_updated'] > self._last_models_update) or \
-                           row['cnt'] != self._last_models_count:
+                        if (
+                            row["max_updated"] and row["max_updated"] > self._last_models_update
+                        ) or row["cnt"] != self._last_models_count:
                             return True
 
                 return False
@@ -485,9 +502,7 @@ class ConfigManager:
         """
         with self._lock:
             if self._current_snapshot is None:
-                raise RuntimeError(
-                    "Configuration not loaded. Call load_config() first."
-                )
+                raise RuntimeError("Configuration not loaded. Call load_config() first.")
             return self._current_snapshot
 
     def get_version(self) -> int:

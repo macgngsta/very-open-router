@@ -15,7 +15,8 @@ Exception categories:
   - ProviderUnavailableError: Provider service is down
   - UnknownProviderError: Unknown or fatal provider error
 """
-from typing import Optional, Dict, Any
+
+from typing import Any, Dict, Optional
 
 
 class ProviderError(Exception):
@@ -40,7 +41,7 @@ class ProviderError(Exception):
         error_code: Optional[str] = None,
         status_code: Optional[int] = None,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(message)
         self.message = message
@@ -78,7 +79,7 @@ class AuthenticationError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 401,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -86,7 +87,7 @@ class AuthenticationError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
 
@@ -111,7 +112,7 @@ class RateLimitError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 429,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -119,7 +120,7 @@ class RateLimitError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
         self.retry_after = retry_after
 
@@ -141,7 +142,7 @@ class QuotaExceededError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 429,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -149,7 +150,7 @@ class QuotaExceededError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
 
@@ -170,7 +171,7 @@ class NetworkError(ProviderError):
         message: str = "Network error",
         error_code: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -178,7 +179,7 @@ class NetworkError(ProviderError):
             error_code=error_code,
             status_code=None,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
 
@@ -202,7 +203,7 @@ class TimeoutError(ProviderError):
         timeout_seconds: Optional[float] = None,
         error_code: Optional[str] = None,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -210,7 +211,7 @@ class TimeoutError(ProviderError):
             error_code=error_code,
             status_code=408,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
         self.timeout_seconds = timeout_seconds
 
@@ -233,7 +234,7 @@ class ModelNotFoundError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 404,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -241,7 +242,7 @@ class ModelNotFoundError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
         self.model_id = model_id
 
@@ -264,7 +265,7 @@ class InvalidRequestError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 400,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -272,7 +273,7 @@ class InvalidRequestError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
 
@@ -293,7 +294,7 @@ class ProviderUnavailableError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 503,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -301,7 +302,7 @@ class ProviderUnavailableError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
 
@@ -324,7 +325,7 @@ class UnknownProviderError(ProviderError):
         error_code: Optional[str] = None,
         status_code: Optional[int] = 500,
         details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None
+        provider_id: Optional[str] = None,
     ):
         super().__init__(
             message=message,
@@ -332,14 +333,14 @@ class UnknownProviderError(ProviderError):
             error_code=error_code,
             status_code=status_code,
             details=details,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
 
 def classify_http_error(
     status_code: int,
     response_body: Optional[Dict[str, Any]] = None,
-    provider_id: Optional[str] = None
+    provider_id: Optional[str] = None,
 ) -> ProviderError:
     """Classify an HTTP error into a specific exception type.
 
@@ -364,7 +365,7 @@ def classify_http_error(
             error_code=error_code,
             status_code=status_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
     elif status_code in (401, 403):
         return AuthenticationError(
@@ -372,7 +373,7 @@ def classify_http_error(
             error_code=error_code,
             status_code=status_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
     elif status_code == 404:
         return ModelNotFoundError(
@@ -380,14 +381,14 @@ def classify_http_error(
             error_code=error_code,
             status_code=status_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
     elif status_code == 408:
         return TimeoutError(
             message=message or "Request timeout",
             error_code=error_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
     elif status_code == 429:
         # Check if it's rate limit or quota
@@ -397,7 +398,7 @@ def classify_http_error(
                 error_code=error_code,
                 status_code=status_code,
                 details=response_body,
-                provider_id=provider_id
+                provider_id=provider_id,
             )
         else:
             retry_after = None
@@ -409,7 +410,7 @@ def classify_http_error(
                 error_code=error_code,
                 status_code=status_code,
                 details=response_body,
-                provider_id=provider_id
+                provider_id=provider_id,
             )
 
     # 5xx Server Errors
@@ -419,7 +420,7 @@ def classify_http_error(
             error_code=error_code,
             status_code=status_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
     elif status_code >= 500:
         return UnknownProviderError(
@@ -428,7 +429,7 @@ def classify_http_error(
             error_code=error_code,
             status_code=status_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )
 
     # Unknown status code
@@ -439,5 +440,5 @@ def classify_http_error(
             error_code=error_code,
             status_code=status_code,
             details=response_body,
-            provider_id=provider_id
+            provider_id=provider_id,
         )

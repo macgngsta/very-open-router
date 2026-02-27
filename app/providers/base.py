@@ -1,7 +1,10 @@
 """Base provider adapter interface."""
+
 from abc import ABC, abstractmethod
-from typing import AsyncGenerator, Dict, Any, Optional
+from typing import Any, AsyncGenerator, Dict, Optional
+
 import httpx
+
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 
 
@@ -21,7 +24,7 @@ class ProviderAdapter(ABC):
         self._client: Optional[httpx.AsyncClient] = None
         self.timeout: float = 60.0  # Default timeout in seconds
 
-    async def initialize(self, client_type: str = 'default', timeout: Optional[float] = None):
+    async def initialize(self, client_type: str = "default", timeout: Optional[float] = None):
         """
         Initialize the adapter with a shared HTTP client from the manager.
 
@@ -135,6 +138,7 @@ class ProviderAdapter(ABC):
             - details (dict): Additional provider-specific details
         """
         import time
+
         from app.models.canonical import CanonicalRequest, Message
 
         start_time = time.time()
@@ -142,17 +146,15 @@ class ProviderAdapter(ABC):
         try:
             # Create minimal test request
             test_request = CanonicalRequest(
-                messages=[
-                    Message(role="user", content="Hello")
-                ],
+                messages=[Message(role="user", content="Hello")],
                 model=self.model_id,
                 stream=False,
                 max_tokens=10,
-                temperature=0.5
+                temperature=0.5,
             )
 
             # Execute test request
-            response = await self.execute(test_request)
+            await self.execute(test_request)
 
             latency_ms = (time.time() - start_time) * 1000
 
@@ -160,10 +162,7 @@ class ProviderAdapter(ABC):
                 "success": True,
                 "latency_ms": round(latency_ms, 2),
                 "error": None,
-                "details": {
-                    "model": self.model_id,
-                    "response_received": True
-                }
+                "details": {"model": self.model_id, "response_received": True},
             }
 
         except Exception as e:
@@ -173,10 +172,7 @@ class ProviderAdapter(ABC):
                 "success": False,
                 "latency_ms": round(latency_ms, 2),
                 "error": str(e),
-                "details": {
-                    "model": self.model_id,
-                    "exception_type": type(e).__name__
-                }
+                "details": {"model": self.model_id, "exception_type": type(e).__name__},
             }
 
     def __repr__(self) -> str:

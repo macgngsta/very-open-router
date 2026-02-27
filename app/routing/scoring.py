@@ -1,16 +1,17 @@
 """Candidate scoring logic for provider selection."""
+
 import logging
-from typing import Dict, Any
+from typing import Any, Dict
 
 logger = logging.getLogger(__name__)
 
 
 # Default scoring weights (will be overridable via config later)
 DEFAULT_WEIGHTS = {
-    "cost": 0.4,      # Cost per token
-    "latency": 0.3,   # Average latency
-    "error_rate": 0.2, # Recent error rate
-    "health": 0.1     # Current health status
+    "cost": 0.4,  # Cost per token
+    "latency": 0.3,  # Average latency
+    "error_rate": 0.2,  # Recent error rate
+    "health": 0.1,  # Current health status
 }
 
 
@@ -21,7 +22,7 @@ async def score_candidate(
     health_state: Dict[str, Any],
     provider_stats: Dict[str, Any],
     model_config: Dict[str, Any],
-    weights: Dict[str, float] = None
+    weights: Dict[str, float] = None,
 ) -> float:
     """
     Score a provider/model candidate for selection.
@@ -94,8 +95,7 @@ async def score_candidate(
 
 
 def filter_candidates_by_tier(
-    all_candidates: Dict[str, Dict[str, Any]],
-    tier: str
+    all_candidates: Dict[str, Dict[str, Any]], tier: str
 ) -> Dict[str, Dict[str, Any]]:
     """
     Filter candidates by requested tier.
@@ -123,8 +123,7 @@ def filter_candidates_by_tier(
 
 
 def filter_healthy_candidates(
-    candidates: Dict[str, Dict[str, Any]],
-    health_states: Dict[str, Dict[str, Any]]
+    candidates: Dict[str, Dict[str, Any]], health_states: Dict[str, Dict[str, Any]]
 ) -> Dict[str, Dict[str, Any]]:
     """
     Filter candidates to only include healthy providers.

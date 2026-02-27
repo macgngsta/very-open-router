@@ -1,11 +1,12 @@
 """Execution engine for routing with attempt tracking."""
+
+import asyncio
+import json
 import logging
 import time
-import json
-import asyncio
-from typing import Dict, Any, List, Tuple, Optional, AsyncGenerator
+from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
+
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
-from app.providers.base import ProviderAdapter
 from app.routing.failover import is_retryable_error
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,9 @@ class ExecutionAttempt:
         self.error_message: Optional[str] = None
         self.latency_ms: Optional[float] = None
 
-    def finish(self, ok: bool, status_code: Optional[int] = None, error_message: Optional[str] = None):
+    def finish(
+        self, ok: bool, status_code: Optional[int] = None, error_message: Optional[str] = None
+    ):
         """Mark attempt as finished."""
         self.ended_at = time.time()
         self.ok = ok
@@ -48,7 +51,7 @@ class ExecutionAttempt:
             "ok": self.ok,
             "status_code": self.status_code,
             "latency_ms": round(self.latency_ms, 2) if self.latency_ms else None,
-            "error_message": self.error_message
+            "error_message": self.error_message,
         }
 
 
@@ -84,7 +87,7 @@ async def execute_single_attempt(
     request: CanonicalRequest,
     config_snapshot: Any,
     settings_snapshot: Dict[str, Any],
-    timeout_ms: Optional[int] = None
+    timeout_ms: Optional[int] = None,
 ) -> Tuple[Optional[CanonicalResponse], ExecutionAttempt]:
     """
     Execute a single routing attempt.
@@ -118,20 +121,23 @@ async def execute_single_attempt(
             opened_at = _circuit_opened_at.get(provider_id, 0)
             elapsed = time.time() - opened_at
             if elapsed < CIRCUIT_BREAKER_TTL_SECONDS:
-                logger.warning(f"Circuit breaker open for {provider_id} ({elapsed:.0f}s/{CIRCUIT_BREAKER_TTL_SECONDS}s), skipping attempt")
-                attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
+                logger.warning(
+                    f"Circuit breaker open for {provider_id} ({elapsed:.0f}s/{CIRCUIT_BREAKER_TTL_SECONDS}s), skipping attempt"
+                )
+                attempt.finish(
+                    ok=False, error_message="Circuit breaker open (too many consecutive timeouts)"
+                )
                 return None, attempt
             else:
-                logger.info(f"Circuit breaker half-open for {provider_id} after {elapsed:.0f}s, allowing probe request")
+                logger.info(
+                    f"Circuit breaker half-open for {provider_id} after {elapsed:.0f}s, allowing probe request"
+                )
 
         # Execute request with timeout enforcement
         try:
             if timeout_ms and timeout_ms > 0:
                 timeout_seconds = timeout_ms / 1000.0
-                response = await asyncio.wait_for(
-                    adapter.execute(request),
-                    timeout=timeout_seconds
-                )
+                response = await asyncio.wait_for(adapter.execute(request), timeout=timeout_seconds)
             else:
                 response = await adapter.execute(request)
 
@@ -150,9 +156,13 @@ async def execute_single_attempt(
             if _timeout_counters[provider_id] >= 3:
                 _circuit_open[provider_id] = True
                 _circuit_opened_at[provider_id] = time.time()
-                logger.error(f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts")
+                logger.error(
+                    f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts"
+                )
 
-            attempt.finish(ok=False, status_code=408, error_message=f"Request timeout after {timeout_ms}ms")
+            attempt.finish(
+                ok=False, status_code=408, error_message=f"Request timeout after {timeout_ms}ms"
+            )
             return None, attempt
 
         # Check if response has error
@@ -175,7 +185,7 @@ async def execute_single_attempt_stream(
     request: CanonicalRequest,
     config_snapshot: Any,
     settings_snapshot: Dict[str, Any],
-    timeout_ms: Optional[int] = None
+    timeout_ms: Optional[int] = None,
 ) -> Tuple[Optional[AsyncGenerator[CanonicalStreamChunk, None]], ExecutionAttempt]:
     """
     Execute a single streaming routing attempt.
@@ -197,11 +207,17 @@ async def execute_single_attempt_stream(
             opened_at = _circuit_opened_at.get(provider_id, 0)
             elapsed = time.time() - opened_at
             if elapsed < CIRCUIT_BREAKER_TTL_SECONDS:
-                logger.warning(f"Circuit breaker open for {provider_id} ({elapsed:.0f}s/{CIRCUIT_BREAKER_TTL_SECONDS}s), skipping streaming attempt")
-                attempt.finish(ok=False, error_message="Circuit breaker open (too many consecutive timeouts)")
+                logger.warning(
+                    f"Circuit breaker open for {provider_id} ({elapsed:.0f}s/{CIRCUIT_BREAKER_TTL_SECONDS}s), skipping streaming attempt"
+                )
+                attempt.finish(
+                    ok=False, error_message="Circuit breaker open (too many consecutive timeouts)"
+                )
                 return None, attempt
             else:
-                logger.info(f"Circuit breaker half-open for {provider_id} after {elapsed:.0f}s, allowing probe request")
+                logger.info(
+                    f"Circuit breaker half-open for {provider_id} after {elapsed:.0f}s, allowing probe request"
+                )
 
         # Execute streaming request with timeout for initial connection
         # Note: We return the generator directly. Success/Failure of the stream
@@ -210,8 +226,7 @@ async def execute_single_attempt_stream(
             if timeout_ms and timeout_ms > 0:
                 timeout_seconds = timeout_ms / 1000.0
                 stream = await asyncio.wait_for(
-                    adapter.execute_stream(request),
-                    timeout=timeout_seconds
+                    adapter.execute_stream(request), timeout=timeout_seconds
                 )
             else:
                 stream = adapter.execute_stream(request)
@@ -231,9 +246,13 @@ async def execute_single_attempt_stream(
             if _timeout_counters[provider_id] >= 3:
                 _circuit_open[provider_id] = True
                 _circuit_opened_at[provider_id] = time.time()
-                logger.error(f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts")
+                logger.error(
+                    f"Circuit breaker opened for {provider_id} after 3 consecutive timeouts"
+                )
 
-            attempt.finish(ok=False, status_code=408, error_message=f"Streaming timeout after {timeout_ms}ms")
+            attempt.finish(
+                ok=False, status_code=408, error_message=f"Streaming timeout after {timeout_ms}ms"
+            )
             return None, attempt
 
         # We mark the attempt as "OK" initially because the connection was established.
@@ -252,7 +271,7 @@ async def execute_passthrough(
     model_id: str,
     request: CanonicalRequest,
     config_snapshot: Any,
-    settings_snapshot: Dict[str, Any]
+    settings_snapshot: Dict[str, Any],
 ) -> ExecutionResult:
     """
     Execute pass-through routing (single attempt, no retry).
@@ -287,7 +306,7 @@ async def execute_passthrough_stream(
     model_id: str,
     request: CanonicalRequest,
     config_snapshot: Any,
-    settings_snapshot: Dict[str, Any]
+    settings_snapshot: Dict[str, Any],
 ) -> Tuple[AsyncGenerator[CanonicalStreamChunk, None], ExecutionResult]:
     """
     Execute pass-through streaming routing.
@@ -314,7 +333,7 @@ async def execute_failover(
     request: CanonicalRequest,
     config_snapshot: Any,
     settings_snapshot: Dict[str, Any],
-    health_states: Dict[str, Any]
+    health_states: Dict[str, Any],
 ) -> ExecutionResult:
     """
     Execute failover routing (try chain in order until success).
@@ -333,7 +352,9 @@ async def execute_failover(
     result = ExecutionResult(routing_mode="failover", logical_model=logical_model)
 
     max_attempts = settings_snapshot.get("routing.failover.max_attempts", 0)
-    per_attempt_timeout_ms = settings_snapshot.get("routing.failover.per_attempt_timeout_ms", 120000)
+    per_attempt_timeout_ms = settings_snapshot.get(
+        "routing.failover.per_attempt_timeout_ms", 120000
+    )
 
     for idx, (provider_id, model_id) in enumerate(chain):
         # Check if we've hit max attempts
@@ -351,8 +372,12 @@ async def execute_failover(
 
         # Execute attempt
         response, attempt = await execute_single_attempt(
-            provider_id, model_id, request, config_snapshot,
-            settings_snapshot, per_attempt_timeout_ms
+            provider_id,
+            model_id,
+            request,
+            config_snapshot,
+            settings_snapshot,
+            per_attempt_timeout_ms,
         )
 
         result.add_attempt(attempt)
@@ -383,7 +408,7 @@ async def execute_failover_stream(
     request: CanonicalRequest,
     config_snapshot: Any,
     settings_snapshot: Dict[str, Any],
-    health_states: Dict[str, Any]
+    health_states: Dict[str, Any],
 ) -> Tuple[AsyncGenerator[CanonicalStreamChunk, None], ExecutionResult]:
     """
     Execute failover streaming routing.
@@ -428,7 +453,7 @@ async def execute_smart(
     config_snapshot: Any,
     settings_snapshot: Dict[str, Any],
     health_states: Dict[str, Any],
-    classification: Optional[Dict[str, Any]] = None
+    classification: Optional[Dict[str, Any]] = None,
 ) -> ExecutionResult:
     """
     Execute smart routing (try scored candidates with tier fallback).
@@ -450,7 +475,9 @@ async def execute_smart(
 
     # Try candidates in order (best score first)
     for idx, (provider_id, model_id, score) in enumerate(candidates):
-        logger.info(f"Smart routing attempt {idx + 1}/{len(candidates)}: {provider_id}/{model_id} (score: {score:.2f})")
+        logger.info(
+            f"Smart routing attempt {idx + 1}/{len(candidates)}: {provider_id}/{model_id} (score: {score:.2f})"
+        )
 
         # Execute attempt
         response, attempt = await execute_single_attempt(
@@ -487,7 +514,7 @@ async def execute_smart_stream(
     config_snapshot: Any,
     settings_snapshot: Dict[str, Any],
     health_states: Dict[str, Any],
-    classification: Optional[Dict[str, Any]] = None
+    classification: Optional[Dict[str, Any]] = None,
 ) -> Tuple[AsyncGenerator[CanonicalStreamChunk, None], ExecutionResult]:
     """
     Execute smart streaming routing.
@@ -510,4 +537,3 @@ async def execute_smart_stream(
             break
 
     raise Exception(f"All smart streaming attempts failed. Attempts: {result.attempt_count}")
-
