@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, patch
 import aiosqlite
 import pytest
 
-from app.config import settings
+import app.config
 from app.config_manager import ConfigManager
 from app.db import (
     _REQUEST_LOG_COLUMNS,
@@ -234,7 +234,7 @@ class TestConfigDeletionDetection:
         now = int(time.time() * 1000)
 
         # Insert a test provider.
-        async with aiosqlite.connect(settings.database_path) as db:
+        async with aiosqlite.connect(app.config.settings.database_path) as db:
             await db.execute(
                 """
                 INSERT INTO providers
@@ -256,14 +256,14 @@ class TestConfigDeletionDetection:
             )
             await db.commit()
 
-        manager = ConfigManager(db_path=settings.database_path)
+        manager = ConfigManager(db_path=app.config.settings.database_path)
         await manager.load_config()
 
         # Sanity: no changes right after load.
         assert await manager._check_for_changes() is False
 
         # Delete the provider.
-        async with aiosqlite.connect(settings.database_path) as db:
+        async with aiosqlite.connect(app.config.settings.database_path) as db:
             await db.execute("DELETE FROM providers WHERE provider_id = ?", ("test-prov",))
             await db.commit()
 
@@ -274,7 +274,7 @@ class TestConfigDeletionDetection:
 
     async def test_config_no_change_returns_false(self, test_db):
         """When nothing has changed, _check_for_changes returns False."""
-        manager = ConfigManager(db_path=settings.database_path)
+        manager = ConfigManager(db_path=app.config.settings.database_path)
         await manager.load_config()
 
         assert await manager._check_for_changes() is False
@@ -287,7 +287,7 @@ class TestConfigDeletionDetection:
 
         # Insert two providers using INSERT OR REPLACE to avoid conflicts
         # with any providers that init_db may have seeded.
-        async with aiosqlite.connect(settings.database_path) as db:
+        async with aiosqlite.connect(app.config.settings.database_path) as db:
             for pid in ("count-prov-a", "count-prov-b"):
                 await db.execute(
                     """
@@ -301,11 +301,11 @@ class TestConfigDeletionDetection:
             await db.commit()
 
         # Count actual rows in the table after our inserts.
-        async with aiosqlite.connect(settings.database_path) as db:
+        async with aiosqlite.connect(app.config.settings.database_path) as db:
             async with db.execute("SELECT COUNT(*) FROM providers") as cur:
                 (actual_count,) = await cur.fetchone()
 
-        manager = ConfigManager(db_path=settings.database_path)
+        manager = ConfigManager(db_path=app.config.settings.database_path)
         snapshot = await manager.load_config()
 
         # The internal count must match both the snapshot size and the DB row count.
