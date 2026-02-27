@@ -3,12 +3,13 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
-<h1>Dashboard</h1>
+<h1 class="text-2xl font-bold mb-4">Dashboard</h1>
 
 <!-- Time Window Selector -->
-<div class="time-window-selector">
-    <label for="window">Time Window:</label>
-    <select id="window" name="window" hx-get="/admin/dashboard" hx-trigger="change" hx-target="#dashboard-content" hx-swap="innerHTML">
+<div class="flex items-center gap-3 mb-6">
+    <label for="window" class="text-sm font-medium">Time Window:</label>
+    <select id="window" name="window" class="select select-sm"
+            hx-get="/admin/dashboard" hx-trigger="change" hx-target="#dashboard-content" hx-swap="innerHTML">
         <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
         <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
         <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
@@ -20,7 +21,10 @@
     {% include "dashboard_content.html" %}
 </div>
 
-<div class="refresh-indicator" hx-indicator>
-    <small>Refreshing...</small>
+<div class="toast toast-end">
+    <div class="alert alert-info htmx-indicator">
+        <span class="loading loading-spinner loading-xs"></span>
+        <span class="text-sm">Refreshing...</span>
+    </div>
 </div>
 {% endblock %}

@@ -1,35 +1,38 @@
-<section>
-    <h3>AWS Bedrock Configuration</h3>
+<div class="divider"></div>
+<h3 class="text-lg font-semibold mb-3">AWS Bedrock Configuration</h3>
 
-    <label for="aws_access_key_id">
-        AWS Access Key ID
-        <input type="text" id="aws_access_key_id" name="aws_access_key_id"
-               value="{{ provider.get('config', {}).get('aws_access_key_id', '') if provider else '' }}"
-               placeholder="AKIA..." required>
-        <small>Your AWS access key ID</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="aws_access_key_id">AWS Access Key ID</label>
+    <input type="text" id="aws_access_key_id" name="aws_access_key_id"
+           value="{{ provider.get('config', {}).get('aws_access_key_id', '') if provider else '' }}"
+           placeholder="AKIA..." required
+           class="input w-full">
+    <label class="label">Your AWS access key ID</label>
+</fieldset>
 
-    <label for="aws_secret_access_key">
-        AWS Secret Access Key
-        <input type="password" id="aws_secret_access_key" name="aws_secret_access_key"
-               value="{{ provider.get('config', {}).get('aws_secret_access_key', '') if provider else '' }}"
-               placeholder="..." required>
-        <small>Your AWS secret access key</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="aws_secret_access_key">AWS Secret Access Key</label>
+    <input type="password" id="aws_secret_access_key" name="aws_secret_access_key"
+           value="{{ provider.get('config', {}).get('aws_secret_access_key', '') if provider else '' }}"
+           placeholder="..." required
+           class="input w-full">
+    <label class="label">Your AWS secret access key</label>
+</fieldset>
 
-    <label for="aws_region">
-        AWS Region
-        <input type="text" id="aws_region" name="aws_region"
-               value="{{ provider.get('config', {}).get('aws_region', 'us-east-1') if provider else 'us-east-1' }}"
-               placeholder="us-east-1" required>
-        <small>AWS region for Bedrock (e.g., us-east-1, us-west-2)</small>
-    </label>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="aws_region">AWS Region</label>
+    <input type="text" id="aws_region" name="aws_region"
+           value="{{ provider.get('config', {}).get('aws_region', 'us-east-1') if provider else 'us-east-1' }}"
+           placeholder="us-east-1" required
+           class="input w-full">
+    <label class="label">AWS region for Bedrock (e.g., us-east-1, us-west-2)</label>
+</fieldset>
 
-    <label for="aws_session_token">
-        AWS Session Token (optional)
-        <input type="password" id="aws_session_token" name="aws_session_token"
-               value="{{ provider.get('config', {}).get('aws_session_token', '') if provider else '' }}"
-               placeholder="...">
-        <small>Temporary session token for assumed roles</small>
-    </label>
-</section>
+<fieldset class="fieldset mb-4">
+    <label class="label" for="aws_session_token">AWS Session Token (optional)</label>
+    <input type="password" id="aws_session_token" name="aws_session_token"
+           value="{{ provider.get('config', {}).get('aws_session_token', '') if provider else '' }}"
+           placeholder="..."
+           class="input w-full">
+    <label class="label">Temporary session token for assumed roles</label>
+</fieldset>

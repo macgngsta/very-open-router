@@ -3,134 +3,162 @@
 {% block title %}Models{% endblock %}
 
 {% block content %}
-<h1>Model Configuration</h1>
+<h1 class="text-2xl font-bold mb-6">Model Configuration</h1>
 
 <!-- Logical Models Section -->
-<section>
-    <h2>Logical Models</h2>
-    <p>Logical models are the model names your applications use. Each logical model maps to one or more provider-specific models.</p>
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body">
+        <h2 class="card-title">Logical Models</h2>
+        <p class="text-sm opacity-70 mb-4">Logical models are the model names your applications use. Each logical model maps to one or more provider-specific models.</p>
 
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>Logical Name</th>
-                    <th>Tier</th>
-                    <th>Candidates</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for model in logical_models %}
-                <tr>
-                    <td><strong>{{ model.name }}</strong></td>
-                    <td><span class="tier-badge tier-{{ model.tier }}">{{ model.tier }}</span></td>
-                    <td>{{ model.candidate_count }} providers</td>
-                    <td>
-                        {% if model.active_candidates > 0 %}
-                        <span class="status-badge status-ok">{{ model.active_candidates }} active</span>
-                        {% else %}
-                        <span class="status-badge status-error">No active candidates</span>
-                        {% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-</section>
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Logical Name</th>
+                        <th>Tier</th>
+                        <th>Candidates</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for model in logical_models %}
+                    <tr class="hover:bg-base-300">
+                        <td class="font-semibold">{{ model.name }}</td>
+                        <td>
+                            {% if model.tier == 'low' %}
+                            <span class="badge badge-info badge-sm">{{ model.tier }}</span>
+                            {% elif model.tier == 'mid' %}
+                            <span class="badge badge-warning badge-sm">{{ model.tier }}</span>
+                            {% elif model.tier == 'high' %}
+                            <span class="badge badge-error badge-sm">{{ model.tier }}</span>
+                            {% else %}
+                            <span class="badge badge-ghost badge-sm">{{ model.tier }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ model.candidate_count }} providers</td>
+                        <td>
+                            {% if model.active_candidates > 0 %}
+                            <span class="badge badge-success badge-sm">{{ model.active_candidates }} active</span>
+                            {% else %}
+                            <span class="badge badge-error badge-sm">No active candidates</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 
 <!-- Provider Model Candidates -->
-<section>
-    {% include "discover_models_section.html" %}
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body">
+        {% include "discover_models_section.html" %}
 
-    <h2>Provider Model Candidates</h2>
-    <p>These are the actual provider-specific models that can be used to fulfill requests for logical models.</p>
+        <h2 class="card-title mt-4">Provider Model Candidates</h2>
+        <p class="text-sm opacity-70 mb-4">These are the actual provider-specific models that can be used to fulfill requests for logical models.</p>
 
-    <div style="margin-bottom: 1rem;">
-        <button hx-get="/admin/models/candidates/new" hx-target="#candidate-modal" hx-swap="innerHTML">
-            Add Candidate
-        </button>
+        <div class="flex items-center gap-4 mb-4">
+            <button class="btn btn-primary btn-sm"
+                    hx-get="/admin/models/candidates/new" hx-target="#candidate-modal" hx-swap="innerHTML">
+                Add Candidate
+            </button>
+
+            <fieldset class="fieldset">
+                <div class="flex items-center gap-2">
+                    <label class="label py-0">Filter by tier:</label>
+                    <select id="tier-filter" name="tier" class="select select-sm"
+                            hx-get="/admin/api/candidates/table-rows" hx-target="#candidates-table" hx-swap="innerHTML" hx-include="this">
+                        <option value="">All tiers</option>
+                        <option value="low" {% if tier_filter == 'low' %}selected{% endif %}>Low</option>
+                        <option value="mid" {% if tier_filter == 'mid' %}selected{% endif %}>Mid</option>
+                        <option value="high" {% if tier_filter == 'high' %}selected{% endif %}>High</option>
+                    </select>
+                </div>
+            </fieldset>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Logical Model</th>
+                        <th>Provider</th>
+                        <th>Provider Model ID</th>
+                        <th>Tier</th>
+                        <th>Cost (per 1k)</th>
+                        <th>Health</th>
+                        <th>Avg Latency</th>
+                        <th>Success Rate</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">
+                    {% for candidate in candidates %}
+                    <tr class="hover:bg-base-300">
+                        <td>{{ candidate.logical_model }}</td>
+                        <td>{{ candidate.provider_id }}</td>
+                        <td><code class="text-xs bg-base-200 px-1 rounded">{{ candidate.provider_model_id }}</code></td>
+                        <td>
+                            {% if candidate.tier == 'low' %}
+                            <span class="badge badge-info badge-sm">{{ candidate.tier }}</span>
+                            {% elif candidate.tier == 'mid' %}
+                            <span class="badge badge-warning badge-sm">{{ candidate.tier }}</span>
+                            {% elif candidate.tier == 'high' %}
+                            <span class="badge badge-error badge-sm">{{ candidate.tier }}</span>
+                            {% else %}
+                            <span class="badge badge-ghost badge-sm">{{ candidate.tier }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if candidate.cost_per_1k_prompt_tokens %}
+                            ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
+                            {% else %}
+                            <span class="opacity-50">N/A</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge badge-success badge-sm">active</span></td>
+                        <td class="opacity-50">-</td>
+                        <td class="opacity-50">-</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
+</div>
 
-    <!-- Filter by tier -->
-    <div class="filter-bar">
-        <label for="tier-filter">Filter by tier:</label>
-        <select id="tier-filter" name="tier" hx-get="/admin/api/candidates/table-rows" hx-target="#candidates-table" hx-swap="innerHTML" hx-include="this">
-            <option value="">All tiers</option>
-            <option value="low" {% if tier_filter == 'low' %}selected{% endif %}>Low</option>
-            <option value="mid" {% if tier_filter == 'mid' %}selected{% endif %}>Mid</option>
-            <option value="high" {% if tier_filter == 'high' %}selected{% endif %}>High</option>
-        </select>
-    </div>
-
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>Logical Model</th>
-                    <th>Provider</th>
-                    <th>Provider Model ID</th>
-                    <th>Tier</th>
-                    <th>Cost (per 1k)</th>
-                    <th>Health</th>
-                    <th>Avg Latency</th>
-                    <th>Success Rate</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">
-                {% for candidate in candidates %}
-                <tr>
-                    <td>{{ candidate.logical_model }}</td>
-                    <td>{{ candidate.provider_id }}</td>
-                    <td><code>{{ candidate.provider_model_id }}</code></td>
-                    <td><span class="tier-badge tier-{{ candidate.tier }}">{{ candidate.tier }}</span></td>
-                    <td>
-                        {% if candidate.cost_per_1k_prompt_tokens %}
-                        ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
-                        {% else %}
-                        N/A
-                        {% endif %}
-                    </td>
-                    <td>
-                        <span class="status-badge status-ok">
-                            active
-                        </span>
-                    </td>
-                    <td>-</td>
-                    <td>-</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-</section>
-
-<!-- Model Mapping Explanation -->
-<section>
-    <details>
-        <summary>How model mapping works</summary>
-        <article>
-            <h4>Logical Models</h4>
-            <p>Your application requests a logical model like "gpt-4" or "claude-3-opus".</p>
-
-            <h4>Routing</h4>
-            <p>The gateway classifies the request complexity (low/mid/high) and finds all provider models that match both the logical name and tier.</p>
-
-            <h4>Selection</h4>
-            <p>The router scores each candidate based on cost, latency, error rate, and health status, then selects the best option.</p>
-
-            <h4>Example</h4>
-            <pre><code>Request: model="gpt-4", complexity="high"
+<!-- How model mapping works -->
+<div class="collapse collapse-arrow bg-base-100 shadow mb-6">
+    <input type="checkbox" />
+    <div class="collapse-title font-medium">How model mapping works</div>
+    <div class="collapse-content">
+        <div class="space-y-3 text-sm">
+            <div>
+                <h4 class="font-semibold">Logical Models</h4>
+                <p class="opacity-70">Your application requests a logical model like "gpt-4" or "claude-3-opus".</p>
+            </div>
+            <div>
+                <h4 class="font-semibold">Routing</h4>
+                <p class="opacity-70">The gateway classifies the request complexity (low/mid/high) and finds all provider models that match both the logical name and tier.</p>
+            </div>
+            <div>
+                <h4 class="font-semibold">Selection</h4>
+                <p class="opacity-70">The router scores each candidate based on cost, latency, error rate, and health status, then selects the best option.</p>
+            </div>
+            <div>
+                <h4 class="font-semibold">Example</h4>
+                <pre class="bg-base-200 p-3 rounded-lg text-xs"><code>Request: model="gpt-4", complexity="high"
 Candidates:
   - openai-prod: gpt-4 (high tier)
   - openai-backup: gpt-4 (high tier)
 Selected: openai-prod (lower cost, better health)</code></pre>
-        </article>
-    </details>
-</section>
+            </div>
+        </div>
+    </div>
+</div>
 
-<!-- Modal container for add/edit candidate form -->
 <div id="candidate-modal"></div>
 {% endblock %}

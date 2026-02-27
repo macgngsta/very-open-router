@@ -1,12 +1,13 @@
-<details class="discovery-section">
-    <summary><strong>🔍 Discover Models from Providers</strong></summary>
-    <article>
-        <p>Query a provider to see available models, then add them as candidates.</p>
+<div class="collapse collapse-arrow bg-base-200 mb-4">
+    <input type="checkbox" />
+    <div class="collapse-title font-medium">Discover Models from Providers</div>
+    <div class="collapse-content">
+        <p class="text-sm opacity-70 mb-3">Query a provider to see available models, then add them as candidates.</p>
 
-        <form id="discover-form" hx-boost="false">
-            <label>
-                Select Provider
-                <select name="provider_id" id="discover-provider" required>
+        <form id="discover-form" hx-boost="false" class="flex items-end gap-3">
+            <fieldset class="fieldset">
+                <label class="label py-1">Select Provider</label>
+                <select name="provider_id" id="discover-provider" required class="select select-sm">
                     <option value="">Choose a provider...</option>
                     {% for provider in providers %}
                     {% if provider.enabled %}
@@ -16,18 +17,18 @@
                     {% endif %}
                     {% endfor %}
                 </select>
-            </label>
+            </fieldset>
 
-            <button type="button"
+            <button type="button" class="btn btn-outline btn-sm"
                     hx-get="/admin/api/discover-models"
                     hx-include="#discover-provider"
                     hx-target="#discovery-results"
                     hx-indicator="#discovery-spinner">
-                <span id="discovery-spinner" class="htmx-indicator">⏳ Querying...</span>
-                <span>🔍 Query Models</span>
+                <span id="discovery-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                Query Models
             </button>
         </form>
 
-        <div id="discovery-results"></div>
-    </article>
-</details>
+        <div id="discovery-results" class="mt-4"></div>
+    </div>
+</div>

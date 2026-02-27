@@ -1,46 +1,46 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - Very Open Router</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-    <link rel="stylesheet" href="/admin/static/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
-<body>
-    <main class="container">
-        <article class="login-container">
-            <header>
-                <h1>Very Open Router Admin</h1>
-                <p>Enter your admin token to continue</p>
-            </header>
+<body class="min-h-screen bg-base-200 flex items-center justify-center">
+    <div class="card w-full max-w-md bg-base-100 shadow-xl">
+        <div class="card-body">
+            <h1 class="card-title text-2xl font-bold justify-center">Very Open Router Admin</h1>
+            <p class="text-center text-base-content/60">Enter your admin token to continue</p>
 
             {% if error %}
-            <div class="error-message">
-                <p>{{ error }}</p>
+            <div class="alert alert-error mt-4">
+                <span>{{ error }}</span>
             </div>
             {% endif %}
 
-            <form action="/admin/login" method="post">
-                <label for="token">
-                    Admin Token
-                    <input
-                        type="password"
-                        id="token"
-                        name="token"
-                        placeholder="Enter your admin token"
-                        required
-                        autocomplete="off"
-                        autofocus>
-                </label>
+            <form action="/admin/login" method="post" class="mt-4">
+                <fieldset class="fieldset">
+                    <label class="label" for="token">Admin Token</label>
+                    <input type="password"
+                           id="token"
+                           name="token"
+                           placeholder="Enter your admin token"
+                           class="input w-full"
+                           required
+                           autocomplete="off"
+                           autofocus>
+                </fieldset>
 
-                <button type="submit">Login</button>
+                <div class="mt-6">
+                    <button type="submit" class="btn btn-primary w-full">Login</button>
+                </div>
             </form>
 
-            <footer>
-                <small>Contact your administrator if you need access.</small>
-            </footer>
-        </article>
-    </main>
+            <p class="text-center text-sm text-base-content/50 mt-4">
+                Contact your administrator if you need access.
+            </p>
+        </div>
+    </div>
 </body>
 </html>

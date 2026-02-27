@@ -3,71 +3,70 @@
 {% block title %}Providers{% endblock %}
 
 {% block content %}
-<h1>Provider Management</h1>
-
-<div class="toolbar">
-    <a href="/admin/providers/new" role="button">Add Provider</a>
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">Provider Management</h1>
+    <a href="/admin/providers/new" class="btn btn-primary btn-sm">Add Provider</a>
 </div>
 
-<section>
-    <h2>Configured Providers</h2>
-    <figure>
-        <table>
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>Type</th>
-                    <th>Status</th>
-                    <th>Models</th>
-                    <th>Health</th>
-                    <th>Last Error</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody id="providers-table">
-                {% for provider in providers %}
-                <tr>
-                    <td><strong>{{ provider.get('provider_id', '') }}</strong></td>
-                    <td>{{ provider.get('display_name', '') }} <small>({{ provider.get('provider_type', '') }})</small></td>
-                    <td>
-                        <label class="toggle-switch">
+<div class="card bg-base-100 shadow">
+    <div class="card-body p-0">
+        <div class="overflow-x-auto">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Models</th>
+                        <th>Health</th>
+                        <th>Last Error</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="providers-table">
+                    {% for provider in providers %}
+                    <tr class="hover:bg-base-300">
+                        <td class="font-semibold">{{ provider.get('provider_id', '') }}</td>
+                        <td>
+                            {{ provider.get('display_name', '') }}
+                            <span class="text-xs opacity-60">({{ provider.get('provider_type', '') }})</span>
+                        </td>
+                        <td>
                             <input type="checkbox"
+                                   class="toggle toggle-success toggle-sm"
                                    {% if provider.get('enabled', True) %}checked{% endif %}
                                    hx-post="/admin/api/providers/{{ provider.get('provider_id', '') }}/toggle"
                                    hx-swap="none">
-                            <span class="slider"></span>
-                        </label>
-                    </td>
-                    <td>
-                        {% if provider.get('metadata') and provider.get('metadata', {}).get('candidate_count') %}
-                        {{ provider.get('metadata', {}).get('candidate_count') }} models
-                        {% else %}
-                        -
-                        {% endif %}
-                    </td>
-                    <td>
-                        <span class="status-badge status-ok">
-                            active
-                        </span>
-                    </td>
-                    <td class="error-message">
-                        -
-                    </td>
-                    <td>
-                        <a href="/admin/providers/{{ provider.get('provider_id', '') }}/edit" role="button" class="secondary outline small">Edit</a>
-                        <button hx-delete="/admin/api/providers/{{ provider.get('provider_id', '') }}"
-                                hx-confirm="Are you sure you want to delete this provider?"
-                                hx-target="closest tr"
-                                hx-swap="delete swap:1s"
-                                class="secondary outline small">Delete</button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </figure>
-</section>
+                        </td>
+                        <td>
+                            {% if provider.get('metadata') and provider.get('metadata', {}).get('candidate_count') %}
+                            {{ provider.get('metadata', {}).get('candidate_count') }} models
+                            {% else %}
+                            <span class="opacity-50">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-success badge-sm">active</span>
+                        </td>
+                        <td class="text-sm opacity-50">-</td>
+                        <td>
+                            <div class="flex gap-1">
+                                <a href="/admin/providers/{{ provider.get('provider_id', '') }}/edit"
+                                   class="btn btn-outline btn-xs">Edit</a>
+                                <button hx-delete="/admin/api/providers/{{ provider.get('provider_id', '') }}"
+                                        hx-confirm="Are you sure you want to delete this provider?"
+                                        hx-target="closest tr"
+                                        hx-swap="delete swap:1s"
+                                        class="btn btn-outline btn-error btn-xs">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 
-<!-- Provider Details Section (hidden by default, shown via HTMX) -->
 <div id="provider-details"></div>
 {% endblock %}

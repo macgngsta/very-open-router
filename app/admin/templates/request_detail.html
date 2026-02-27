@@ -1,122 +1,139 @@
 <!-- Request Detail Partial (loaded via HTMX) -->
-<div class="request-detail">
-    <section>
-        <h4>Request Information</h4>
-        <dl>
-            <dt>Request ID</dt>
-            <dd><code>{{ request.request_id }}</code></dd>
+<div class="space-y-4">
+    <div>
+        <h4 class="font-semibold mb-2">Request Information</h4>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+            <span class="opacity-60">Request ID</span>
+            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.request_id }}</code></span>
 
-            <dt>Started At</dt>
-            <dd>{{ request.started_at | format_timestamp }}</dd>
+            <span class="opacity-60">Started At</span>
+            <span>{{ request.started_at | format_timestamp }}</span>
 
-            <dt>Ended At</dt>
-            <dd>{{ request.ended_at | format_timestamp if request.ended_at else 'N/A' }}</dd>
+            <span class="opacity-60">Ended At</span>
+            <span>{{ request.ended_at | format_timestamp if request.ended_at else 'N/A' }}</span>
 
-            <dt>Status</dt>
-            <dd><span class="status-badge status-{{ request.status }}">{{ request.status }}</span></dd>
+            <span class="opacity-60">Status</span>
+            <span>
+                {% if request.status == 'success' %}
+                <span class="badge badge-success badge-sm">{{ request.status }}</span>
+                {% else %}
+                <span class="badge badge-error badge-sm">{{ request.status }}</span>
+                {% endif %}
+            </span>
 
-            <dt>Tier</dt>
-            <dd>
+            <span class="opacity-60">Tier</span>
+            <span>
                 {% if request.tier %}
-                <span class="tier-badge tier-{{ request.tier }}">{{ request.tier }}</span>
+                {% if request.tier == 'low' %}
+                <span class="badge badge-info badge-sm">{{ request.tier }}</span>
+                {% elif request.tier == 'mid' %}
+                <span class="badge badge-warning badge-sm">{{ request.tier }}</span>
+                {% elif request.tier == 'high' %}
+                <span class="badge badge-error badge-sm">{{ request.tier }}</span>
+                {% endif %}
                 {% else %}
                 N/A
                 {% endif %}
-            </dd>
+            </span>
 
-            <dt>Latency</dt>
-            <dd>
+            <span class="opacity-60">Latency</span>
+            <span>
                 {% if request.ended_at and request.started_at %}
                 {{ request.ended_at - request.started_at }}ms
                 {% else %}
                 N/A
                 {% endif %}
-            </dd>
-        </dl>
-    </section>
+            </span>
+        </div>
+    </div>
 
-    <section>
-        <h4>Routing Information</h4>
-        <dl>
-            <dt>Requested Model</dt>
-            <dd><code>{{ request.requested_model or 'N/A' }}</code></dd>
+    <div class="divider my-1"></div>
 
-            <dt>Routed Provider</dt>
-            <dd>{{ request.routed_provider_id or 'N/A' }}</dd>
+    <div>
+        <h4 class="font-semibold mb-2">Routing Information</h4>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+            <span class="opacity-60">Requested Model</span>
+            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.requested_model or 'N/A' }}</code></span>
 
-            <dt>Routed Model</dt>
-            <dd><code>{{ request.routed_model_id or 'N/A' }}</code></dd>
+            <span class="opacity-60">Routed Provider</span>
+            <span>{{ request.routed_provider_id or 'N/A' }}</span>
 
-            <dt>Fallback Count</dt>
-            <dd>{{ request.fallback_count or 0 }}</dd>
+            <span class="opacity-60">Routed Model</span>
+            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.routed_model_id or 'N/A' }}</code></span>
 
-            <dt>Classifier Score</dt>
-            <dd>{{ request.classifier_score or 'N/A' }}</dd>
-        </dl>
-    </section>
+            <span class="opacity-60">Fallback Count</span>
+            <span>{{ request.fallback_count or 0 }}</span>
 
-    <section>
-        <h4>Token Usage</h4>
-        <dl>
-            <dt>Prompt Tokens (estimated)</dt>
-            <dd>{{ request.prompt_tokens_est or 0 }}</dd>
+            <span class="opacity-60">Classifier Score</span>
+            <span>{{ request.classifier_score or 'N/A' }}</span>
+        </div>
+    </div>
 
-            <dt>Completion Tokens (estimated)</dt>
-            <dd>{{ request.completion_tokens_est or 0 }}</dd>
+    <div class="divider my-1"></div>
 
-            <dt>Provider Prompt Tokens</dt>
-            <dd>{{ request.provider_prompt_tokens or 'N/A' }}</dd>
+    <div>
+        <h4 class="font-semibold mb-2">Token Usage</h4>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+            <span class="opacity-60">Prompt Tokens (estimated)</span>
+            <span>{{ request.prompt_tokens_est or 0 }}</span>
 
-            <dt>Provider Completion Tokens</dt>
-            <dd>{{ request.provider_completion_tokens or 'N/A' }}</dd>
+            <span class="opacity-60">Completion Tokens (estimated)</span>
+            <span>{{ request.completion_tokens_est or 0 }}</span>
 
-            <dt>Total</dt>
-            <dd>
+            <span class="opacity-60">Provider Prompt Tokens</span>
+            <span>{{ request.provider_prompt_tokens or 'N/A' }}</span>
+
+            <span class="opacity-60">Provider Completion Tokens</span>
+            <span>{{ request.provider_completion_tokens or 'N/A' }}</span>
+
+            <span class="opacity-60">Total</span>
+            <span class="font-medium">
                 {% if request.provider_prompt_tokens and request.provider_completion_tokens %}
                 {{ request.provider_prompt_tokens + request.provider_completion_tokens }}
                 {% else %}
                 {{ (request.prompt_tokens_est or 0) + (request.completion_tokens_est or 0) }}
                 {% endif %}
-            </dd>
-        </dl>
-    </section>
+            </span>
+        </div>
+    </div>
 
     {% if request.error_type or request.error_message %}
-    <section>
-        <h4>Error Details</h4>
-        <dl>
-            <dt>Error Type</dt>
-            <dd><code>{{ request.error_type or 'unknown' }}</code></dd>
+    <div class="divider my-1"></div>
 
-            <dt>Error Message</dt>
-            <dd class="error-message" style="max-width: none; white-space: normal;">
-                {{ request.error_message or 'No details available' }}
-            </dd>
-        </dl>
-    </section>
+    <div>
+        <h4 class="font-semibold mb-2 text-error">Error Details</h4>
+        <div class="grid grid-cols-2 gap-2 text-sm">
+            <span class="opacity-60">Error Type</span>
+            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.error_type or 'unknown' }}</code></span>
+
+            <span class="opacity-60">Error Message</span>
+            <span class="break-words">{{ request.error_message or 'No details available' }}</span>
+        </div>
+    </div>
     {% endif %}
 
     {% if request.request_body and show_bodies %}
-    <section>
-        <h4>Request Body</h4>
-        <details>
-            <summary>Show request body</summary>
-            <pre><code>{{ request.request_body | tojson(indent=2) }}</code></pre>
-        </details>
-    </section>
+    <div class="divider my-1"></div>
+    <div class="collapse collapse-arrow bg-base-200">
+        <input type="checkbox" />
+        <div class="collapse-title font-medium text-sm">Request Body</div>
+        <div class="collapse-content">
+            <pre class="text-xs overflow-auto max-h-64"><code>{{ request.request_body | tojson(indent=2) }}</code></pre>
+        </div>
+    </div>
     {% endif %}
 
     {% if request.response_body and show_bodies %}
-    <section>
-        <h4>Response Body</h4>
-        <details>
-            <summary>Show response body</summary>
-            <pre><code>{{ request.response_body | tojson(indent=2) }}</code></pre>
-        </details>
-    </section>
+    <div class="collapse collapse-arrow bg-base-200">
+        <input type="checkbox" />
+        <div class="collapse-title font-medium text-sm">Response Body</div>
+        <div class="collapse-content">
+            <pre class="text-xs overflow-auto max-h-64"><code>{{ request.response_body | tojson(indent=2) }}</code></pre>
+        </div>
+    </div>
     {% endif %}
 
-    <footer>
-        <button type="button" onclick="document.getElementById('request-details-modal').close()">Close</button>
-    </footer>
+    <div class="modal-action">
+        <button type="button" class="btn btn-sm" onclick="document.getElementById('request-details-modal').close()">Close</button>
+    </div>
 </div>

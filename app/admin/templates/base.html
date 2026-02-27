@@ -1,70 +1,74 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Admin Dashboard{% endblock %} - Very Open Router</title>
 
-    <!-- Pico.css for minimal styling -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <!-- Tailwind CSS 4 + DaisyUI 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
     <!-- HTMX for dynamic interactions -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="/admin/static/style.css">
+    <style>
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator,
+    .htmx-request.htmx-indicator { display: inline-flex; }
+    .htmx-swapping { opacity: 0; transition: opacity 0.3s ease-out; }
+    .htmx-settling { opacity: 1; transition: opacity 0.2s; }
+    </style>
 
     {% block head %}{% endblock %}
 </head>
-<body>
-    <nav class="container-fluid">
-        <ul>
-            <li><strong>Very Open Router Admin</strong></li>
-            <li>
-                <div class="routing-mode-widget"
-                     hx-get="/admin/api/routing/current-mode"
-                     hx-trigger="every 10s"
-                     hx-swap="outerHTML">
-                    <span class="routing-mode-label">Mode:</span>
-                    <span class="routing-mode-value mode-loading">Loading...</span>
-                </div>
-            </li>
-        </ul>
-        <ul>
-            <li><a href="/admin" {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="active"{% endif %}>Dashboard</a></li>
-            <li><a href="/admin/providers" {% if request.url.path.startswith('/admin/providers') %}class="active"{% endif %}>Providers</a></li>
-            <li><a href="/admin/models" {% if request.url.path == '/admin/models' %}class="active"{% endif %}>Models</a></li>
-            <li><a href="/admin/routing" {% if request.url.path == '/admin/routing' %}class="active"{% endif %}>Routing</a></li>
-            <li><a href="/admin/settings" {% if request.url.path == '/admin/settings' %}class="active"{% endif %}>Settings</a></li>
-            <li><a href="/admin/requests" {% if request.url.path == '/admin/requests' %}class="active"{% endif %}>Logs</a></li>
-            <li><a href="/admin/health" {% if request.url.path == '/admin/health' %}class="active"{% endif %}>Health</a></li>
-            <li><a href="/admin/maintenance" {% if request.url.path == '/admin/maintenance' %}class="active"{% endif %}>Maint.</a></li>
-            <li>
-                <form action="/admin/logout" method="post" style="margin: 0;">
-                    <button type="submit" class="secondary outline">Logout</button>
-                </form>
-            </li>
-        </ul>
-    </nav>
+<body class="min-h-screen bg-base-200">
+    <div class="navbar bg-base-100 shadow-lg px-4">
+        <div class="navbar-start gap-2">
+            <a class="text-lg font-bold text-primary" href="/admin">Very Open Router</a>
+            <div class="flex items-center gap-2"
+                 hx-get="/admin/api/routing/current-mode"
+                 hx-trigger="every 10s"
+                 hx-swap="outerHTML">
+                <span class="text-xs opacity-60">Mode:</span>
+                <span class="badge badge-sm badge-ghost">Loading...</span>
+            </div>
+        </div>
+        <div class="navbar-end">
+            <ul class="menu menu-horizontal w-auto px-1 flex-nowrap">
+                <li {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="menu-active"{% endif %}><a href="/admin">Dashboard</a></li>
+                <li {% if request.url.path.startswith('/admin/providers') %}class="menu-active"{% endif %}><a href="/admin/providers">Providers</a></li>
+                <li {% if request.url.path == '/admin/models' %}class="menu-active"{% endif %}><a href="/admin/models">Models</a></li>
+                <li {% if request.url.path == '/admin/routing' %}class="menu-active"{% endif %}><a href="/admin/routing">Routing</a></li>
+                <li {% if request.url.path == '/admin/settings' %}class="menu-active"{% endif %}><a href="/admin/settings">Settings</a></li>
+                <li {% if request.url.path == '/admin/requests' %}class="menu-active"{% endif %}><a href="/admin/requests">Logs</a></li>
+                <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
+                <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maint.</a></li>
+            </ul>
+            <form action="/admin/logout" method="post" class="ml-2">
+                <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+            </form>
+        </div>
+    </div>
 
-    <main class="container">
+    <main class="container mx-auto px-4 py-6 max-w-7xl">
         {% if error %}
-        <article class="error">
-            <p><strong>Error:</strong> {{ error }}</p>
-        </article>
+        <div class="alert alert-error mb-4">
+            <span><strong>Error:</strong> {{ error }}</span>
+        </div>
         {% endif %}
 
         {% if success %}
-        <article class="success">
-            <p><strong>Success:</strong> {{ success }}</p>
-        </article>
+        <div class="alert alert-success mb-4">
+            <span><strong>Success:</strong> {{ success }}</span>
+        </div>
         {% endif %}
 
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="container">
-        <p><small>Very Open Router Admin &copy; 2026</small></p>
+    <footer class="footer footer-center md:footer-horizontal p-4 text-base-content/60">
+        <p class="text-sm">Very Open Router Admin &copy; 2026</p>
     </footer>
 
     {% block scripts %}{% endblock %}
