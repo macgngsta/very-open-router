@@ -319,6 +319,55 @@ class TestConfigDeletionDetection:
 
 
 @pytest.mark.asyncio
+class TestSplitDatabases:
+    """Tests that config and metrics use separate database files."""
+
+    async def test_databases_are_separate_files(self, test_db):
+        """Config DB and metrics DB should be different paths."""
+        assert app.config.settings.database_path != get_metrics_db_path()
+
+    async def test_config_tables_not_in_metrics_db(self, test_db):
+        """Metrics DB should not contain config tables like providers."""
+        async with get_db_connection(get_metrics_db_path()) as db:
+            cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            tables = [row[0] for row in await cursor.fetchall()]
+
+        assert "providers" not in tables
+        assert "app_settings" not in tables
+        assert "model_candidates" not in tables
+
+    async def test_metrics_tables_not_in_config_db(self, test_db):
+        """Config DB should not contain metrics tables like request_log."""
+        async with get_db_connection(app.config.settings.database_path) as db:
+            cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            tables = [row[0] for row in await cursor.fetchall()]
+
+        assert "request_log" not in tables
+        assert "health_checks" not in tables
+        assert "strategy_state" not in tables
+
+    async def test_config_tables_in_config_db(self, test_db):
+        """Config DB should contain config tables."""
+        async with get_db_connection(app.config.settings.database_path) as db:
+            cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            tables = [row[0] for row in await cursor.fetchall()]
+
+        assert "providers" in tables
+        assert "app_settings" in tables
+        assert "model_candidates" in tables
+
+    async def test_metrics_tables_in_metrics_db(self, test_db):
+        """Metrics DB should contain metrics tables."""
+        async with get_db_connection(get_metrics_db_path()) as db:
+            cursor = await db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+            tables = [row[0] for row in await cursor.fetchall()]
+
+        assert "request_log" in tables
+        assert "health_checks" in tables
+        assert "strategy_state" in tables
+
+
+@pytest.mark.asyncio
 class TestConsolidatedSQL:
     """Tests for write_request_log delegation and _entry_to_row consistency."""
 
