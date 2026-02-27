@@ -1,7 +1,9 @@
 """HTTP client manager for provider adapters with connection pooling."""
+
 import asyncio
 import logging
 from typing import Dict, Optional
+
 import httpx
 
 logger = logging.getLogger(__name__)
@@ -15,7 +17,7 @@ class ProviderClientManager:
     Each provider type gets a dedicated client with appropriate timeout and connection limits.
     """
 
-    _instance: Optional['ProviderClientManager'] = None
+    _instance: Optional["ProviderClientManager"] = None
     _lock = asyncio.Lock()
 
     def __init__(self):
@@ -24,7 +26,7 @@ class ProviderClientManager:
         self._initialized = False
 
     @classmethod
-    async def get_instance(cls) -> 'ProviderClientManager':
+    async def get_instance(cls) -> "ProviderClientManager":
         """Get or create the singleton instance (thread-safe)."""
         if cls._instance is None:
             async with cls._lock:
@@ -41,10 +43,7 @@ class ProviderClientManager:
         logger.info("Initializing ProviderClientManager with connection pooling")
 
         # Default connection limits for most providers
-        default_limits = httpx.Limits(
-            max_connections=100,
-            max_keepalive_connections=20
-        )
+        default_limits = httpx.Limits(max_connections=100, max_keepalive_connections=20)
 
         # Standard timeout for most providers (60s)
         standard_timeout = httpx.Timeout(60.0)
@@ -53,28 +52,22 @@ class ProviderClientManager:
         extended_timeout = httpx.Timeout(120.0)
 
         # Create shared clients for different provider types
-        self._clients['default'] = httpx.AsyncClient(
-            timeout=standard_timeout,
-            limits=default_limits,
-            follow_redirects=True
+        self._clients["default"] = httpx.AsyncClient(
+            timeout=standard_timeout, limits=default_limits, follow_redirects=True
         )
 
-        self._clients['ollama'] = httpx.AsyncClient(
-            timeout=extended_timeout,
-            limits=default_limits,
-            follow_redirects=True
+        self._clients["ollama"] = httpx.AsyncClient(
+            timeout=extended_timeout, limits=default_limits, follow_redirects=True
         )
 
-        self._clients['local'] = httpx.AsyncClient(
-            timeout=extended_timeout,
-            limits=default_limits,
-            follow_redirects=True
+        self._clients["local"] = httpx.AsyncClient(
+            timeout=extended_timeout, limits=default_limits, follow_redirects=True
         )
 
         self._initialized = True
         logger.info(f"ProviderClientManager initialized with {len(self._clients)} client pools")
 
-    def get_client(self, provider_type: str = 'default') -> httpx.AsyncClient:
+    def get_client(self, provider_type: str = "default") -> httpx.AsyncClient:
         """
         Get the appropriate HTTP client for a provider type.
 
@@ -95,7 +88,7 @@ class ProviderClientManager:
             return self._clients[provider_type]
 
         # Default fallback
-        return self._clients['default']
+        return self._clients["default"]
 
     async def cleanup(self):
         """Close all HTTP clients and cleanup resources."""

@@ -9,14 +9,13 @@ os.environ["ROUTER_ADMIN_TOKEN"] = "test-admin-token-123"
 os.environ["ROUTER_COOKIE_SECRET"] = "test-cookie-secret-456"
 
 from app.admin.auth import (
-    verify_admin_token,
-    create_session_cookie,
-    verify_session_cookie,
+    MissingConfigError,
     check_auth_configured,
+    create_session_cookie,
     generate_secure_token,
     get_cookie_settings,
-    InvalidTokenError,
-    MissingConfigError,
+    verify_admin_token,
+    verify_session_cookie,
 )
 
 
@@ -35,7 +34,7 @@ async def test_auth_system():
     if missing:
         print(f"  ! Missing variables: {', '.join(missing)}")
     else:
-        print(f"  ✓ All required variables present")
+        print("  ✓ All required variables present")
     print()
 
     # Test 2: Verify admin token (valid)
@@ -88,8 +87,8 @@ async def test_auth_system():
     print(f"  ✓ Secure: {settings['secure']}")
     print(f"  ✓ SameSite: {settings['samesite']}")
     print(f"  ✓ Max age: {settings['max_age']} seconds ({settings['max_age'] / 3600} hours)")
-    assert settings['httponly'] is True, "Cookies should be HTTPOnly"
-    assert settings['secure'] is True, "Cookies should be Secure"
+    assert settings["httponly"] is True, "Cookies should be HTTPOnly"
+    assert settings["secure"] is True, "Cookies should be Secure"
     print()
 
     # Test 9: Generate secure token
@@ -110,8 +109,9 @@ async def test_auth_system():
     old_secret = os.environ.pop("ROUTER_COOKIE_SECRET", None)
 
     # Reload settings
-    from app.config import Settings
     from app import config
+    from app.config import Settings
+
     config.settings = Settings()
 
     try:
@@ -148,5 +148,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"\n✗ Test failed with error: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)

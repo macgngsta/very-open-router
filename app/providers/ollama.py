@@ -1,15 +1,19 @@
 """Ollama provider adapter."""
-import httpx
-import json
-from typing import AsyncGenerator, Dict, Any
 
-from app.providers.base import ProviderAdapter
-from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
+import json
+from typing import Any, AsyncGenerator, Dict
+
+import httpx
+
+from app.exceptions import NetworkError, classify_http_error
 from app.models.canonical import (
-    CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
-    CanonicalUsage
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalStreamChunk,
+    CanonicalUsage,
 )
-from app.exceptions import classify_http_error, NetworkError
+from app.providers.base import ProviderAdapter
+from app.providers.registry import ConfigField, ProviderConfigSchema, register_provider
 
 
 @register_provider("ollama")
@@ -18,7 +22,7 @@ class OllamaAdapter(ProviderAdapter):
 
     def __init__(self, provider_id: str, model_id: str, base_url: str):
         super().__init__(provider_id, model_id)
-        self.base_url = base_url.rstrip('/')
+        self.base_url = base_url.rstrip("/")
         self.timeout = 120.0  # Ollama needs longer timeout for local inference
 
     @classmethod
@@ -41,9 +45,9 @@ class OllamaAdapter(ProviderAdapter):
                     required=True,
                     default="http://localhost:11434",
                     placeholder="http://localhost:11434",
-                    env_var_name="OLLAMA_BASE_URL"
+                    env_var_name="OLLAMA_BASE_URL",
                 )
-            ]
+            ],
         )
 
     def _canonical_to_ollama(self, request: CanonicalRequest) -> Dict[str, Any]:
@@ -65,8 +69,8 @@ class OllamaAdapter(ProviderAdapter):
             "options": {
                 "temperature": request.temperature,
                 "top_p": request.top_p,
-                "num_predict": request.max_tokens
-            }
+                "num_predict": request.max_tokens,
+            },
         }
 
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:
@@ -79,29 +83,27 @@ class OllamaAdapter(ProviderAdapter):
 
         try:
             response = await self._client.post(
-                f"{self.base_url}/api/chat",
-                json=ollama_request,
-                timeout=self.timeout
+                f"{self.base_url}/api/chat", json=ollama_request, timeout=self.timeout
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to Ollama: {str(e)}",
                 details={"exception": type(e).__name__},
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
         if response.status_code != 200:
             # Parse error response
             try:
                 error_body = response.json()
-            except:
+            except Exception:
                 error_body = {"message": response.text}
 
             # Use typed exception
             raise classify_http_error(
                 status_code=response.status_code,
                 response_body=error_body,
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
         data = response.json()
@@ -119,7 +121,7 @@ class OllamaAdapter(ProviderAdapter):
             usage = CanonicalUsage(
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
-                total_tokens=prompt_tokens + completion_tokens
+                total_tokens=prompt_tokens + completion_tokens,
             )
 
         return CanonicalResponse(
@@ -129,7 +131,7 @@ class OllamaAdapter(ProviderAdapter):
             provider_id=self.provider_id,
             tier="unknown",  # Will be set by router
             finish_reason=data.get("done_reason"),
-            usage=usage
+            usage=usage,
         )
 
     async def execute_stream(
@@ -144,30 +146,27 @@ class OllamaAdapter(ProviderAdapter):
 
         try:
             async with self._client.stream(
-                "POST",
-                f"{self.base_url}/api/chat",
-                json=ollama_request,
-                timeout=self.timeout
+                "POST", f"{self.base_url}/api/chat", json=ollama_request, timeout=self.timeout
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
                     # Parse error response
                     try:
                         error_body = json.loads(error_text.decode())
-                    except:
+                    except Exception:
                         error_body = {"message": error_text.decode()}
 
                     # Use typed exception
                     raise classify_http_error(
                         status_code=response.status_code,
                         response_body=error_body,
-                        provider_id=self.provider_id
+                        provider_id=self.provider_id,
                     )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to Ollama: {str(e)}",
                 details={"exception": type(e).__name__},
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
             async for line in response.aiter_lines():
@@ -195,7 +194,7 @@ class OllamaAdapter(ProviderAdapter):
                             usage = CanonicalUsage(
                                 prompt_tokens=prompt_tokens,
                                 completion_tokens=completion_tokens,
-                                total_tokens=prompt_tokens + completion_tokens
+                                total_tokens=prompt_tokens + completion_tokens,
                             )
 
                     if delta or finish_reason:
@@ -203,7 +202,7 @@ class OllamaAdapter(ProviderAdapter):
                             request_id=request.request_id,
                             delta=delta,
                             finish_reason=finish_reason,
-                            usage=usage
+                            usage=usage,
                         )
 
                 except json.JSONDecodeError:

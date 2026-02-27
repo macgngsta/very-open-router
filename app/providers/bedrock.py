@@ -1,15 +1,18 @@
 """AWS Bedrock provider adapter (Anthropic Claude models only for v0)."""
-import json
-from typing import AsyncGenerator, Dict, Any, Optional
-import asyncio
-from functools import partial
 
-from app.providers.base import ProviderAdapter
-from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
+import asyncio
+import json
+from functools import partial
+from typing import Any, AsyncGenerator, Dict, Optional
+
 from app.models.canonical import (
-    CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
-    CanonicalUsage
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalStreamChunk,
+    CanonicalUsage,
 )
+from app.providers.base import ProviderAdapter
+from app.providers.registry import ConfigField, ProviderConfigSchema, register_provider
 
 
 @register_provider("bedrock")
@@ -23,7 +26,7 @@ class BedrockAdapter(ProviderAdapter):
         aws_region: str,
         aws_access_key_id: str,
         aws_secret_access_key: str,
-        aws_session_token: Optional[str] = None
+        aws_session_token: Optional[str] = None,
     ):
         super().__init__(provider_id, model_id)
         self.aws_region = aws_region
@@ -51,7 +54,7 @@ class BedrockAdapter(ProviderAdapter):
                     required=True,
                     default="us-east-1",
                     placeholder="us-east-1",
-                    env_var_name="AWS_REGION"
+                    env_var_name="AWS_REGION",
                 ),
                 ConfigField(
                     name="aws_access_key_id",
@@ -61,7 +64,7 @@ class BedrockAdapter(ProviderAdapter):
                     required=True,
                     placeholder="AKIA...",
                     env_var_name="AWS_ACCESS_KEY_ID",
-                    sensitive=True
+                    sensitive=True,
                 ),
                 ConfigField(
                     name="aws_secret_access_key",
@@ -70,7 +73,7 @@ class BedrockAdapter(ProviderAdapter):
                     description="AWS secret access key for authentication",
                     required=True,
                     env_var_name="AWS_SECRET_ACCESS_KEY",
-                    sensitive=True
+                    sensitive=True,
                 ),
                 ConfigField(
                     name="aws_session_token",
@@ -79,9 +82,9 @@ class BedrockAdapter(ProviderAdapter):
                     description="AWS session token (optional, for temporary credentials)",
                     required=False,
                     env_var_name="AWS_SESSION_TOKEN",
-                    sensitive=True
-                )
-            ]
+                    sensitive=True,
+                ),
+            ],
         )
 
     def _get_bedrock_client(self):
@@ -89,16 +92,16 @@ class BedrockAdapter(ProviderAdapter):
         import boto3
 
         kwargs = {
-            'region_name': self.aws_region,
-            'aws_access_key_id': self.aws_access_key_id,
-            'aws_secret_access_key': self.aws_secret_access_key
+            "region_name": self.aws_region,
+            "aws_access_key_id": self.aws_access_key_id,
+            "aws_secret_access_key": self.aws_secret_access_key,
         }
 
         # Add session token if present (for temporary credentials)
         if self.aws_session_token:
-            kwargs['aws_session_token'] = self.aws_session_token
+            kwargs["aws_session_token"] = self.aws_session_token
 
-        return boto3.client('bedrock-runtime', **kwargs)
+        return boto3.client("bedrock-runtime", **kwargs)
 
     def _canonical_to_bedrock(self, request: CanonicalRequest) -> Dict[str, Any]:
         """Convert canonical request to Bedrock Anthropic format."""
@@ -106,17 +109,14 @@ class BedrockAdapter(ProviderAdapter):
 
         for msg in request.messages:
             if msg.role != "system":  # System handled separately
-                messages.append({
-                    "role": msg.role,
-                    "content": msg.content
-                })
+                messages.append({"role": msg.role, "content": msg.content})
 
         body = {
             "anthropic_version": "bedrock-2023-05-31",
             "messages": messages,
             "max_tokens": request.max_tokens,
             "temperature": request.temperature,
-            "top_p": request.top_p
+            "top_p": request.top_p,
         }
 
         # Add system message if present
@@ -139,16 +139,11 @@ class BedrockAdapter(ProviderAdapter):
 
         try:
             response = await loop.run_in_executor(
-                None,
-                partial(
-                    client.invoke_model,
-                    modelId=self.model_id,
-                    body=json.dumps(body)
-                )
+                None, partial(client.invoke_model, modelId=self.model_id, body=json.dumps(body))
             )
 
             # Parse response
-            response_body = json.loads(response['body'].read())
+            response_body = json.loads(response["body"].read())
 
             # Extract content from Anthropic format
             content = ""
@@ -164,7 +159,8 @@ class BedrockAdapter(ProviderAdapter):
                 usage = CanonicalUsage(
                     prompt_tokens=usage_data.get("input_tokens", 0),
                     completion_tokens=usage_data.get("output_tokens", 0),
-                    total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
+                    total_tokens=usage_data.get("input_tokens", 0)
+                    + usage_data.get("output_tokens", 0),
                 )
 
             return CanonicalResponse(
@@ -174,7 +170,7 @@ class BedrockAdapter(ProviderAdapter):
                 provider_id=self.provider_id,
                 tier="unknown",  # Will be set by router
                 finish_reason=response_body.get("stop_reason"),
-                usage=usage
+                usage=usage,
             )
 
         except Exception as e:
@@ -184,7 +180,7 @@ class BedrockAdapter(ProviderAdapter):
                 model=self.model_id,
                 provider_id=self.provider_id,
                 tier="unknown",
-                error=f"Bedrock error: {str(e)}"
+                error=f"Bedrock error: {str(e)}",
             )
 
     async def execute_stream(
@@ -202,28 +198,28 @@ class BedrockAdapter(ProviderAdapter):
                 partial(
                     client.invoke_model_with_response_stream,
                     modelId=self.model_id,
-                    body=json.dumps(body)
-                )
+                    body=json.dumps(body),
+                ),
             )
 
             # Process the event stream
-            stream = response['body']
+            stream = response["body"]
 
             # Stream is an iterator, process incrementally
             def get_next_chunk():
                 """Get next chunk from stream iterator."""
                 try:
                     event = next(stream)
-                    if 'chunk' in event:
-                        return json.loads(event['chunk']['bytes'].decode())
+                    if "chunk" in event:
+                        return json.loads(event["chunk"]["bytes"].decode())
                     return None
                 except StopIteration:
-                    return 'DONE'
+                    return "DONE"
 
             # Yield chunks as they arrive
             while True:
                 chunk = await loop.run_in_executor(None, get_next_chunk)
-                if chunk == 'DONE':
+                if chunk == "DONE":
                     break
                 if chunk is None:
                     continue
@@ -232,9 +228,7 @@ class BedrockAdapter(ProviderAdapter):
                     delta = chunk.get("delta", {})
                     if delta.get("type") == "text_delta" and delta.get("text"):
                         yield CanonicalStreamChunk(
-                            request_id=request.request_id,
-                            delta=delta["text"],
-                            finish_reason=None
+                            request_id=request.request_id, delta=delta["text"], finish_reason=None
                         )
 
                 # Handle message_delta (final metadata)
@@ -248,7 +242,8 @@ class BedrockAdapter(ProviderAdapter):
                         usage = CanonicalUsage(
                             prompt_tokens=usage_data.get("input_tokens", 0),
                             completion_tokens=usage_data.get("output_tokens", 0),
-                            total_tokens=usage_data.get("input_tokens", 0) + usage_data.get("output_tokens", 0)
+                            total_tokens=usage_data.get("input_tokens", 0)
+                            + usage_data.get("output_tokens", 0),
                         )
 
                     if finish_reason or usage:
@@ -256,7 +251,7 @@ class BedrockAdapter(ProviderAdapter):
                             request_id=request.request_id,
                             delta="",
                             finish_reason=finish_reason,
-                            usage=usage
+                            usage=usage,
                         )
 
         except Exception as e:

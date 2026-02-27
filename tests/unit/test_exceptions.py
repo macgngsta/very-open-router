@@ -1,17 +1,19 @@
 """Unit tests for typed exception hierarchy."""
+
 import pytest
+
 from app.exceptions import (
-    ProviderError,
     AuthenticationError,
-    RateLimitError,
-    QuotaExceededError,
-    NetworkError,
-    TimeoutError,
-    ModelNotFoundError,
     InvalidRequestError,
+    ModelNotFoundError,
+    NetworkError,
+    ProviderError,
     ProviderUnavailableError,
+    QuotaExceededError,
+    RateLimitError,
+    TimeoutError,
     UnknownProviderError,
-    classify_http_error
+    classify_http_error,
 )
 
 
@@ -25,7 +27,7 @@ class TestProviderErrorBase:
             retryable=True,
             error_code="TEST001",
             status_code=500,
-            provider_id="test-provider"
+            provider_id="test-provider",
         )
 
         assert str(error) == "Test error [provider=test-provider] [code=TEST001] [status=500]"
@@ -59,9 +61,7 @@ class TestAuthenticationError:
     def test_authentication_error_custom(self):
         """Test authentication error with custom message."""
         error = AuthenticationError(
-            message="Invalid API key",
-            error_code="AUTH001",
-            provider_id="openai"
+            message="Invalid API key", error_code="AUTH001", provider_id="openai"
         )
 
         assert "Invalid API key" in str(error)
@@ -81,10 +81,7 @@ class TestRateLimitError:
 
     def test_rate_limit_with_retry_after(self):
         """Test rate limit error with retry_after field."""
-        error = RateLimitError(
-            message="Rate limit exceeded",
-            retry_after=60
-        )
+        error = RateLimitError(message="Rate limit exceeded", retry_after=60)
 
         assert error.retryable is True
         assert error.retry_after == 60
@@ -124,10 +121,7 @@ class TestTimeoutError:
 
     def test_timeout_with_duration(self):
         """Test timeout error with duration."""
-        error = TimeoutError(
-            message="Request timed out after 30s",
-            timeout_seconds=30.0
-        )
+        error = TimeoutError(message="Request timed out after 30s", timeout_seconds=30.0)
 
         assert error.timeout_seconds == 30.0
 
@@ -144,10 +138,7 @@ class TestModelNotFoundError:
 
     def test_model_not_found_with_model_id(self):
         """Test model not found with model_id."""
-        error = ModelNotFoundError(
-            message="Model gpt-5 not found",
-            model_id="gpt-5"
-        )
+        error = ModelNotFoundError(message="Model gpt-5 not found", model_id="gpt-5")
 
         assert error.model_id == "gpt-5"
 
@@ -186,10 +177,7 @@ class TestUnknownProviderError:
 
     def test_unknown_error_can_be_retryable(self):
         """Test that unknown errors can be set as retryable."""
-        error = UnknownProviderError(
-            message="Unknown error",
-            retryable=True
-        )
+        error = UnknownProviderError(message="Unknown error", retryable=True)
 
         assert error.retryable is True
 
@@ -242,9 +230,7 @@ class TestClassifyHttpError:
     def test_classify_429_quota(self):
         """Test classification of 429 with quota keywords."""
         error = classify_http_error(
-            429,
-            response_body={"message": "Quota exceeded for this month"},
-            provider_id="test"
+            429, response_body={"message": "Quota exceeded for this month"}, provider_id="test"
         )
 
         assert isinstance(error, QuotaExceededError)
@@ -253,9 +239,7 @@ class TestClassifyHttpError:
     def test_classify_429_with_retry_after(self):
         """Test rate limit with retry_after in response."""
         error = classify_http_error(
-            429,
-            response_body={"message": "Rate limit", "retry_after": 30},
-            provider_id="test"
+            429, response_body={"message": "Rate limit", "retry_after": 30}, provider_id="test"
         )
 
         assert isinstance(error, RateLimitError)
@@ -280,7 +264,7 @@ class TestClassifyHttpError:
         error = classify_http_error(
             400,
             response_body={"message": "Missing required field: temperature"},
-            provider_id="test"
+            provider_id="test",
         )
 
         assert "Missing required field" in error.message
@@ -297,16 +281,19 @@ class TestClassifyHttpError:
 class TestRetryableLogic:
     """Tests to verify retryable logic is correct across all exception types."""
 
-    @pytest.mark.parametrize("exception_class,expected_retryable", [
-        (AuthenticationError, False),
-        (RateLimitError, True),
-        (QuotaExceededError, False),
-        (NetworkError, True),
-        (TimeoutError, True),
-        (ModelNotFoundError, False),
-        (InvalidRequestError, False),
-        (ProviderUnavailableError, True),
-    ])
+    @pytest.mark.parametrize(
+        "exception_class,expected_retryable",
+        [
+            (AuthenticationError, False),
+            (RateLimitError, True),
+            (QuotaExceededError, False),
+            (NetworkError, True),
+            (TimeoutError, True),
+            (ModelNotFoundError, False),
+            (InvalidRequestError, False),
+            (ProviderUnavailableError, True),
+        ],
+    )
     def test_retryable_flags(self, exception_class, expected_retryable):
         """Test that each exception type has correct default retryable flag."""
         error = exception_class()

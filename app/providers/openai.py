@@ -1,19 +1,20 @@
 """OpenAI provider adapter."""
-import httpx
+
 import json
-import time
 from typing import AsyncGenerator
 
-from app.providers.base import ProviderAdapter
-from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
+import httpx
+
+from app.exceptions import NetworkError, classify_http_error
 from app.models.canonical import (
-    CanonicalRequest, CanonicalResponse, CanonicalStreamChunk,
-    CanonicalMessage, CanonicalUsage
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalStreamChunk,
+    CanonicalUsage,
 )
-from app.models.openai import (
-    ChatCompletionRequest, ChatMessage, ToolDefinition, FunctionDefinition
-)
-from app.exceptions import classify_http_error, NetworkError
+from app.models.openai import ChatCompletionRequest, ChatMessage, FunctionDefinition, ToolDefinition
+from app.providers.base import ProviderAdapter
+from app.providers.registry import ConfigField, ProviderConfigSchema, register_provider
 
 
 @register_provider("openai")
@@ -23,7 +24,7 @@ class OpenAIAdapter(ProviderAdapter):
     def __init__(self, provider_id: str, model_id: str, api_key: str, base_url: str):
         super().__init__(provider_id, model_id)
         self.api_key = api_key
-        self.base_url = base_url.rstrip('/')
+        self.base_url = base_url.rstrip("/")
 
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
@@ -45,7 +46,7 @@ class OpenAIAdapter(ProviderAdapter):
                     required=True,
                     placeholder="sk-...",
                     env_var_name="OPENAI_API_KEY",
-                    sensitive=True
+                    sensitive=True,
                 ),
                 ConfigField(
                     name="base_url",
@@ -54,9 +55,9 @@ class OpenAIAdapter(ProviderAdapter):
                     description="API base URL (leave default for standard OpenAI API)",
                     required=False,
                     default="https://api.openai.com/v1",
-                    env_var_name="OPENAI_BASE_URL"
-                )
-            ]
+                    env_var_name="OPENAI_BASE_URL",
+                ),
+            ],
         )
 
     def _canonical_to_openai(self, request: CanonicalRequest) -> ChatCompletionRequest:
@@ -78,10 +79,8 @@ class OpenAIAdapter(ProviderAdapter):
                 ToolDefinition(
                     type="function",
                     function=FunctionDefinition(
-                        name=tool.name,
-                        description=tool.description,
-                        parameters=tool.parameters
-                    )
+                        name=tool.name, description=tool.description, parameters=tool.parameters
+                    ),
                 )
                 for tool in request.tools
             ]
@@ -94,7 +93,7 @@ class OpenAIAdapter(ProviderAdapter):
             stream=request.stream,
             stop=request.stop_sequences,
             max_tokens=request.max_tokens,
-            tools=tools
+            tools=tools,
         )
 
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:
@@ -109,30 +108,30 @@ class OpenAIAdapter(ProviderAdapter):
                 f"{self.base_url}/chat/completions",
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
                 },
                 json=openai_request.model_dump(exclude_none=True),
-                timeout=self.timeout
+                timeout=self.timeout,
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to OpenAI API: {str(e)}",
                 details={"exception": type(e).__name__},
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
         if response.status_code != 200:
             # Parse error response
             try:
                 error_body = response.json()
-            except:
+            except Exception:
                 error_body = {"message": response.text}
 
             # Use typed exception
             raise classify_http_error(
                 status_code=response.status_code,
                 response_body=error_body,
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )
 
         data = response.json()
@@ -152,7 +151,7 @@ class OpenAIAdapter(ProviderAdapter):
             usage = CanonicalUsage(
                 prompt_tokens=data["usage"]["prompt_tokens"],
                 completion_tokens=data["usage"]["completion_tokens"],
-                total_tokens=data["usage"]["total_tokens"]
+                total_tokens=data["usage"]["total_tokens"],
             )
 
         return CanonicalResponse(
@@ -162,7 +161,7 @@ class OpenAIAdapter(ProviderAdapter):
             provider_id=self.provider_id,
             tier="unknown",  # Will be set by router
             finish_reason=finish_reason,
-            usage=usage
+            usage=usage,
         )
 
     async def execute_stream(
@@ -181,24 +180,24 @@ class OpenAIAdapter(ProviderAdapter):
                 f"{self.base_url}/chat/completions",
                 headers={
                     "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json"
+                    "Content-Type": "application/json",
                 },
                 json=openai_request.model_dump(exclude_none=True),
-                timeout=self.timeout
+                timeout=self.timeout,
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
                     # Parse error response
                     try:
                         error_body = json.loads(error_text.decode())
-                    except:
+                    except Exception:
                         error_body = {"message": error_text.decode()}
 
                     # Use typed exception
                     raise classify_http_error(
                         status_code=response.status_code,
                         response_body=error_body,
-                        provider_id=self.provider_id
+                        provider_id=self.provider_id,
                     )
 
                 async for line in response.aiter_lines():
@@ -227,7 +226,7 @@ class OpenAIAdapter(ProviderAdapter):
                             yield CanonicalStreamChunk(
                                 request_id=request.request_id,
                                 delta=delta,
-                                finish_reason=finish_reason
+                                finish_reason=finish_reason,
                             )
                     except json.JSONDecodeError:
                         continue  # Skip invalid JSON
@@ -235,5 +234,5 @@ class OpenAIAdapter(ProviderAdapter):
             raise NetworkError(
                 message=f"Failed to connect to OpenAI API: {str(e)}",
                 details={"exception": type(e).__name__},
-                provider_id=self.provider_id
+                provider_id=self.provider_id,
             )

@@ -1,6 +1,8 @@
 """Failover routing mode implementation."""
+
 import logging
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
 from app.models.canonical import CanonicalRequest
 from app.routing.modes import get_default_logical_model
 
@@ -8,9 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 async def determine_logical_model(
-    request: CanonicalRequest,
-    settings_snapshot: Dict[str, Any],
-    config_snapshot: Any
+    request: CanonicalRequest, settings_snapshot: Dict[str, Any], config_snapshot: Any
 ) -> str:
     """
     Determine logical model for failover/smart routing.
@@ -46,7 +46,7 @@ async def build_failover_chain(
     logical_model: str,
     config_snapshot: Any,
     health_states: Dict[str, Any],
-    settings_snapshot: Dict[str, Any]
+    settings_snapshot: Dict[str, Any],
 ) -> List[Tuple[str, str]]:
     """
     Build ordered failover chain for a logical model.
@@ -78,7 +78,9 @@ async def build_failover_chain(
     for provider_id, model_config in candidates_dict.items():
         # Skip disabled candidates
         if not model_config.enabled:
-            logger.debug(f"Skipping disabled candidate: {provider_id}/{model_config.provider_model_id}")
+            logger.debug(
+                f"Skipping disabled candidate: {provider_id}/{model_config.provider_model_id}"
+            )
             continue
 
         # Check if provider is enabled
@@ -87,11 +89,7 @@ async def build_failover_chain(
             logger.debug(f"Skipping candidate with disabled provider: {provider_id}")
             continue
 
-        candidate_list.append((
-            model_config.priority,
-            provider_id,
-            model_config.provider_model_id
-        ))
+        candidate_list.append((model_config.priority, provider_id, model_config.provider_model_id))
 
     # Sort by priority (ascending - lower priority numbers go first)
     candidate_list.sort(key=lambda x: x[0])
@@ -112,7 +110,7 @@ async def route_failover(
     request: CanonicalRequest,
     settings_snapshot: Dict[str, Any],
     config_snapshot: Any,
-    health_states: Dict[str, Any]
+    health_states: Dict[str, Any],
 ) -> Tuple[str, str, List[Tuple[str, str]]]:
     """
     Route request in failover mode.
@@ -140,10 +138,7 @@ async def route_failover(
 
     # Build failover chain
     chain = await build_failover_chain(
-        logical_model,
-        config_snapshot,
-        health_states,
-        settings_snapshot
+        logical_model, config_snapshot, health_states, settings_snapshot
     )
 
     if not chain:
@@ -162,9 +157,7 @@ async def route_failover(
 
 
 def is_retryable_error(
-    status_code: Optional[int],
-    error_type: Optional[str],
-    settings_snapshot: Dict[str, Any]
+    status_code: Optional[int], error_type: Optional[str], settings_snapshot: Dict[str, Any]
 ) -> bool:
     """
     Check if an error is retryable for failover.
@@ -186,12 +179,16 @@ def is_retryable_error(
         return True
 
     # Check configured retryable status codes
-    retryable_codes = settings_snapshot.get("routing.failover.retryable_status_codes", [429, 500, 502, 503, 504])
+    retryable_codes = settings_snapshot.get(
+        "routing.failover.retryable_status_codes", [429, 500, 502, 503, 504]
+    )
     if status_code in retryable_codes:
         return True
 
     # Check configured non-retryable status codes
-    non_retryable_codes = settings_snapshot.get("routing.failover.non_retryable_status_codes", [400, 401, 403, 404, 422])
+    non_retryable_codes = settings_snapshot.get(
+        "routing.failover.non_retryable_status_codes", [400, 401, 403, 404, 422]
+    )
     if status_code in non_retryable_codes:
         return False
 

@@ -20,7 +20,7 @@ An intelligent HTTP gateway that routes LLM requests across multiple providers (
 
 ## Quick Start
 
-**For detailed setup instructions, see [GETTING_STARTED.md](GETTING_STARTED.md)**
+**For detailed setup instructions, see [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)**
 
 ### Prerequisites
 
@@ -126,36 +126,29 @@ uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
 
 ### Getting Started
 - **[QUICKSTART.md](QUICKSTART.md)** - Get running in 5 minutes
-- **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 minutes)
-- **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** - One-page cheat sheet
+- **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** - Complete setup guide (10 minutes)
+- **[docs/QUICK_REFERENCE.md](docs/QUICK_REFERENCE.md)** - One-page cheat sheet
 - **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
+
+### Guides
+- **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment and maintenance
+- **[docs/PROVIDERS.md](docs/PROVIDERS.md)** - Provider setup, configuration, and testing
+- **[docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md)** - How to implement a new provider
+- **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** - Complete API documentation
+- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues and solutions
+
+### Architecture
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** - System architecture and design decisions
+- **[docs/PLUGIN_ARCHITECTURE.md](docs/PLUGIN_ARCHITECTURE.md)** - Provider plugin system
+- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation details
 
 ### Admin Console
 - **[docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md)** - Using the admin console
-- **[docs/admin/AUTHENTICATION.md](docs/admin/AUTHENTICATION.md)** - Authentication module details
-- **[docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md)** - Template reference
-
-### Operations & Guides
-- **[docs/PROVIDERS.md](docs/PROVIDERS.md)** - Provider setup, configuration, and testing guide
-- **[docs/OPERATIONS.md](docs/OPERATIONS.md)** - Production deployment and maintenance
-- **[docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)** - Common issues and solutions
-- **[docs/MIGRATION.md](docs/MIGRATION.md)** - Migrating from v0 to v0.1
-- **[docs/API_REFERENCE.md](docs/API_REFERENCE.md)** - Complete API documentation
+- **[docs/admin/AUTHENTICATION.md](docs/admin/AUTHENTICATION.md)** - Authentication details
 
 ### Testing
 - **[docs/TESTING.md](docs/TESTING.md)** - Testing overview and quick start
 - **[docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md)** - Comprehensive testing procedures
-
-### Reference
-- **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete system architecture and reference
-- **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** - v0.1 implementation details
-
-### Scripts & Tools
-- **[scripts/README.md](scripts/README.md)** - Operational utility scripts
-- **[tests/e2e/README.md](tests/e2e/README.md)** - End-to-end test suite
-
-### Archive
-- **[docs/archive/](docs/archive/)** - Historical implementation docs and release summaries
 
 ## Usage
 

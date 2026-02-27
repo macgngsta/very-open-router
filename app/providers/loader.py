@@ -4,9 +4,9 @@ This module walks the app/providers directory and imports all provider modules,
 which triggers their @register_provider decorators.
 """
 
-import pkgutil
 import importlib
 import logging
+import pkgutil
 from pathlib import Path
 from typing import List
 
@@ -64,8 +64,6 @@ def discover_and_load_providers() -> List[str]:
     from app.providers.registry import get_all_provider_types
 
     provider_types = get_all_provider_types()
-    logger.info(
-        f"Discovered {len(provider_types)} provider types: {', '.join(provider_types)}"
-    )
+    logger.info(f"Discovered {len(provider_types)} provider types: {', '.join(provider_types)}")
 
     return loaded_modules

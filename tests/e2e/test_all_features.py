@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Comprehensive feature test for Very Open Router v0.2.1"""
 
-import requests
-import time
-import json
 import os
-from typing import Dict, Any
+
+import requests
 
 # Configuration
 BASE_URL = "http://localhost:8080"
@@ -17,11 +15,12 @@ test_results = []
 
 def test(name: str):
     """Decorator for test functions"""
+
     def decorator(func):
         def wrapper(*args, **kwargs):
-            print(f"\n{'='*60}")
+            print(f"\n{'=' * 60}")
             print(f"TEST: {name}")
-            print('='*60)
+            print("=" * 60)
             try:
                 result = func(*args, **kwargs)
                 test_results.append({"name": name, "status": "PASS", "result": result})
@@ -32,7 +31,9 @@ def test(name: str):
                 print(f"❌ FAIL: {name}")
                 print(f"   Error: {e}")
                 return None
+
         return wrapper
+
     return decorator
 
 
@@ -49,9 +50,7 @@ class TestSession:
 
         # Login via web form
         response = self.session.post(
-            f"{BASE_URL}/admin/login",
-            data={"token": ADMIN_TOKEN},
-            allow_redirects=False
+            f"{BASE_URL}/admin/login", data={"token": ADMIN_TOKEN}, allow_redirects=False
         )
 
         if response.status_code in [302, 303]:
@@ -227,23 +226,21 @@ def test_retention_settings_update():
     """Test updating retention settings"""
     # Save current value
     current = session.get("/admin/api/maintenance/retention-settings").json()
-    original_days = current['retention_days']
+    original_days = current["retention_days"]
 
     # Update to new value
     new_days = 60
     response = session.post(
-        "/admin/api/maintenance/retention-settings",
-        json={"retention_days": new_days}
+        "/admin/api/maintenance/retention-settings", json={"retention_days": new_days}
     )
     assert response.status_code == 200
     data = response.json()
-    assert data['retention_days'] == new_days
+    assert data["retention_days"] == new_days
     print(f"   ✓ Updated retention period: {original_days} → {new_days} days")
 
     # Restore original value
     response = session.post(
-        "/admin/api/maintenance/retention-settings",
-        json={"retention_days": original_days}
+        "/admin/api/maintenance/retention-settings", json={"retention_days": original_days}
     )
     assert response.status_code == 200
     print(f"   ✓ Restored original value: {original_days} days")
@@ -259,8 +256,8 @@ def test_routing_mode_widget():
 
     # Check if response contains mode information
     content = response.text
-    assert any(mode in content.lower() for mode in ['smart', 'failover', 'passthrough'])
-    print(f"   Current routing mode widget loaded")
+    assert any(mode in content.lower() for mode in ["smart", "failover", "passthrough"])
+    print("   Current routing mode widget loaded")
 
     return True
 
@@ -283,7 +280,7 @@ def test_migration_table():
     """Verify migration system is working"""
     import sqlite3
 
-    conn = sqlite3.connect('data/router.sqlite')
+    conn = sqlite3.connect("data/router.sqlite")
     cursor = conn.cursor()
 
     # Check if schema_migrations table exists
@@ -302,7 +299,7 @@ def test_migration_table():
         print(f"   ✓ Migration {version}: {name}")
 
     assert len(migrations) >= 1
-    assert any('log_retention' in name for version, name in migrations)
+    assert any("log_retention" in name for version, name in migrations)
 
     conn.close()
     return migrations
@@ -313,7 +310,7 @@ def test_retention_settings_db():
     """Verify retention settings in database"""
     import sqlite3
 
-    conn = sqlite3.connect('data/router.sqlite')
+    conn = sqlite3.connect("data/router.sqlite")
     cursor = conn.cursor()
 
     cursor.execute("""
@@ -326,7 +323,7 @@ def test_retention_settings_db():
         print(f"   {key}: {value}")
 
     assert len(settings) >= 1
-    assert any('log_retention_days' in key for key, value in settings)
+    assert any("log_retention_days" in key for key, value in settings)
 
     conn.close()
     return settings
@@ -334,9 +331,9 @@ def test_retention_settings_db():
 
 def print_summary():
     """Print test results summary"""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("TEST SUMMARY")
-    print("="*60)
+    print("=" * 60)
 
     passed = sum(1 for r in test_results if r["status"] == "PASS")
     failed = sum(1 for r in test_results if r["status"] == "FAIL")
@@ -345,27 +342,27 @@ def print_summary():
     print(f"\nTotal Tests: {total}")
     print(f"✅ Passed: {passed}")
     print(f"❌ Failed: {failed}")
-    print(f"Success Rate: {(passed/total*100):.1f}%")
+    print(f"Success Rate: {(passed / total * 100):.1f}%")
 
     if failed > 0:
-        print("\n" + "-"*60)
+        print("\n" + "-" * 60)
         print("FAILED TESTS:")
-        print("-"*60)
+        print("-" * 60)
         for result in test_results:
             if result["status"] == "FAIL":
                 print(f"❌ {result['name']}")
                 print(f"   Error: {result['error']}")
 
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
 
     return passed == total
 
 
 if __name__ == "__main__":
-    print("="*60)
+    print("=" * 60)
     print("VERY OPEN ROUTER - FEATURE TEST SUITE")
     print("v0.2.1 - Complete Feature Validation")
-    print("="*60)
+    print("=" * 60)
 
     # Run all tests
     test_gateway_health()

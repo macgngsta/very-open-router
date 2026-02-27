@@ -1,6 +1,7 @@
 """Configuration management for Very Open Router."""
-import os
+
 from typing import Optional
+
 from pydantic_settings import BaseSettings
 
 
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
 
     # Health check settings
     health_check_interval: float = 5.0  # Check every 5 seconds (was 1.0)
-    health_check_jitter: float = 1.0    # Random jitter up to 1 second
+    health_check_jitter: float = 1.0  # Random jitter up to 1 second
     health_check_timeout: float = 0.6
 
     # OpenAI

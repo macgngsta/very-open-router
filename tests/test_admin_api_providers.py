@@ -40,13 +40,10 @@ class TestProviderAPI:
             "base_url": "https://api.openai.com/v1",
             "api_key_env": "OPENAI_API_KEY",
             "enabled": True,
-            "priority": 100
+            "priority": 100,
         }
 
-        response = authenticated_client.post(
-            "/admin/api/providers",
-            json=provider_data
-        )
+        response = authenticated_client.post("/admin/api/providers", json=provider_data)
 
         assert response.status_code == 200
         data = response.json()
@@ -61,13 +58,10 @@ class TestProviderAPI:
             "display_name": "Anthropic New",
             "api_key_env": "ANTHROPIC_API_KEY",
             "enabled": True,
-            "priority": 95
+            "priority": 95,
         }
 
-        response = authenticated_client.post(
-            "/admin/api/providers",
-            json=provider_data
-        )
+        response = authenticated_client.post("/admin/api/providers", json=provider_data)
 
         assert response.status_code == 200
         data = response.json()
@@ -82,13 +76,10 @@ class TestProviderAPI:
             "enabled": True,
             "priority": 50,
             "rate_limit_rpm": 1000,
-            "rate_limit_tpm": 100000
+            "rate_limit_tpm": 100000,
         }
 
-        response = authenticated_client.post(
-            "/admin/api/providers",
-            json=provider_data
-        )
+        response = authenticated_client.post("/admin/api/providers", json=provider_data)
 
         assert response.status_code == 200
 
@@ -113,15 +104,9 @@ class TestProviderAPI:
     @pytest.mark.asyncio
     async def test_update_provider(self, authenticated_client, seed_providers):
         """Test updating provider fields."""
-        update_data = {
-            "display_name": "OpenAI Updated",
-            "priority": 150
-        }
+        update_data = {"display_name": "OpenAI Updated", "priority": 150}
 
-        response = authenticated_client.put(
-            "/admin/api/providers/openai-test",
-            json=update_data
-        )
+        response = authenticated_client.put("/admin/api/providers/openai-test", json=update_data)
 
         assert response.status_code == 200
         data = response.json()
@@ -137,14 +122,9 @@ class TestProviderAPI:
     @pytest.mark.asyncio
     async def test_update_provider_partial(self, authenticated_client, seed_providers):
         """Test partial provider update (only some fields)."""
-        update_data = {
-            "priority": 200
-        }
+        update_data = {"priority": 200}
 
-        response = authenticated_client.put(
-            "/admin/api/providers/openai-test",
-            json=update_data
-        )
+        response = authenticated_client.put("/admin/api/providers/openai-test", json=update_data)
 
         assert response.status_code == 200
 
@@ -208,13 +188,10 @@ class TestProviderAPI:
             "provider_type": "openai",
             "display_name": "Duplicate",
             "enabled": True,
-            "priority": 100
+            "priority": 100,
         }
 
-        response = authenticated_client.post(
-            "/admin/api/providers",
-            json=provider_data
-        )
+        response = authenticated_client.post("/admin/api/providers", json=provider_data)
 
         # Should fail with 500 or 400 (constraint violation)
         assert response.status_code in [400, 500]
@@ -226,10 +203,7 @@ class TestProviderAPI:
             # Missing provider_type, display_name
         }
 
-        response = authenticated_client.post(
-            "/admin/api/providers",
-            json=provider_data
-        )
+        response = authenticated_client.post("/admin/api/providers", json=provider_data)
 
         assert response.status_code == 422  # Validation error
 
@@ -238,10 +212,7 @@ class TestProviderAPI:
         """Test updating provider with no fields."""
         update_data = {}
 
-        response = authenticated_client.put(
-            "/admin/api/providers/openai-test",
-            json=update_data
-        )
+        response = authenticated_client.put("/admin/api/providers/openai-test", json=update_data)
 
         assert response.status_code == 400
         assert "no fields" in response.json().get("detail", "").lower()

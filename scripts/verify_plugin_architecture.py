@@ -9,8 +9,8 @@ are working correctly:
 - Factory creation
 """
 
-import sys
 import os
+import sys
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -18,9 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def test_provider_discovery():
     """Test that providers are discovered and loaded."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("TEST 1: Provider Discovery")
-    print("="*60)
+    print("=" * 60)
 
     from app.providers.loader import discover_and_load_providers
     from app.providers.registry import get_all_provider_types
@@ -52,15 +52,11 @@ def test_provider_discovery():
 
 def test_registry_info():
     """Test registry information retrieval."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("TEST 2: Registry Information")
-    print("="*60)
+    print("=" * 60)
 
-    from app.providers.registry import (
-        get_registry_info,
-        get_provider_class,
-        is_provider_registered
-    )
+    from app.providers.registry import get_provider_class, get_registry_info, is_provider_registered
 
     info = get_registry_info()
 
@@ -69,7 +65,7 @@ def test_registry_info():
     print(f"✓ Provider types: {info['provider_types']}")
 
     # Test provider class lookup
-    for ptype in info['provider_types']:
+    for ptype in info["provider_types"]:
         provider_class = get_provider_class(ptype)
         assert provider_class is not None, f"Provider class for {ptype} should exist"
         assert is_provider_registered(ptype), f"{ptype} should be registered"
@@ -81,14 +77,14 @@ def test_registry_info():
 
 def test_provider_schemas():
     """Test that all providers have valid schemas."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("TEST 3: Provider Schemas")
-    print("="*60)
+    print("=" * 60)
 
     from app.providers.registry import (
+        get_all_provider_schemas,
         get_all_provider_types,
         get_provider_schema,
-        get_all_provider_schemas
     )
 
     provider_types = get_all_provider_types()
@@ -114,15 +110,16 @@ def test_provider_schemas():
 
         # Validate config fields
         for field in schema.config_fields:
-            assert field.name, f"Field must have a name"
+            assert field.name, "Field must have a name"
             assert field.type, f"Field {field.name} must have a type"
             assert field.label, f"Field {field.name} must have a label"
 
             if field.sensitive:
-                assert field.type in ("password", "string"), \
+                assert field.type in ("password", "string"), (
                     f"Sensitive field {field.name} should be password or string type"
+                )
 
-        print(f"  - Field Details:")
+        print("  - Field Details:")
         for field in schema.config_fields:
             required = "required" if field.required else "optional"
             sensitive = "🔒" if field.sensitive else "  "
@@ -136,18 +133,15 @@ def test_provider_schemas():
 
 def test_factory():
     """Test adapter factory creation."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("TEST 4: Adapter Factory")
-    print("="*60)
+    print("=" * 60)
 
     from app.providers.factory import create_adapter
 
     # Test configurations for different providers
     test_configs = [
-        {
-            "provider_type": "ollama",
-            "base_url": "http://localhost:11434"
-        },
+        {"provider_type": "ollama", "base_url": "http://localhost:11434"},
         # Add more test configs as needed
     ]
 
@@ -156,9 +150,7 @@ def test_factory():
 
         try:
             adapter = create_adapter(
-                provider_id=f"{provider_type}-test",
-                model_id="test-model",
-                provider_config=config
+                provider_id=f"{provider_type}-test", model_id="test-model", provider_config=config
             )
 
             print(f"✓ Created {provider_type} adapter: {adapter}")
@@ -180,9 +172,9 @@ def test_factory():
 
 def test_form_generator():
     """Test dynamic form generation."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("TEST 5: Form Generator")
-    print("="*60)
+    print("=" * 60)
 
     from app.admin.form_generator import generate_provider_form_html
     from app.providers.registry import get_all_provider_types
@@ -193,8 +185,9 @@ def test_form_generator():
         html = generate_provider_form_html(ptype)
 
         assert html, f"Form HTML should not be empty for {ptype}"
-        assert "form-group" in html or "error" in html or "info" in html, \
-            f"Form should contain form-group or info message"
+        assert "form-group" in html or "error" in html or "info" in html, (
+            "Form should contain form-group or info message"
+        )
 
         print(f"✓ Generated form for {ptype} ({len(html)} characters)")
 
@@ -209,9 +202,9 @@ def test_form_generator():
 
 def main():
     """Run all verification tests."""
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("PLUGIN ARCHITECTURE VERIFICATION")
-    print("="*60)
+    print("=" * 60)
 
     tests = [
         test_provider_discovery,
@@ -231,12 +224,13 @@ def main():
         except Exception as e:
             print(f"\n✗ Test {test.__name__} FAILED: {e}")
             import traceback
+
             traceback.print_exc()
             failed += 1
 
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("VERIFICATION SUMMARY")
-    print("="*60)
+    print("=" * 60)
     print(f"Passed: {passed}/{len(tests)}")
     print(f"Failed: {failed}/{len(tests)}")
 

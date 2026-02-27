@@ -6,10 +6,9 @@ Tests the critical bug fixes:
 3. HTMX requests work correctly without recursion
 """
 
-import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import AsyncMock, patch
-from app.main import app
+
+import pytest
 
 # Remove global client to avoid uninitialized services
 # client = TestClient(app)
@@ -18,6 +17,7 @@ from app.main import app
 # ============================================================================
 # Fixtures and Helpers
 # ============================================================================
+
 
 @pytest.fixture
 def mock_auth_success():
@@ -38,14 +38,19 @@ def mock_auth_failure():
 @pytest.fixture
 def mock_dashboard_data():
     """Mock dashboard data queries."""
-    with patch("app.admin.web_routes.get_summary_metrics", new_callable=AsyncMock) as mock_summary, \
-         patch("app.admin.web_routes.get_provider_metrics", new_callable=AsyncMock) as mock_providers, \
-         patch("app.admin.web_routes.get_model_metrics", new_callable=AsyncMock) as mock_models, \
-         patch("app.admin.web_routes.get_recent_errors", new_callable=AsyncMock) as mock_errors, \
-         patch("app.admin.web_routes.get_routing_mode_stats", new_callable=AsyncMock) as mock_routing, \
-         patch("app.admin.web_routes.get_smart_routing_stats", new_callable=AsyncMock) as mock_smart, \
-         patch("app.admin.web_routes.get_failover_stats", new_callable=AsyncMock) as mock_failover:
-
+    with (
+        patch("app.admin.web_routes.get_summary_metrics", new_callable=AsyncMock) as mock_summary,
+        patch(
+            "app.admin.web_routes.get_provider_metrics", new_callable=AsyncMock
+        ) as mock_providers,
+        patch("app.admin.web_routes.get_model_metrics", new_callable=AsyncMock) as mock_models,
+        patch("app.admin.web_routes.get_recent_errors", new_callable=AsyncMock) as mock_errors,
+        patch(
+            "app.admin.web_routes.get_routing_mode_stats", new_callable=AsyncMock
+        ) as mock_routing,
+        patch("app.admin.web_routes.get_smart_routing_stats", new_callable=AsyncMock) as mock_smart,
+        patch("app.admin.web_routes.get_failover_stats", new_callable=AsyncMock) as mock_failover,
+    ):
         # Set up mock return values
         mock_summary.return_value = {
             "total_calls": 100,
@@ -119,12 +124,12 @@ def mock_dashboard_data():
 # Test: Dashboard HTMX Partial Loading (Bug Fix #2)
 # ============================================================================
 
-def test_dashboard_initial_load_returns_full_page(test_client, mock_auth_success, mock_dashboard_data):
+
+def test_dashboard_initial_load_returns_full_page(
+    test_client, mock_auth_success, mock_dashboard_data
+):
     """Test that initial dashboard load returns full HTML page."""
-    response = test_client.get(
-        "/admin",
-        cookies={"admin_session": "test-session-cookie"}
-    )
+    response = test_client.get("/admin", cookies={"admin_session": "test-session-cookie"})
 
     assert response.status_code == 200
 
@@ -135,7 +140,9 @@ def test_dashboard_initial_load_returns_full_page(test_client, mock_auth_success
     assert b"Total Requests" in response.content
 
 
-def test_dashboard_htmx_refresh_returns_partial(test_client, mock_auth_success, mock_dashboard_data):
+def test_dashboard_htmx_refresh_returns_partial(
+    test_client, mock_auth_success, mock_dashboard_data
+):
     """Test that HTMX auto-refresh returns partial HTML (not full page).
 
     This tests the fix for Bug #2: Dashboard auto-refresh recursion.
@@ -145,7 +152,7 @@ def test_dashboard_htmx_refresh_returns_partial(test_client, mock_auth_success, 
     response = test_client.get(
         "/admin?window=3600000",
         headers={"HX-Request": "true"},
-        cookies={"admin_session": "test-session-cookie"}
+        cookies={"admin_session": "test-session-cookie"},
     )
 
     assert response.status_code == 200
@@ -171,7 +178,7 @@ def test_dashboard_time_window_selector_htmx(test_client, mock_auth_success, moc
     response = test_client.get(
         "/admin?window=86400000",  # 24 hours
         headers={"HX-Request": "true"},
-        cookies={"admin_session": "test-session-cookie"}
+        cookies={"admin_session": "test-session-cookie"},
     )
 
     assert response.status_code == 200
@@ -187,6 +194,7 @@ def test_dashboard_time_window_selector_htmx(test_client, mock_auth_success, moc
 # ============================================================================
 # Test: Routing Config Authentication (Bug Fix #1)
 # ============================================================================
+
 
 def test_routing_config_requires_authentication(test_client, mock_auth_failure):
     """Test that routing config redirects when not authenticated.
@@ -227,8 +235,7 @@ def test_routing_config_allows_authenticated_users(test_client, mock_auth_succes
         mock_config.get_snapshot.return_value = mock_snapshot
 
         response = test_client.get(
-            "/admin/routing",
-            cookies={"admin_session": "test-session-cookie"}
+            "/admin/routing", cookies={"admin_session": "test-session-cookie"}
         )
 
         assert response.status_code == 200
@@ -238,6 +245,7 @@ def test_routing_config_allows_authenticated_users(test_client, mock_auth_succes
 # ============================================================================
 # Test: CSRF Token Generation
 # ============================================================================
+
 
 def test_routing_config_includes_csrf_token(test_client, mock_auth_success):
     """Test that routing config page includes CSRF token in forms."""
@@ -268,8 +276,7 @@ def test_routing_config_includes_csrf_token(test_client, mock_auth_success):
             mock_config.get_snapshot.return_value = mock_snapshot
 
             response = test_client.get(
-                "/admin/routing",
-                cookies={"admin_session": "test-session-cookie"}
+                "/admin/routing", cookies={"admin_session": "test-session-cookie"}
             )
 
             assert response.status_code == 200
@@ -281,15 +288,13 @@ def test_routing_config_includes_csrf_token(test_client, mock_auth_success):
 # Test: Error Handling
 # ============================================================================
 
+
 def test_dashboard_handles_data_fetch_errors(test_client, mock_auth_success):
     """Test that dashboard handles errors gracefully."""
     with patch("app.admin.web_routes.get_summary_metrics", new_callable=AsyncMock) as mock:
         mock.side_effect = Exception("Database connection failed")
 
-        response = test_client.get(
-            "/admin",
-            cookies={"admin_session": "test-session-cookie"}
-        )
+        response = test_client.get("/admin", cookies={"admin_session": "test-session-cookie"})
 
         assert response.status_code == 500
         assert b"Failed to load dashboard" in response.content
@@ -310,13 +315,16 @@ def test_unauthenticated_dashboard_redirects(test_client):
 # Test: Multiple Window Sizes
 # ============================================================================
 
+
 @pytest.mark.parametrize("window_ms", [3600000, 21600000, 86400000, 604800000])
-def test_dashboard_supports_multiple_time_windows(test_client, window_ms, mock_auth_success, mock_dashboard_data):
+def test_dashboard_supports_multiple_time_windows(
+    test_client, window_ms, mock_auth_success, mock_dashboard_data
+):
     """Test that dashboard works with different time window sizes."""
     response = test_client.get(
         f"/admin?window={window_ms}",
         headers={"HX-Request": "true"},
-        cookies={"admin_session": "test-session-cookie"}
+        cookies={"admin_session": "test-session-cookie"},
     )
 
     assert response.status_code == 200
@@ -327,15 +335,14 @@ def test_dashboard_supports_multiple_time_windows(test_client, window_ms, mock_a
 # Test: Session Cookie Validation
 # ============================================================================
 
+
 def test_invalid_session_cookie_redirects(test_client):
     """Test that invalid session cookies are rejected."""
     with patch("app.admin.web_routes.check_auth", new_callable=AsyncMock) as mock:
         mock.return_value = False
 
         response = test_client.get(
-            "/admin",
-            cookies={"admin_session": "invalid-cookie"},
-            follow_redirects=False
+            "/admin", cookies={"admin_session": "invalid-cookie"}, follow_redirects=False
         )
 
         assert response.status_code == 303

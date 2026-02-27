@@ -13,20 +13,21 @@ All endpoints require authentication via session cookie (except login).
 
 import logging
 from typing import Optional
-from fastapi import APIRouter, Request, Response, HTTPException, Header, Depends
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from app.services import AppServices, get_services
+from app import db
+from app.admin import queries
 from app.admin.auth import (
-    verify_admin_token,
-    verify_session_cookie,
-    create_session_cookie,
-    get_cookie_settings,
     SESSION_COOKIE_NAME,
     MissingConfigError,
+    create_session_cookie,
+    get_cookie_settings,
+    verify_admin_token,
+    verify_session_cookie,
 )
-from app.admin import queries
-from app import db
+from app.services import AppServices, get_services
 
 logger = logging.getLogger(__name__)
 
@@ -38,31 +39,37 @@ api_router = APIRouter(tags=["admin-api"])
 # Request/Response Models
 # ============================================================================
 
+
 class LoginRequest(BaseModel):
     """Request body for login endpoint."""
+
     token: str = Field(..., description="Admin authentication token")
 
 
 class LoginResponse(BaseModel):
     """Response for successful login."""
+
     status: str = Field(default="logged_in")
     message: str = Field(default="Successfully authenticated")
 
 
 class LogoutResponse(BaseModel):
     """Response for logout."""
+
     status: str = Field(default="logged_out")
     message: str = Field(default="Successfully logged out")
 
 
 class ErrorResponse(BaseModel):
     """Standard error response."""
+
     error: str
     detail: Optional[str] = None
 
 
 class ProviderCreate(BaseModel):
     """Request body for creating a provider."""
+
     provider_id: str
     provider_type: str
     display_name: str
@@ -80,6 +87,7 @@ class ProviderCreate(BaseModel):
 
 class ProviderUpdate(BaseModel):
     """Request body for updating a provider."""
+
     provider_type: Optional[str] = None
     display_name: Optional[str] = None
     base_url: Optional[str] = None
@@ -96,6 +104,7 @@ class ProviderUpdate(BaseModel):
 
 class ProviderToggleResponse(BaseModel):
     """Response for provider toggle."""
+
     provider_id: str
     enabled: bool
     message: str
@@ -103,6 +112,7 @@ class ProviderToggleResponse(BaseModel):
 
 class CandidateCreate(BaseModel):
     """Request body for creating a model candidate."""
+
     logical_model: str
     provider_id: str
     provider_model_id: str
@@ -120,6 +130,7 @@ class CandidateCreate(BaseModel):
 
 class CandidateUpdate(BaseModel):
     """Request body for updating a model candidate."""
+
     logical_model: Optional[str] = None
     provider_id: Optional[str] = None
     provider_model_id: Optional[str] = None
@@ -137,6 +148,7 @@ class CandidateUpdate(BaseModel):
 
 class SettingUpdate(BaseModel):
     """Request body for updating a setting."""
+
     value: str | int | float | bool | dict | list
     description: Optional[str] = None
 
@@ -144,6 +156,7 @@ class SettingUpdate(BaseModel):
 # ============================================================================
 # Authentication Dependency
 # ============================================================================
+
 
 async def require_auth(request: Request) -> None:
     """Dependency to require authentication for protected routes.
@@ -156,10 +169,7 @@ async def require_auth(request: Request) -> None:
     try:
         is_valid = await verify_session_cookie(cookie)
         if not is_valid:
-            raise HTTPException(
-                status_code=401,
-                detail="Not authenticated or session expired"
-            )
+            raise HTTPException(status_code=401, detail="Not authenticated or session expired")
     except MissingConfigError as e:
         logger.error(f"Auth configuration error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -169,11 +179,9 @@ async def require_auth(request: Request) -> None:
 # Authentication Endpoints
 # ============================================================================
 
+
 @api_router.post("/auth/login", response_model=LoginResponse)
-async def login(
-    login_data: LoginRequest,
-    response: Response
-):
+async def login(login_data: LoginRequest, response: Response):
     """Authenticate with admin token and receive session cookie.
 
     Args:
@@ -191,10 +199,7 @@ async def login(
         is_valid = await verify_admin_token(login_data.token)
         if not is_valid:
             logger.warning("Failed login attempt with invalid token")
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid admin token"
-            )
+            raise HTTPException(status_code=401, detail="Invalid admin token")
 
         # Create session cookie
         cookie_value = await create_session_cookie()
@@ -232,6 +237,7 @@ async def logout(response: Response):
 # Metrics Endpoints
 # ============================================================================
 
+
 def parse_time_window(window: str) -> int:
     """Convert time window string to milliseconds.
 
@@ -245,13 +251,13 @@ def parse_time_window(window: str) -> int:
         HTTPException: 400 if window format is invalid
     """
     try:
-        if window.endswith('h'):
+        if window.endswith("h"):
             hours = int(window[:-1])
             return hours * 60 * 60 * 1000
-        elif window.endswith('d'):
+        elif window.endswith("d"):
             days = int(window[:-1])
             return days * 24 * 60 * 60 * 1000
-        elif window.endswith('m'):
+        elif window.endswith("m"):
             minutes = int(window[:-1])
             return minutes * 60 * 1000
         else:
@@ -259,7 +265,7 @@ def parse_time_window(window: str) -> int:
     except (ValueError, IndexError) as e:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid time window format. Use format like '1h', '24h', '7d'. Error: {e}"
+            detail=f"Invalid time window format. Use format like '1h', '24h', '7d'. Error: {e}",
         )
 
 
@@ -328,6 +334,7 @@ async def get_metrics_errors(window: str = "1h", limit: int = 50):
 # Settings Endpoints
 # ============================================================================
 
+
 @api_router.get("/settings", dependencies=[Depends(require_auth)])
 async def get_settings():
     """Get all application settings.
@@ -352,10 +359,7 @@ async def update_setting(key: str, update: SettingUpdate):
     """
     try:
         await db.set_setting(
-            key=key,
-            value=update.value,
-            description=update.description,
-            updated_by="admin"
+            key=key, value=update.value, description=update.description, updated_by="admin"
         )
 
         # Log audit entry
@@ -364,15 +368,11 @@ async def update_setting(key: str, update: SettingUpdate):
             entity_type="setting",
             entity_id=key,
             changes={"value": update.value},
-            changed_by="admin"
+            changed_by="admin",
         )
 
         logger.info(f"Setting updated: {key}")
-        return {
-            "key": key,
-            "value": update.value,
-            "message": "Setting updated successfully"
-        }
+        return {"key": key, "value": update.value, "message": "Setting updated successfully"}
 
     except Exception as e:
         logger.error(f"Error updating setting {key}: {e}")
@@ -398,7 +398,7 @@ async def update_settings_bulk(updates: dict):
 
         for key, value in updates.items():
             # Handle nested keys (e.g., "routing.weights.cost")
-            parts = key.split('.')
+            parts = key.split(".")
             if len(parts) == 3:  # e.g., "routing.weights.cost"
                 parent_key = f"{parts[0]}.{parts[1]}"  # "routing.weights"
                 child_key = parts[2]  # "cost"
@@ -424,11 +424,11 @@ async def update_settings_bulk(updates: dict):
         for key, value in simple_updates.items():
             # Convert string values to appropriate types
             if isinstance(value, str):
-                if value.lower() == 'true':
+                if value.lower() == "true":
                     value = True
-                elif value.lower() == 'false':
+                elif value.lower() == "false":
                     value = False
-                elif value.lower() == 'on':
+                elif value.lower() == "on":
                     value = True
                 else:
                     try:
@@ -444,7 +444,7 @@ async def update_settings_bulk(updates: dict):
                 entity_type="setting",
                 entity_id=key,
                 changes={"value": value},
-                changed_by="admin"
+                changed_by="admin",
             )
 
             results.append({"key": key, "updated": True})
@@ -459,7 +459,7 @@ async def update_settings_bulk(updates: dict):
                 entity_type="setting",
                 entity_id=key,
                 changes={"value": value},
-                changed_by="admin"
+                changed_by="admin",
             )
 
             results.append({"key": key, "updated": True})
@@ -475,6 +475,7 @@ async def update_settings_bulk(updates: dict):
 # ============================================================================
 # Provider Management Endpoints
 # ============================================================================
+
 
 @api_router.get("/providers", dependencies=[Depends(require_auth)])
 async def get_providers(enabled_only: bool = False):
@@ -509,14 +510,11 @@ async def create_provider(provider: ProviderCreate):
             entity_type="provider",
             entity_id=provider_id,
             changes=provider.model_dump(),
-            changed_by="admin"
+            changed_by="admin",
         )
 
         logger.info(f"Provider created: {provider_id}")
-        return {
-            "provider_id": provider_id,
-            "message": "Provider created successfully"
-        }
+        return {"provider_id": provider_id, "message": "Provider created successfully"}
 
     except Exception as e:
         logger.error(f"Error creating provider: {e}")
@@ -574,14 +572,11 @@ async def update_provider(provider_id: str, updates: ProviderUpdate):
         entity_type="provider",
         entity_id=provider_id,
         changes=update_dict,
-        changed_by="admin"
+        changed_by="admin",
     )
 
     logger.info(f"Provider updated: {provider_id}")
-    return {
-        "provider_id": provider_id,
-        "message": "Provider updated successfully"
-    }
+    return {"provider_id": provider_id, "message": "Provider updated successfully"}
 
 
 @api_router.delete("/providers/{provider_id}", dependencies=[Depends(require_auth)])
@@ -604,10 +599,7 @@ async def delete_provider(provider_id: str):
 
     # Log audit entry
     await db.write_audit_log(
-        action="delete",
-        entity_type="provider",
-        entity_id=provider_id,
-        changed_by="admin"
+        action="delete", entity_type="provider", entity_id=provider_id, changed_by="admin"
     )
 
     logger.info(f"Provider deleted: {provider_id}")
@@ -632,8 +624,8 @@ async def toggle_provider(provider_id: str):
     if not provider:
         raise HTTPException(status_code=404, detail=f"Provider not found: {provider_id}")
 
-    new_enabled = not provider['enabled']
-    success = await db.update_provider(provider_id, {'enabled': new_enabled})
+    new_enabled = not provider["enabled"]
+    success = await db.update_provider(provider_id, {"enabled": new_enabled})
 
     if not success:
         raise HTTPException(status_code=500, detail="Failed to toggle provider")
@@ -643,17 +635,15 @@ async def toggle_provider(provider_id: str):
         action="toggle",
         entity_type="provider",
         entity_id=provider_id,
-        changes={'enabled': new_enabled},
-        changed_by="admin"
+        changes={"enabled": new_enabled},
+        changed_by="admin",
     )
 
     status = "enabled" if new_enabled else "disabled"
     logger.info(f"Provider {status}: {provider_id}")
 
     return ProviderToggleResponse(
-        provider_id=provider_id,
-        enabled=new_enabled,
-        message=f"Provider {status}"
+        provider_id=provider_id, enabled=new_enabled, message=f"Provider {status}"
     )
 
 
@@ -678,9 +668,10 @@ async def test_provider_connection(provider_id: str):
 
     # Create adapter
     from app.routing.router import create_adapter
+
     try:
         # Use a generic test model - the adapter will use the model_id from provider config if available
-        test_model = provider.get('metadata', {}).get('default_model', 'test-model')
+        test_model = provider.get("metadata", {}).get("default_model", "test-model")
         adapter = await create_adapter(provider_id, test_model, provider)
 
         # Run connection test
@@ -691,15 +682,15 @@ async def test_provider_connection(provider_id: str):
             action="test_connection",
             entity_type="provider",
             entity_id=provider_id,
-            changes={'success': result['success'], 'latency_ms': result['latency_ms']},
-            changed_by="admin"
+            changes={"success": result["success"], "latency_ms": result["latency_ms"]},
+            changed_by="admin",
         )
 
         return {
             "success": result["success"],
             "latency_ms": result["latency_ms"],
             "error": result["error"],
-            "details": result["details"]
+            "details": result["details"],
         }
 
     except Exception as e:
@@ -708,13 +699,14 @@ async def test_provider_connection(provider_id: str):
             "success": False,
             "latency_ms": 0,
             "error": str(e),
-            "details": {"exception_type": type(e).__name__}
+            "details": {"exception_type": type(e).__name__},
         }
 
 
 # ============================================================================
 # Model Configuration Endpoints
 # ============================================================================
+
 
 @api_router.get("/logical-models", dependencies=[Depends(require_auth)])
 async def get_logical_models(enabled_only: bool = False):
@@ -741,8 +733,7 @@ async def create_logical_model():
         HTTPException: 501 Not Implemented
     """
     raise HTTPException(
-        status_code=501,
-        detail="Logical model creation not implemented. Use database migrations."
+        status_code=501, detail="Logical model creation not implemented. Use database migrations."
     )
 
 
@@ -751,7 +742,7 @@ async def get_candidates(
     logical_model: Optional[str] = None,
     provider_id: Optional[str] = None,
     tier: Optional[str] = None,
-    enabled_only: bool = False
+    enabled_only: bool = False,
 ):
     """Get model candidates with optional filters.
 
@@ -765,10 +756,7 @@ async def get_candidates(
         List of model candidates
     """
     candidates = await db.get_candidates(
-        logical_model=logical_model,
-        provider_id=provider_id,
-        tier=tier,
-        enabled_only=enabled_only
+        logical_model=logical_model, provider_id=provider_id, tier=tier, enabled_only=enabled_only
     )
     return {"candidates": candidates}
 
@@ -778,7 +766,7 @@ async def get_model_candidates_alias(
     logical_model: Optional[str] = None,
     provider_id: Optional[str] = None,
     tier: Optional[str] = None,
-    enabled_only: bool = False
+    enabled_only: bool = False,
 ):
     """Alias for /candidates endpoint (for template compatibility).
 
@@ -800,7 +788,7 @@ async def get_candidates_table_rows(
     logical_model: Optional[str] = None,
     provider_id: Optional[str] = None,
     tier: Optional[str] = None,
-    enabled_only: bool = False
+    enabled_only: bool = False,
 ):
     """Get model candidates as HTML table rows for HTMX.
 
@@ -814,24 +802,19 @@ async def get_candidates_table_rows(
     Returns:
         HTML table rows
     """
-    from fastapi.templating import Jinja2Templates
     from pathlib import Path
 
-    templates = Jinja2Templates(
-        directory=str(Path(__file__).parent / "templates")
-    )
+    from fastapi.templating import Jinja2Templates
+
+    templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
     candidates = await db.get_candidates(
-        logical_model=logical_model,
-        provider_id=provider_id,
-        tier=tier,
-        enabled_only=enabled_only
+        logical_model=logical_model, provider_id=provider_id, tier=tier, enabled_only=enabled_only
     )
 
     # Return just the table rows HTML
     return templates.TemplateResponse(
-        "candidates_table_rows.html",
-        {"request": request, "candidates": candidates}
+        "candidates_table_rows.html", {"request": request, "candidates": candidates}
     )
 
 
@@ -854,14 +837,11 @@ async def create_candidate(candidate: CandidateCreate):
             entity_type="candidate",
             entity_id=str(candidate_id),
             changes=candidate.model_dump(),
-            changed_by="admin"
+            changed_by="admin",
         )
 
         logger.info(f"Candidate created: {candidate_id}")
-        return {
-            "candidate_id": candidate_id,
-            "message": "Candidate created successfully"
-        }
+        return {"candidate_id": candidate_id, "message": "Candidate created successfully"}
 
     except Exception as e:
         logger.error(f"Error creating candidate: {e}")
@@ -899,14 +879,11 @@ async def update_candidate(candidate_id: int, updates: CandidateUpdate):
         entity_type="candidate",
         entity_id=str(candidate_id),
         changes=update_dict,
-        changed_by="admin"
+        changed_by="admin",
     )
 
     logger.info(f"Candidate updated: {candidate_id}")
-    return {
-        "candidate_id": candidate_id,
-        "message": "Candidate updated successfully"
-    }
+    return {"candidate_id": candidate_id, "message": "Candidate updated successfully"}
 
 
 @api_router.get("/discover-models", dependencies=[Depends(require_auth)])
@@ -920,38 +897,28 @@ async def discover_models(provider_id: str, request: Request):
     Returns:
         HTML template with discovered models
     """
-    from app.admin.discovery import discover_provider_models
-    from app.db import get_provider
-    from fastapi.templating import Jinja2Templates
     from pathlib import Path
 
-    templates = Jinja2Templates(
-        directory=str(Path(__file__).parent / "templates")
-    )
+    from fastapi.templating import Jinja2Templates
+
+    from app.admin.discovery import discover_provider_models
+    from app.db import get_provider
+
+    templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
     try:
         provider = await get_provider(provider_id)
         if not provider:
             return templates.TemplateResponse(
                 "discovery_results.html",
-                {
-                    "request": request,
-                    "error": "Provider not found",
-                    "models": [],
-                    "provider": {}
-                }
+                {"request": request, "error": "Provider not found", "models": [], "provider": {}},
             )
 
         models = await discover_provider_models(provider)
 
         return templates.TemplateResponse(
             "discovery_results.html",
-            {
-                "request": request,
-                "models": models,
-                "provider": provider,
-                "error": None
-            }
+            {"request": request, "models": models, "provider": provider, "error": None},
         )
     except ValueError as e:
         logger.error(f"Discovery error for {provider_id}: {e}")
@@ -961,8 +928,8 @@ async def discover_models(provider_id: str, request: Request):
                 "request": request,
                 "error": str(e),
                 "models": [],
-                "provider": {"display_name": provider_id}
-            }
+                "provider": {"display_name": provider_id},
+            },
         )
     except Exception as e:
         logger.error(f"Unexpected error discovering models: {e}")
@@ -972,8 +939,8 @@ async def discover_models(provider_id: str, request: Request):
                 "request": request,
                 "error": f"Failed to query provider: {str(e)}",
                 "models": [],
-                "provider": {"display_name": provider_id}
-            }
+                "provider": {"display_name": provider_id},
+            },
         )
 
 
@@ -988,24 +955,20 @@ async def test_candidate(candidate_id: int, request: Request):
     Returns:
         HTML template with test result
     """
-    from app.admin.model_validator import validate_model
-    from fastapi.templating import Jinja2Templates
     from pathlib import Path
 
-    templates = Jinja2Templates(
-        directory=str(Path(__file__).parent / "templates")
-    )
+    from fastapi.templating import Jinja2Templates
+
+    from app.admin.model_validator import validate_model
+
+    templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
     try:
         result = await validate_model(candidate_id)
 
         return templates.TemplateResponse(
             "test_result_inline.html",
-            {
-                "request": request,
-                "result": result,
-                "candidate_id": candidate_id
-            }
+            {"request": request, "result": result, "candidate_id": candidate_id},
         )
     except Exception as e:
         logger.error(f"Error testing candidate {candidate_id}: {e}")
@@ -1014,8 +977,8 @@ async def test_candidate(candidate_id: int, request: Request):
             {
                 "request": request,
                 "result": {"ok": False, "message": str(e), "latency_ms": 0},
-                "candidate_id": candidate_id
-            }
+                "candidate_id": candidate_id,
+            },
         )
 
 
@@ -1039,10 +1002,7 @@ async def delete_candidate(candidate_id: int):
 
     # Log audit entry
     await db.write_audit_log(
-        action="delete",
-        entity_type="candidate",
-        entity_id=str(candidate_id),
-        changed_by="admin"
+        action="delete", entity_type="candidate", entity_id=str(candidate_id), changed_by="admin"
     )
 
     logger.info(f"Candidate deleted: {candidate_id}")
@@ -1052,6 +1012,7 @@ async def delete_candidate(candidate_id: int):
 # ============================================================================
 # Health & Request Log Endpoints
 # ============================================================================
+
 
 @api_router.get("/health/latest", dependencies=[Depends(require_auth)])
 async def get_latest_health():
@@ -1066,9 +1027,7 @@ async def get_latest_health():
 
 @api_router.get("/requests", dependencies=[Depends(require_auth)])
 async def get_requests(
-    limit: int = 100,
-    status: Optional[str] = None,
-    provider_id: Optional[str] = None
+    limit: int = 100, status: Optional[str] = None, provider_id: Optional[str] = None
 ):
     """Get recent request logs with optional filters.
 
@@ -1089,10 +1048,10 @@ async def get_requests(
 
     # Apply filters (in-memory for now, should be SQL for production)
     if status:
-        requests = [r for r in requests if r.get('status') == status]
+        requests = [r for r in requests if r.get("status") == status]
 
     if provider_id:
-        requests = [r for r in requests if r.get('routed_provider_id') == provider_id]
+        requests = [r for r in requests if r.get("routed_provider_id") == provider_id]
 
     return {"requests": requests}
 
@@ -1121,6 +1080,7 @@ async def get_request_detail(request_id: str):
 # Routing Configuration (v0.2)
 # ============================================================================
 
+
 @api_router.get("/routing/current-mode", dependencies=[Depends(require_auth)])
 async def get_current_routing_mode(
     request: Request,
@@ -1132,11 +1092,11 @@ async def get_current_routing_mode(
 
         if not snapshot:
             # Return error state if snapshot is None
-            html = '''<div class="routing-mode-widget">
+            html = """<div class="routing-mode-widget">
                 <span class="routing-mode-label">Mode:</span>
                 <span class="routing-mode-value mode-error" title="Config unavailable">Error</span>
                 <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
-            </div>'''
+            </div>"""
             return Response(content=html, media_type="text/html")
 
         # Get global mode
@@ -1158,24 +1118,24 @@ async def get_current_routing_mode(
             display_mode = global_mode
             mode_label = global_mode
 
-        html = f'''<div class="routing-mode-widget"
+        html = f"""<div class="routing-mode-widget"
              hx-get="/admin/api/routing/current-mode"
              hx-trigger="every 10s"
              hx-swap="outerHTML">
         <span class="routing-mode-label">Mode:</span>
         <span class="routing-mode-value mode-{display_mode}">{mode_label}</span>
         <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
-    </div>'''
+    </div>"""
 
         return Response(content=html, media_type="text/html")
 
     except Exception as e:
         # Return error state on any exception
-        html = f'''<div class="routing-mode-widget">
+        html = f"""<div class="routing-mode-widget">
             <span class="routing-mode-label">Mode:</span>
             <span class="routing-mode-value mode-error" title="Error: {str(e)}">Error</span>
             <a href="/admin/routing" class="routing-mode-link" title="Configure routing">⚙️</a>
-        </div>'''
+        </div>"""
         return Response(content=html, media_type="text/html")
 
 
@@ -1192,7 +1152,7 @@ async def update_routing_modes(request: Request):
                 "routing.mode.global",
                 global_mode,
                 description="Global routing mode",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         # Update per-ingress modes
@@ -1209,7 +1169,7 @@ async def update_routing_modes(request: Request):
             "routing.mode.by_ingress",
             by_ingress,
             description="Routing mode per ingress protocol",
-            updated_by="admin"
+            updated_by="admin",
         )
 
         return {"status": "success", "message": "✓ Routing modes saved"}
@@ -1237,7 +1197,7 @@ async def update_default_logical_models(request: Request):
             "routing.default_logical_model.by_ingress",
             by_ingress,
             description="Default logical model per ingress protocol",
-            updated_by="admin"
+            updated_by="admin",
         )
 
         return {"status": "success", "message": "✓ Default logical models saved"}
@@ -1265,7 +1225,7 @@ async def update_passthrough_config(request: Request):
             "routing.passthrough.provider_by_ingress",
             by_ingress,
             description="Pass-through provider per ingress protocol",
-            updated_by="admin"
+            updated_by="admin",
         )
 
         return {"status": "success", "message": "✓ Pass-through configuration saved"}
@@ -1286,7 +1246,7 @@ async def update_smart_routing_config(request: Request):
             "routing.smart.classifier_enabled",
             classifier_enabled,
             description="Enable classifier for smart routing",
-            updated_by="admin"
+            updated_by="admin",
         )
 
         classifier_timeout = form_data.get("routing.smart.classifier_timeout_ms")
@@ -1295,7 +1255,7 @@ async def update_smart_routing_config(request: Request):
                 "routing.smart.classifier_timeout_ms",
                 int(classifier_timeout),
                 description="Classifier timeout (milliseconds)",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         fallback_tier = form_data.get("routing.smart.fallback_tier_when_classifier_down")
@@ -1304,7 +1264,7 @@ async def update_smart_routing_config(request: Request):
                 "routing.smart.fallback_tier_when_classifier_down",
                 fallback_tier,
                 description="Fallback tier when classifier unavailable",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         # Weights
@@ -1325,7 +1285,7 @@ async def update_smart_routing_config(request: Request):
                 "routing.smart.weights",
                 weights,
                 description="Smart routing scoring weights",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         return {"status": "success", "message": "✓ Smart routing configuration saved"}
@@ -1347,7 +1307,7 @@ async def update_failover_config(request: Request):
                 "routing.failover.per_attempt_timeout_ms",
                 int(timeout),
                 description="Per-attempt timeout (milliseconds)",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         # Max attempts
@@ -1357,7 +1317,7 @@ async def update_failover_config(request: Request):
                 "routing.failover.max_attempts",
                 int(max_attempts),
                 description="Maximum failover attempts (0 = unlimited)",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         # Retryable codes
@@ -1368,7 +1328,7 @@ async def update_failover_config(request: Request):
                 "routing.failover.retryable_status_codes",
                 codes,
                 description="Retryable HTTP status codes",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         # Non-retryable codes
@@ -1379,7 +1339,7 @@ async def update_failover_config(request: Request):
                 "routing.failover.non_retryable_status_codes",
                 codes,
                 description="Non-retryable HTTP status codes",
-                updated_by="admin"
+                updated_by="admin",
             )
 
         return {"status": "success", "message": "✓ Failover configuration saved"}
@@ -1392,8 +1352,10 @@ async def update_failover_config(request: Request):
 # Log Retention and Cleanup
 # ============================================================================
 
+
 class LogStatsResponse(BaseModel):
     """Response for log statistics."""
+
     request_logs: dict
     health_checks: dict
     database: dict
@@ -1401,11 +1363,13 @@ class LogStatsResponse(BaseModel):
 
 class LogRetentionSettings(BaseModel):
     """Log retention configuration."""
+
     retention_days: int = Field(..., ge=0, description="Days to keep logs (0 = forever)")
 
 
 class CleanupResponse(BaseModel):
     """Response for cleanup operation."""
+
     skipped: bool
     reason: Optional[str] = None
     retention_days: Optional[int] = None
@@ -1416,12 +1380,14 @@ class CleanupResponse(BaseModel):
 
 class ApiKeyCreate(BaseModel):
     """Request body for creating an API key."""
+
     name: str = Field(..., min_length=1, max_length=100)
     quota_usd: Optional[float] = Field(None, ge=0)
 
 
 class ApiKeyUpdate(BaseModel):
     """Request body for updating an API key."""
+
     name: Optional[str] = None
     enabled: Optional[bool] = None
     quota_usd: Optional[float] = None
@@ -1438,31 +1404,31 @@ async def get_api_keys():
 async def create_api_key(key_data: ApiKeyCreate):
     """Create a new API key."""
     from app.api.auth import generate_api_key as gen_key
-    
+
     raw_key, hashed_key = gen_key(key_data.name)
     # Extract prefix from raw key (vor_PREFIX_...)
-    prefix = raw_key.split('_')[1]
-    
+    prefix = raw_key.split("_")[1]
+
     try:
         key_id = await db.create_api_key(
             name=key_data.name,
             hashed_key=hashed_key,
             key_prefix=prefix,
-            quota_usd=key_data.quota_usd
+            quota_usd=key_data.quota_usd,
         )
-        
+
         await db.write_audit_log(
             action="create",
             entity_type="api_key",
             entity_id=str(key_id),
             changes={"name": key_data.name, "quota": key_data.quota_usd},
-            changed_by="admin"
+            changed_by="admin",
         )
-        
+
         return {
             "id": key_id,
             "key": raw_key,  # Only returned once!
-            "message": "API Key created successfully"
+            "message": "API Key created successfully",
         }
     except Exception as e:
         logger.error(f"Error creating API key: {e}")
@@ -1475,12 +1441,9 @@ async def delete_api_key(key_id: int):
     success = await db.delete_api_key(key_id)
     if not success:
         raise HTTPException(status_code=404, detail="API Key not found")
-        
+
     await db.write_audit_log(
-        action="delete",
-        entity_type="api_key",
-        entity_id=str(key_id),
-        changed_by="admin"
+        action="delete", entity_type="api_key", entity_id=str(key_id), changed_by="admin"
     )
     return Response(status_code=204)
 
@@ -1491,22 +1454,24 @@ async def update_api_key(key_id: int, update: ApiKeyUpdate):
     updates = {k: v for k, v in update.model_dump().items() if v is not None}
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
-        
+
     success = await db.update_api_key(key_id, updates)
     if not success:
         raise HTTPException(status_code=404, detail="API Key not found")
-        
+
     await db.write_audit_log(
         action="update",
         entity_type="api_key",
         entity_id=str(key_id),
         changes=updates,
-        changed_by="admin"
+        changed_by="admin",
     )
     return {"message": "API Key updated successfully"}
 
 
-@api_router.get("/maintenance/log-stats", response_model=LogStatsResponse, dependencies=[Depends(require_auth)])
+@api_router.get(
+    "/maintenance/log-stats", response_model=LogStatsResponse, dependencies=[Depends(require_auth)]
+)
 async def get_log_statistics(request: Request):
     """Get statistics about log storage."""
     from app.cleanup import get_log_stats
@@ -1518,35 +1483,28 @@ async def get_log_statistics(request: Request):
 @api_router.get("/maintenance/retention-settings", dependencies=[Depends(require_auth)])
 async def get_retention_settings(request: Request):
     """Get current log retention settings."""
-    retention_days = await db.get_setting('log_retention_days')
-    last_cleanup = await db.get_setting('last_log_cleanup_at')
+    retention_days = await db.get_setting("log_retention_days")
+    last_cleanup = await db.get_setting("last_log_cleanup_at")
 
-    return {
-        'retention_days': retention_days or 90,
-        'last_cleanup_at': last_cleanup or 0
-    }
+    return {"retention_days": retention_days or 90, "last_cleanup_at": last_cleanup or 0}
 
 
 @api_router.post("/maintenance/retention-settings", dependencies=[Depends(require_auth)])
-async def update_retention_settings(
-    settings: LogRetentionSettings,
-    request: Request
-):
+async def update_retention_settings(settings: LogRetentionSettings, request: Request):
     """Update log retention settings."""
     await db.set_setting(
-        'log_retention_days',
+        "log_retention_days",
         settings.retention_days,
-        description='Number of days to keep request logs (0 = keep forever)',
-        updated_by='admin_api'
+        description="Number of days to keep request logs (0 = keep forever)",
+        updated_by="admin_api",
     )
 
-    return {
-        'status': 'success',
-        'retention_days': settings.retention_days
-    }
+    return {"status": "success", "retention_days": settings.retention_days}
 
 
-@api_router.post("/maintenance/cleanup", response_model=CleanupResponse, dependencies=[Depends(require_auth)])
+@api_router.post(
+    "/maintenance/cleanup", response_model=CleanupResponse, dependencies=[Depends(require_auth)]
+)
 async def trigger_cleanup(request: Request, force: bool = False):
     """Manually trigger log cleanup."""
     from app.cleanup import cleanup_old_logs

@@ -74,7 +74,9 @@ class TestMetricsAPI:
         assert "providers" in data
 
     @pytest.mark.asyncio
-    async def test_provider_metrics_with_seeded_providers(self, authenticated_client, seed_providers):
+    async def test_provider_metrics_with_seeded_providers(
+        self, authenticated_client, seed_providers
+    ):
         """Test provider metrics returns data for seeded providers."""
         response = authenticated_client.get("/admin/api/metrics/providers?window=1h")
 
@@ -214,7 +216,7 @@ class TestMetricsAPI:
             "/admin/api/metrics/models",
             "/admin/api/metrics/errors",
             "/admin/api/health/latest",
-            "/admin/api/requests"
+            "/admin/api/requests",
         ]
 
         for endpoint in endpoints:

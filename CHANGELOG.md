@@ -335,9 +335,9 @@ See issues and pull requests on GitHub. For bug reports, include:
 ## Links
 
 - **Documentation**: [README.md](README.md)
-- **Getting Started**: [GETTING_STARTED.md](GETTING_STARTED.md)
+- **Getting Started**: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)
 - **API Reference**: [docs/API_REFERENCE.md](docs/API_REFERENCE.md)
 - **Operations Guide**: [docs/OPERATIONS.md](docs/OPERATIONS.md)
 - **Troubleshooting**: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 - **Provider Setup**: [docs/PROVIDERS.md](docs/PROVIDERS.md)
-- **Architecture**: [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)
+- **Architecture**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
