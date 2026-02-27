@@ -1,8 +1,10 @@
 """Provider model discovery logic."""
-import httpx
+
 import logging
-from typing import List, Dict, Any
 import os
+from typing import Any, Dict, List
+
+import httpx
 
 logger = logging.getLogger(__name__)
 
@@ -12,17 +14,17 @@ async def discover_provider_models(provider: dict) -> List[Dict[str, Any]]:
     Discover available models from a provider.
     Returns list of models with their metadata.
     """
-    provider_type = provider['provider_type']
+    provider_type = provider["provider_type"]
 
-    if provider_type == 'openai':
+    if provider_type == "openai":
         return await discover_openai_models(provider)
-    elif provider_type == 'anthropic':
+    elif provider_type == "anthropic":
         return await discover_anthropic_models(provider)
-    elif provider_type == 'ollama':
+    elif provider_type == "ollama":
         return await discover_ollama_models(provider)
-    elif provider_type == 'bedrock':
+    elif provider_type == "bedrock":
         return await discover_bedrock_models(provider)
-    elif provider_type == 'internal':
+    elif provider_type == "internal":
         return await discover_openai_models(provider)  # Same as OpenAI
     else:
         raise ValueError(f"Unknown provider type: {provider_type}")
@@ -30,8 +32,8 @@ async def discover_provider_models(provider: dict) -> List[Dict[str, Any]]:
 
 async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
     """Discover OpenAI models."""
-    base_url = provider.get('base_url', 'https://api.openai.com/v1')
-    api_key_env = provider.get('api_key_env', 'OPENAI_API_KEY')
+    base_url = provider.get("base_url", "https://api.openai.com/v1")
+    api_key_env = provider.get("api_key_env", "OPENAI_API_KEY")
     api_key = os.getenv(api_key_env)
 
     if not api_key:
@@ -39,8 +41,7 @@ async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
-            f"{base_url}/models",
-            headers={"Authorization": f"Bearer {api_key}"}
+            f"{base_url}/models", headers={"Authorization": f"Bearer {api_key}"}
         )
         response.raise_for_status()
 
@@ -59,8 +60,8 @@ async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
 
 async def discover_anthropic_models(provider: dict) -> List[Dict[str, Any]]:
     """Discover Anthropic models."""
-    base_url = provider.get('base_url', 'https://api.anthropic.com')
-    api_key_env = provider.get('api_key_env', 'ANTHROPIC_API_KEY')
+    base_url = provider.get("base_url", "https://api.anthropic.com")
+    api_key_env = provider.get("api_key_env", "ANTHROPIC_API_KEY")
     api_key = os.getenv(api_key_env)
 
     if not api_key:
@@ -69,10 +70,7 @@ async def discover_anthropic_models(provider: dict) -> List[Dict[str, Any]]:
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             f"{base_url}/v1/models",
-            headers={
-                "x-api-key": api_key,
-                "anthropic-version": "2023-06-01"
-            }
+            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
         )
         response.raise_for_status()
 
@@ -91,7 +89,7 @@ async def discover_anthropic_models(provider: dict) -> List[Dict[str, Any]]:
 
 async def discover_ollama_models(provider: dict) -> List[Dict[str, Any]]:
     """Discover Ollama models."""
-    base_url = provider.get('base_url', 'http://localhost:11434')
+    base_url = provider.get("base_url", "http://localhost:11434")
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(f"{base_url}/api/tags")
@@ -112,33 +110,34 @@ async def discover_ollama_models(provider: dict) -> List[Dict[str, Any]]:
 
 async def discover_bedrock_models(provider: dict) -> List[Dict[str, Any]]:
     """Discover AWS Bedrock models."""
+    import asyncio
+
     import boto3
     from botocore.config import Config
     from botocore.exceptions import ClientError, NoCredentialsError
-    import asyncio
 
-    region = provider.get('region', 'us-east-1')
+    region = provider.get("region", "us-east-1")
 
-    config = Config(
-        region_name=region,
-        connect_timeout=30,
-        read_timeout=30
-    )
+    config = Config(region_name=region, connect_timeout=30, read_timeout=30)
 
     def _list_models():
         """Synchronous boto3 call to run in thread pool."""
         try:
-            client = boto3.client('bedrock', config=config)
+            client = boto3.client("bedrock", config=config)
             response = client.list_foundation_models()
-            return response.get('modelSummaries', [])
+            return response.get("modelSummaries", [])
         except NoCredentialsError:
-            raise ValueError("AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables or configure AWS CLI.")
+            raise ValueError(
+                "AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables or configure AWS CLI."
+            )
         except ClientError as e:
-            error_code = e.response['Error']['Code']
-            if error_code == 'UnrecognizedClientException':
+            error_code = e.response["Error"]["Code"]
+            if error_code == "UnrecognizedClientException":
                 raise ValueError("Invalid AWS credentials")
-            elif error_code == 'AccessDeniedException':
-                raise ValueError(f"Access denied. Ensure IAM user has 'bedrock:ListFoundationModels' permission in region {region}")
+            elif error_code == "AccessDeniedException":
+                raise ValueError(
+                    f"Access denied. Ensure IAM user has 'bedrock:ListFoundationModels' permission in region {region}"
+                )
             else:
                 raise ValueError(f"AWS error: {e.response['Error']['Message']}")
 
@@ -147,9 +146,9 @@ async def discover_bedrock_models(provider: dict) -> List[Dict[str, Any]]:
 
     return [
         {
-            "id": m['modelId'],
-            "name": m.get('modelName', m['modelId']),
-            "provider_name": m.get('providerName'),
+            "id": m["modelId"],
+            "name": m.get("modelName", m["modelId"]),
+            "provider_name": m.get("providerName"),
         }
         for m in models
     ]

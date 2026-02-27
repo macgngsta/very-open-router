@@ -10,41 +10,46 @@ This script will:
 """
 
 import asyncio
-import aiosqlite
-import time
 import sys
+import time
 from pathlib import Path
 
+import aiosqlite
+
 DB_PATH = "./data/router.sqlite"
+
 
 async def enable_openai_provider():
     """Enable the OpenAI provider"""
     print("Enabling OpenAI provider (for Codex)...")
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("""
+        await db.execute(
+            """
             UPDATE providers
             SET enabled = 1,
                 updated_at = ?
             WHERE provider_id = 'openai'
-        """, (int(time.time() * 1_000_000),))
+        """,
+            (int(time.time() * 1_000_000),),
+        )
         await db.commit()
         print("✓ OpenAI provider enabled")
+
 
 async def add_gemini_provider():
     """Add Gemini provider (uses OpenAI-compatible API)"""
     print("Adding Gemini provider...")
     async with aiosqlite.connect(DB_PATH) as db:
         # Check if gemini provider exists
-        cursor = await db.execute(
-            "SELECT provider_id FROM providers WHERE provider_id = 'gemini'"
-        )
+        cursor = await db.execute("SELECT provider_id FROM providers WHERE provider_id = 'gemini'")
         existing = await cursor.fetchone()
 
         now = int(time.time() * 1_000_000)
 
         if existing:
             print("  Gemini provider already exists, updating...")
-            await db.execute("""
+            await db.execute(
+                """
                 UPDATE providers
                 SET provider_type = 'openai',
                     display_name = 'Google Gemini',
@@ -53,10 +58,13 @@ async def add_gemini_provider():
                     enabled = 1,
                     updated_at = ?
                 WHERE provider_id = 'gemini'
-            """, (now,))
+            """,
+                (now,),
+            )
         else:
             print("  Creating new Gemini provider...")
-            await db.execute("""
+            await db.execute(
+                """
                 INSERT INTO providers (
                     provider_id, provider_type, display_name,
                     base_url, api_key_env, enabled,
@@ -68,10 +76,13 @@ async def add_gemini_provider():
                     100, 3, 30,
                     ?, ?
                 )
-            """, (now, now))
+            """,
+                (now, now),
+            )
 
         await db.commit()
         print("✓ Gemini provider configured")
+
 
 async def add_gemini_models():
     """Add Gemini model candidates"""
@@ -84,20 +95,38 @@ async def add_gemini_models():
             # (logical_model, provider_model_id, tier, priority, cost_prompt, cost_completion)
             ("high", "gemini-1.5-pro", "high", 90, 0.00125, 0.00500),  # $1.25 / $5.00 per 1M tokens
             ("mid", "gemini-1.5-flash", "mid", 90, 0.00025, 0.00100),  # $0.25 / $1.00 per 1M tokens
-            ("low", "gemini-1.5-flash-8b", "low", 90, 0.00010, 0.00040),  # $0.10 / $0.40 per 1M tokens
+            (
+                "low",
+                "gemini-1.5-flash-8b",
+                "low",
+                90,
+                0.00010,
+                0.00040,
+            ),  # $0.10 / $0.40 per 1M tokens
         ]
 
-        for logical_model, provider_model_id, tier, priority, cost_prompt, cost_completion in models:
+        for (
+            logical_model,
+            provider_model_id,
+            tier,
+            priority,
+            cost_prompt,
+            cost_completion,
+        ) in models:
             # Check if exists
-            cursor = await db.execute("""
+            cursor = await db.execute(
+                """
                 SELECT id FROM model_candidates
                 WHERE logical_model = ? AND provider_id = 'gemini' AND provider_model_id = ?
-            """, (logical_model, provider_model_id))
+            """,
+                (logical_model, provider_model_id),
+            )
             existing = await cursor.fetchone()
 
             if existing:
                 print(f"  Updating {logical_model} -> gemini/{provider_model_id}")
-                await db.execute("""
+                await db.execute(
+                    """
                     UPDATE model_candidates
                     SET tier = ?,
                         priority = ?,
@@ -108,10 +137,13 @@ async def add_gemini_models():
                         enabled = 1,
                         updated_at = ?
                     WHERE id = ?
-                """, (tier, priority, cost_prompt, cost_completion, now, existing[0]))
+                """,
+                    (tier, priority, cost_prompt, cost_completion, now, existing[0]),
+                )
             else:
                 print(f"  Adding {logical_model} -> gemini/{provider_model_id}")
-                await db.execute("""
+                await db.execute(
+                    """
                     INSERT INTO model_candidates (
                         logical_model, provider_id, provider_model_id,
                         tier, priority, enabled,
@@ -119,11 +151,22 @@ async def add_gemini_models():
                         supports_streaming, supports_tools, supports_vision,
                         created_at, updated_at
                     ) VALUES (?, 'gemini', ?, ?, ?, 1, ?, ?, 1, 1, 1, ?, ?)
-                """, (logical_model, provider_model_id, tier, priority,
-                      cost_prompt, cost_completion, now, now))
+                """,
+                    (
+                        logical_model,
+                        provider_model_id,
+                        tier,
+                        priority,
+                        cost_prompt,
+                        cost_completion,
+                        now,
+                        now,
+                    ),
+                )
 
         await db.commit()
         print("✓ Gemini models configured")
+
 
 async def add_codex_models():
     """Add Codex-specific OpenAI models"""
@@ -140,7 +183,8 @@ async def add_codex_models():
             print("  OpenAI models already configured")
         else:
             print("  Adding gpt-4o for high tier")
-            await db.execute("""
+            await db.execute(
+                """
                 INSERT INTO model_candidates (
                     logical_model, provider_id, provider_model_id,
                     tier, priority, enabled,
@@ -149,9 +193,12 @@ async def add_codex_models():
                     created_at, updated_at
                 ) VALUES ('high', 'openai', 'gpt-4o', 'high', 100, 1,
                           0.00250, 0.01000, 1, 1, 1, ?, ?)
-            """, (now, now))
+            """,
+                (now, now),
+            )
             await db.commit()
             print("✓ Codex models configured")
+
 
 async def verify_configuration():
     """Verify all providers are configured correctly"""
@@ -172,17 +219,21 @@ async def verify_configuration():
 
         # Check model candidates by tier
         print("\nModel Candidates by Tier:")
-        for tier in ['low', 'mid', 'high']:
+        for tier in ["low", "mid", "high"]:
             print(f"\n  {tier.upper()} Tier:")
-            async with db.execute("""
+            async with db.execute(
+                """
                 SELECT provider_id, provider_model_id, priority, enabled
                 FROM model_candidates
                 WHERE tier = ?
                 ORDER BY priority, provider_id
-            """, (tier,)) as cursor:
+            """,
+                (tier,),
+            ) as cursor:
                 async for row in cursor:
                     status = "✓" if row[3] else "✗"
                     print(f"    {status} {row[0]:15} → {row[1]:40} (priority: {row[2]})")
+
 
 async def update_env_template():
     """Update .env.example with Gemini configuration"""
@@ -194,7 +245,7 @@ async def update_env_template():
 
         if "GEMINI_API_KEY" not in content:
             # Add Gemini section after OpenAI
-            lines = content.split('\n')
+            lines = content.split("\n")
             new_lines = []
             for i, line in enumerate(lines):
                 new_lines.append(line)
@@ -202,20 +253,23 @@ async def update_env_template():
                     new_lines.append("")
                     new_lines.append("# Google Gemini")
                     new_lines.append("GEMINI_API_KEY=your-gemini-api-key-here")
-                    new_lines.append("GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta")
+                    new_lines.append(
+                        "GEMINI_BASE_URL=https://generativelanguage.googleapis.com/v1beta"
+                    )
 
-            env_example_path.write_text('\n'.join(new_lines))
+            env_example_path.write_text("\n".join(new_lines))
             print("✓ .env.example updated")
         else:
             print("  .env.example already contains Gemini configuration")
     else:
         print("  .env.example not found, skipping")
 
+
 async def main():
     """Run all setup tasks"""
-    print("="*80)
+    print("=" * 80)
     print("Very Open Router - Provider Setup")
-    print("="*80)
+    print("=" * 80)
     print()
 
     db_path = Path(DB_PATH)
@@ -232,9 +286,9 @@ async def main():
         await verify_configuration()
         await update_env_template()
 
-        print("\n" + "="*80)
+        print("\n" + "=" * 80)
         print("Setup Complete!")
-        print("="*80)
+        print("=" * 80)
         print()
         print("Next steps:")
         print("1. Add your Gemini API key to .env:")
@@ -251,8 +305,10 @@ async def main():
     except Exception as e:
         print(f"\nERROR: Setup failed: {e}")
         import traceback
+
         traceback.print_exc()
         sys.exit(1)
+
 
 if __name__ == "__main__":
     asyncio.run(main())

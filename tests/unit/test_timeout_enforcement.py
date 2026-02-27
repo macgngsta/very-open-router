@@ -1,17 +1,19 @@
 """Unit tests for timeout enforcement and circuit breaker."""
-import pytest
+
 import asyncio
 import time
-from unittest.mock import Mock, AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+
+from app.models.canonical import CanonicalMessage, CanonicalRequest, CanonicalResponse
 from app.routing.executor import (
-    execute_single_attempt,
-    execute_single_attempt_stream,
-    _timeout_counters,
     _circuit_open,
     _circuit_opened_at,
-    CIRCUIT_BREAKER_TTL_SECONDS,
+    _timeout_counters,
+    execute_single_attempt,
+    execute_single_attempt_stream,
 )
-from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalResponse
 
 
 @pytest.mark.asyncio
@@ -36,13 +38,13 @@ class TestTimeoutEnforcement:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {}
 
         # Mock adapter that takes too long
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
 
             # Simulate a slow operation (longer than timeout)
@@ -53,7 +55,7 @@ class TestTimeoutEnforcement:
                     content="Should not reach here",
                     model="gpt-4",
                     provider_id="openai",
-                    tier="unknown"
+                    tier="unknown",
                 )
 
             mock_adapter.execute = slow_execute
@@ -66,7 +68,7 @@ class TestTimeoutEnforcement:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=500  # 0.5 second timeout
+                timeout_ms=500,  # 0.5 second timeout
             )
 
             # Should timeout
@@ -75,7 +77,9 @@ class TestTimeoutEnforcement:
             assert "timeout" in attempt.error_message.lower()
             assert attempt.status_code == 408
 
-    @pytest.mark.skip(reason="Test has state pollution issues when run with other tests - passes in isolation")
+    @pytest.mark.skip(
+        reason="Test has state pollution issues when run with other tests - passes in isolation"
+    )
     async def test_no_timeout_when_not_specified(self, mock_config_snapshot):
         """Test that requests without timeout_ms don't timeout."""
         request = CanonicalRequest(
@@ -83,12 +87,12 @@ class TestTimeoutEnforcement:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
 
             async def fast_execute(*args, **kwargs):
@@ -98,7 +102,7 @@ class TestTimeoutEnforcement:
                     content="Success",
                     model="claude-3-opus",
                     provider_id="anthropic",
-                    tier="unknown"
+                    tier="unknown",
                 )
 
             mock_adapter.execute = fast_execute
@@ -111,7 +115,7 @@ class TestTimeoutEnforcement:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=None
+                timeout_ms=None,
             )
 
             # Should succeed
@@ -142,12 +146,12 @@ class TestCircuitBreaker:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = Mock()
 
             async def slow_execute(*args, **kwargs):
@@ -157,7 +161,7 @@ class TestCircuitBreaker:
                     content="Should timeout",
                     model="gpt-4",
                     provider_id="test-provider",
-                    tier="unknown"
+                    tier="unknown",
                 )
 
             mock_adapter.execute = slow_execute
@@ -170,7 +174,7 @@ class TestCircuitBreaker:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=100
+                timeout_ms=100,
             )
 
             assert _timeout_counters.get("test-provider", 0) == 1
@@ -183,7 +187,7 @@ class TestCircuitBreaker:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=100
+                timeout_ms=100,
             )
 
             assert _timeout_counters.get("test-provider", 0) == 2
@@ -196,11 +200,11 @@ class TestCircuitBreaker:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=100
+                timeout_ms=100,
             )
 
             assert _timeout_counters.get("test-provider", 0) == 3
-            assert _circuit_open.get("test-provider", False) == True
+            assert _circuit_open.get("test-provider", False)
 
     async def test_circuit_breaker_blocks_requests(self, mock_config_snapshot):
         """Test that open circuit breaker blocks requests."""
@@ -214,12 +218,12 @@ class TestCircuitBreaker:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = Mock()
             mock_factory.return_value = mock_adapter
 
@@ -229,7 +233,7 @@ class TestCircuitBreaker:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=1000
+                timeout_ms=1000,
             )
 
             assert response is None
@@ -246,12 +250,12 @@ class TestCircuitBreaker:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = Mock()
 
             async def fast_execute(*args, **kwargs):
@@ -260,7 +264,7 @@ class TestCircuitBreaker:
                     content="Success",
                     model="gpt-4",
                     provider_id="reset-test-provider",
-                    tier="unknown"
+                    tier="unknown",
                 )
 
             mock_adapter.execute = fast_execute
@@ -272,12 +276,12 @@ class TestCircuitBreaker:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=None
+                timeout_ms=None,
             )
 
             # Counter should be reset
             assert _timeout_counters.get("reset-test-provider", 0) == 0
-            assert _circuit_open.get("reset-test-provider", False) == False
+            assert not _circuit_open.get("reset-test-provider", False)
             assert attempt.ok
 
     async def test_different_providers_have_separate_circuit_breakers(self, mock_config_snapshot):
@@ -291,12 +295,12 @@ class TestCircuitBreaker:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=False
+            stream=False,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = Mock()
 
             async def fast_execute(*args, **kwargs):
@@ -305,7 +309,7 @@ class TestCircuitBreaker:
                     content="Success",
                     model="gpt-4",
                     provider_id="provider-b",
-                    tier="unknown"
+                    tier="unknown",
                 )
 
             mock_adapter.execute = fast_execute
@@ -318,7 +322,7 @@ class TestCircuitBreaker:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=None
+                timeout_ms=None,
             )
 
             assert response is not None
@@ -341,7 +345,9 @@ class TestStreamingTimeout:
         _circuit_open.clear()
         _circuit_opened_at.clear()
 
-    @pytest.mark.skip(reason="Mocking async generators with asyncio.wait_for is complex - needs refactoring")
+    @pytest.mark.skip(
+        reason="Mocking async generators with asyncio.wait_for is complex - needs refactoring"
+    )
     async def test_streaming_timeout_enforcement(self, mock_config_snapshot):
         """Test that streaming requests also enforce timeouts."""
         request = CanonicalRequest(
@@ -349,12 +355,12 @@ class TestStreamingTimeout:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=True
+            stream=True,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = AsyncMock()
 
             # execute_stream must be an async def that returns AsyncGenerator
@@ -363,6 +369,7 @@ class TestStreamingTimeout:
                 async def inner_generator():
                     await asyncio.sleep(2.0)
                     yield {}
+
                 # Return the generator (not awaiting it)
                 return inner_generator()
 
@@ -375,7 +382,7 @@ class TestStreamingTimeout:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=100  # 0.1 second timeout
+                timeout_ms=100,  # 0.1 second timeout
             )
 
             # Should timeout
@@ -393,12 +400,12 @@ class TestStreamingTimeout:
             ingress_protocol="openai_chat",
             model="gpt-4",
             messages=[CanonicalMessage(role="user", content="Test")],
-            stream=True
+            stream=True,
         )
 
         settings_snapshot = {}
 
-        with patch('app.routing.router.create_adapter', new_callable=AsyncMock) as mock_factory:
+        with patch("app.routing.router.create_adapter", new_callable=AsyncMock) as mock_factory:
             mock_adapter = Mock()
             mock_factory.return_value = mock_adapter
 
@@ -408,7 +415,7 @@ class TestStreamingTimeout:
                 request=request,
                 config_snapshot=mock_config_snapshot,
                 settings_snapshot=settings_snapshot,
-                timeout_ms=1000
+                timeout_ms=1000,
             )
 
             assert stream is None

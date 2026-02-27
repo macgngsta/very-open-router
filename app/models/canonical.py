@@ -1,11 +1,14 @@
 """Canonical data models for normalized requests/responses across providers."""
-from typing import List, Dict, Any, Optional, Literal
-from pydantic import BaseModel, Field
+
 import uuid
+from typing import Any, Dict, List, Literal, Optional
+
+from pydantic import BaseModel, Field
 
 
 class CanonicalMessage(BaseModel):
     """A single message in a conversation."""
+
     role: Literal["system", "user", "assistant"]
     content: str
     name: Optional[str] = None
@@ -13,6 +16,7 @@ class CanonicalMessage(BaseModel):
 
 class CanonicalToolDefinition(BaseModel):
     """Tool/function definition."""
+
     name: str
     description: str
     parameters: Dict[str, Any]
@@ -20,6 +24,7 @@ class CanonicalToolDefinition(BaseModel):
 
 class CanonicalRequest(BaseModel):
     """Normalized request format across all providers."""
+
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     messages: List[CanonicalMessage]
     model: str = "auto"  # Can be "auto", a specific model name, or tier ("low", "mid", "high")
@@ -32,7 +37,9 @@ class CanonicalRequest(BaseModel):
     stop_sequences: Optional[List[str]] = None
 
     # Metadata
-    ingress_protocol: Literal["openai", "anthropic", "openai_chat", "anthropic_messages"]  # v0.2: Support new protocol names
+    ingress_protocol: Literal[
+        "openai", "anthropic", "openai_chat", "anthropic_messages"
+    ]  # v0.2: Support new protocol names
     forced_provider: Optional[str] = None  # Override routing
     forced_tier: Optional[str] = None  # Override tier selection
     forced_mode: Optional[str] = None  # v0.2: Override routing mode (admin only)
@@ -41,6 +48,7 @@ class CanonicalRequest(BaseModel):
 
 class CanonicalUsage(BaseModel):
     """Token usage information."""
+
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int
@@ -48,6 +56,7 @@ class CanonicalUsage(BaseModel):
 
 class CanonicalResponse(BaseModel):
     """Normalized response format."""
+
     request_id: str
     content: str
     model: str
@@ -60,6 +69,7 @@ class CanonicalResponse(BaseModel):
 
 class CanonicalStreamChunk(BaseModel):
     """Normalized streaming chunk."""
+
     request_id: str
     delta: str
     finish_reason: Optional[str] = None

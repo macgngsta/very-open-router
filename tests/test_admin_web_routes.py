@@ -92,7 +92,9 @@ class TestAdminWebRoutes:
 
     @pytest.mark.regression
     @pytest.mark.asyncio
-    async def test_provider_edit_page_no_template_errors(self, authenticated_client, seed_providers):
+    async def test_provider_edit_page_no_template_errors(
+        self, authenticated_client, seed_providers
+    ):
         """Test provider edit page renders without Jinja2 errors."""
         response = authenticated_client.get("/admin/providers/openai-test/edit")
 
@@ -154,7 +156,9 @@ class TestAdminWebRoutes:
         # Should show tier information
         assert "high" in html.lower() or "mid" in html.lower()
 
-    def test_candidate_new_form_renders(self, authenticated_client, seed_providers, seed_logical_models):
+    def test_candidate_new_form_renders(
+        self, authenticated_client, seed_providers, seed_logical_models
+    ):
         """Test new candidate form renders."""
         response = authenticated_client.get("/admin/models/candidates/new")
 
@@ -204,7 +208,6 @@ class TestAdminWebRoutes:
         response = authenticated_client.get("/admin/requests")
 
         assert response.status_code == 200
-        html = response.text
         assert "text/html" in response.headers.get("content-type", "")
 
     def test_requests_log_with_limit(self, authenticated_client):
@@ -218,7 +221,6 @@ class TestAdminWebRoutes:
         response = authenticated_client.get("/admin/health")
 
         assert response.status_code == 200
-        html = response.text
         assert "text/html" in response.headers.get("content-type", "")
 
     @pytest.mark.asyncio
@@ -236,7 +238,7 @@ class TestAdminWebRoutes:
             "/admin/models",
             "/admin/settings",
             "/admin/requests",
-            "/admin/health"
+            "/admin/health",
         ]
 
         for page in protected_pages:
@@ -247,9 +249,7 @@ class TestAdminWebRoutes:
     def test_login_form_submission_success(self, test_client):
         """Test login form submission with valid token."""
         response = test_client.post(
-            "/admin/login",
-            data={"token": "test-admin-token-secure-123"},
-            follow_redirects=False
+            "/admin/login", data={"token": "test-admin-token-secure-123"}, follow_redirects=False
         )
 
         assert response.status_code == 303
@@ -259,9 +259,7 @@ class TestAdminWebRoutes:
     def test_login_form_submission_failure(self, test_client):
         """Test login form submission with invalid token."""
         response = test_client.post(
-            "/admin/login",
-            data={"token": "wrong-token"},
-            follow_redirects=False
+            "/admin/login", data={"token": "wrong-token"}, follow_redirects=False
         )
 
         assert response.status_code == 303

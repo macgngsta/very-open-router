@@ -1,10 +1,13 @@
 """Database setup and queries for Very Open Router."""
-import aiosqlite
+
 import asyncio
-import time
 import logging
-from typing import List, Dict, Any, Optional
+import time
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import aiosqlite
+
 import app.config
 
 logger = logging.getLogger(__name__)
@@ -28,9 +31,10 @@ async def _apply_sqlite_optimizations(db: aiosqlite.Connection):
 
 def get_db_connection(path: str) -> aiosqlite.Connection:
     """Get a SQLite connection with optimizations applied.
-    
+
     Usage: async with get_db_connection(path) as db: ...
     """
+
     class OptimizedConnection:
         def __init__(self, db_path):
             self.path = db_path
@@ -50,13 +54,14 @@ def get_db_connection(path: str) -> aiosqlite.Connection:
 async def init_db():
     """Initialize database with required tables."""
     import logging
+
     logger = logging.getLogger(__name__)
     settings = app.config.settings
 
     # Ensure parent directories exist
     db_path = Path(settings.database_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    
+
     metrics_path = Path(get_metrics_db_path())
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -167,12 +172,22 @@ async def init_db():
 
         # Create indexes for performance
         await db.execute("CREATE INDEX IF NOT EXISTS idx_api_keys_hashed ON api_keys(hashed_key)")
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_providers_enabled ON providers(enabled, priority)")
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_model_candidates_logical ON model_candidates(logical_model, enabled, tier, priority)")
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_model_candidates_provider ON model_candidates(provider_id, enabled)")
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log(entity_type, entity_id, timestamp DESC)")
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp ON audit_log(timestamp DESC)")
-        
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_providers_enabled ON providers(enabled, priority)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_model_candidates_logical ON model_candidates(logical_model, enabled, tier, priority)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_model_candidates_provider ON model_candidates(provider_id, enabled)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_log_entity ON audit_log(entity_type, entity_id, timestamp DESC)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_log_timestamp ON audit_log(timestamp DESC)"
+        )
+
         await db.commit()
 
     # 2. Initialize Metrics Database
@@ -239,24 +254,38 @@ async def init_db():
             columns = await cursor.fetchall()
             column_names = [col[1] for col in columns]
 
-            for col in ["routing_mode", "logical_model", "final_provider_id", "final_provider_model_id", 
-                        "attempt_count", "attempts_json", "classification_json", "api_key_id"]:
+            for col in [
+                "routing_mode",
+                "logical_model",
+                "final_provider_id",
+                "final_provider_model_id",
+                "attempt_count",
+                "attempts_json",
+                "classification_json",
+                "api_key_id",
+            ]:
                 if col not in column_names:
                     await db.execute(f"ALTER TABLE request_log ADD COLUMN {col} TEXT")
         except Exception:
             pass
 
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_request_log_started ON request_log(started_at DESC)")
-        await db.execute("CREATE INDEX IF NOT EXISTS idx_request_log_provider ON request_log(routed_provider_id, started_at DESC)")
-        
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_request_log_started ON request_log(started_at DESC)"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_request_log_provider ON request_log(routed_provider_id, started_at DESC)"
+        )
+
         await db.commit()
 
     # Initialize seed data if tables are empty
     from app.admin.seed import init_seed_data
+
     await init_seed_data()
 
     # Run database migrations
     from app.migrations.migration_manager import MigrationManager
+
     migration_manager = MigrationManager(settings.database_path)
     try:
         await migration_manager.run_migrations()
@@ -264,25 +293,34 @@ async def init_db():
         logger.error(f"Error running migrations: {e}", exc_info=True)
 
 
-
-async def write_health(provider_id: str, ok: bool, latency_ms: Optional[float] = None,
-                       error_message: Optional[str] = None):
+async def write_health(
+    provider_id: str,
+    ok: bool,
+    latency_ms: Optional[float] = None,
+    error_message: Optional[str] = None,
+):
     """Write health check result to database."""
     checked_at = int(time.time() * 1000)  # milliseconds
 
     async with get_db_connection(get_metrics_db_path()) as db:
         # Insert into history table
-        await db.execute("""
+        await db.execute(
+            """
             INSERT INTO health_checks (provider_id, checked_at, ok, latency_ms, error_message)
             VALUES (?, ?, ?, ?, ?)
-        """, (provider_id, checked_at, int(ok), latency_ms, error_message))
+        """,
+            (provider_id, checked_at, int(ok), latency_ms, error_message),
+        )
 
         # Update latest snapshot
-        await db.execute("""
+        await db.execute(
+            """
             INSERT OR REPLACE INTO strategy_state
             (provider_id, ok, latency_ms, checked_at, error_message)
             VALUES (?, ?, ?, ?, ?)
-        """, (provider_id, int(ok), latency_ms, checked_at, error_message))
+        """,
+            (provider_id, int(ok), latency_ms, checked_at, error_message),
+        )
 
         await db.commit()
 
@@ -316,7 +354,7 @@ async def batch_write_health(results: Dict[str, Dict[str, Any]]):
                 result["checked_at"],
                 int(result["ok"]),
                 result.get("latency_ms"),
-                result.get("error_message")
+                result.get("error_message"),
             )
             for provider_id, result in results.items()
         ]
@@ -328,23 +366,29 @@ async def batch_write_health(results: Dict[str, Dict[str, Any]]):
                 int(result["ok"]),
                 result.get("latency_ms"),
                 result["checked_at"],
-                result.get("error_message")
+                result.get("error_message"),
             )
             for provider_id, result in results.items()
         ]
 
         # Batch insert into history table
-        await db.executemany("""
+        await db.executemany(
+            """
             INSERT INTO health_checks (provider_id, checked_at, ok, latency_ms, error_message)
             VALUES (?, ?, ?, ?, ?)
-        """, history_rows)
+        """,
+            history_rows,
+        )
 
         # Batch update latest snapshot
-        await db.executemany("""
+        await db.executemany(
+            """
             INSERT OR REPLACE INTO strategy_state
             (provider_id, ok, latency_ms, checked_at, error_message)
             VALUES (?, ?, ?, ?, ?)
-        """, state_rows)
+        """,
+            state_rows,
+        )
 
         # Single commit for all operations
         await db.commit()
@@ -362,20 +406,17 @@ async def get_latest_states() -> Dict[str, Dict[str, Any]]:
 
             result = {}
             for row in rows:
-                result[row['provider_id']] = {
-                    'ok': bool(row['ok']),
-                    'latency_ms': row['latency_ms'],
-                    'checked_at': row['checked_at'],
-                    'error_message': row['error_message']
+                result[row["provider_id"]] = {
+                    "ok": bool(row["ok"]),
+                    "latency_ms": row["latency_ms"],
+                    "checked_at": row["checked_at"],
+                    "error_message": row["error_message"],
                 }
             return result
 
 
 async def get_health_history(
-    provider_id: str,
-    limit: int = 100,
-    page: int = 1,
-    page_size: int = 50
+    provider_id: str, limit: int = 100, page: int = 1, page_size: int = 50
 ) -> tuple[List[Dict[str, Any]], int]:
     """Get health check history for a provider with pagination.
 
@@ -392,79 +433,105 @@ async def get_health_history(
         db.row_factory = aiosqlite.Row
 
         # Get total count
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT COUNT(*) as total
             FROM health_checks
             WHERE provider_id = ?
-        """, (provider_id,)) as cursor:
+        """,
+            (provider_id,),
+        ) as cursor:
             row = await cursor.fetchone()
-            total_count = row['total'] if row else 0
+            total_count = row["total"] if row else 0
 
         # Get paginated results
         offset = (page - 1) * page_size
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT checked_at, ok, latency_ms, error_message
             FROM health_checks
             WHERE provider_id = ?
             ORDER BY checked_at DESC
             LIMIT ? OFFSET ?
-        """, (provider_id, page_size, offset)) as cursor:
+        """,
+            (provider_id, page_size, offset),
+        ) as cursor:
             rows = await cursor.fetchall()
 
-            health_checks = [{
-                'checked_at': row['checked_at'],
-                'ok': bool(row['ok']),
-                'latency_ms': row['latency_ms'],
-                'error_message': row['error_message']
-            } for row in rows]
+            health_checks = [
+                {
+                    "checked_at": row["checked_at"],
+                    "ok": bool(row["ok"]),
+                    "latency_ms": row["latency_ms"],
+                    "error_message": row["error_message"],
+                }
+                for row in rows
+            ]
 
             return health_checks, total_count
 
 
 # Shared column list for request_log INSERT statements (single source of truth)
 _REQUEST_LOG_COLUMNS = (
-    "request_id", "started_at", "ended_at", "ingress_protocol",
-    "requested_model", "routed_provider_id", "routed_model_id", "tier",
-    "stream", "prompt_tokens_est", "completion_tokens_est",
-    "provider_prompt_tokens", "provider_completion_tokens",
-    "status", "error_type", "error_message",
-    "routing_mode", "logical_model", "final_provider_id", "final_provider_model_id",
-    "attempt_count", "attempts_json", "classification_json", "api_key_id"
+    "request_id",
+    "started_at",
+    "ended_at",
+    "ingress_protocol",
+    "requested_model",
+    "routed_provider_id",
+    "routed_model_id",
+    "tier",
+    "stream",
+    "prompt_tokens_est",
+    "completion_tokens_est",
+    "provider_prompt_tokens",
+    "provider_completion_tokens",
+    "status",
+    "error_type",
+    "error_message",
+    "routing_mode",
+    "logical_model",
+    "final_provider_id",
+    "final_provider_model_id",
+    "attempt_count",
+    "attempts_json",
+    "classification_json",
+    "api_key_id",
 )
 
 _REQUEST_LOG_INSERT_SQL = f"""
-    INSERT INTO request_log ({', '.join(_REQUEST_LOG_COLUMNS)})
-    VALUES ({', '.join('?' for _ in _REQUEST_LOG_COLUMNS)})
+    INSERT INTO request_log ({", ".join(_REQUEST_LOG_COLUMNS)})
+    VALUES ({", ".join("?" for _ in _REQUEST_LOG_COLUMNS)})
 """
 
 
 def _entry_to_row(entry: Dict[str, Any]) -> tuple:
     """Convert a log entry dict to a row tuple matching _REQUEST_LOG_COLUMNS."""
     return (
-        entry.get('request_id'),
-        entry.get('started_at'),
-        entry.get('ended_at'),
-        entry.get('ingress_protocol'),
-        entry.get('requested_model'),
-        entry.get('routed_provider_id'),
-        entry.get('routed_model_id'),
-        entry.get('tier'),
-        int(entry.get('stream', False)),
-        entry.get('prompt_tokens_est'),
-        entry.get('completion_tokens_est'),
-        entry.get('provider_prompt_tokens'),
-        entry.get('provider_completion_tokens'),
-        entry.get('status'),
-        entry.get('error_type'),
-        entry.get('error_message'),
-        entry.get('routing_mode'),
-        entry.get('logical_model'),
-        entry.get('final_provider_id'),
-        entry.get('final_provider_model_id'),
-        entry.get('attempt_count', 1),
-        entry.get('attempts_json'),
-        entry.get('classification_json'),
-        entry.get('api_key_id')
+        entry.get("request_id"),
+        entry.get("started_at"),
+        entry.get("ended_at"),
+        entry.get("ingress_protocol"),
+        entry.get("requested_model"),
+        entry.get("routed_provider_id"),
+        entry.get("routed_model_id"),
+        entry.get("tier"),
+        int(entry.get("stream", False)),
+        entry.get("prompt_tokens_est"),
+        entry.get("completion_tokens_est"),
+        entry.get("provider_prompt_tokens"),
+        entry.get("provider_completion_tokens"),
+        entry.get("status"),
+        entry.get("error_type"),
+        entry.get("error_message"),
+        entry.get("routing_mode"),
+        entry.get("logical_model"),
+        entry.get("final_provider_id"),
+        entry.get("final_provider_model_id"),
+        entry.get("attempt_count", 1),
+        entry.get("attempts_json"),
+        entry.get("classification_json"),
+        entry.get("api_key_id"),
     )
 
 
@@ -538,7 +605,9 @@ class RequestLogQueue:
 
         self._running = True
         self._writer_task = asyncio.create_task(self._batch_writer())
-        logger.info(f"Request log batch writer started (batch_size={self.batch_size}, flush_interval={self.flush_interval}s)")
+        logger.info(
+            f"Request log batch writer started (batch_size={self.batch_size}, flush_interval={self.flush_interval}s)"
+        )
 
     async def stop_writer(self):
         """Stop the background writer and flush remaining entries."""
@@ -589,16 +658,15 @@ class RequestLogQueue:
                 try:
                     entry = await asyncio.wait_for(
                         self._queue.get(),
-                        timeout=1.0  # Check running flag every second
+                        timeout=1.0,  # Check running flag every second
                     )
                     batch.append(entry)
                 except asyncio.TimeoutError:
                     pass
 
                 # Check if we should flush
-                should_flush = (
-                    len(batch) >= self.batch_size or
-                    (batch and time.time() - last_flush >= self.flush_interval)
+                should_flush = len(batch) >= self.batch_size or (
+                    batch and time.time() - last_flush >= self.flush_interval
                 )
 
                 if should_flush and batch:
@@ -633,7 +701,8 @@ async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
     """Get recent request logs for debugging."""
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 request_id, started_at, ended_at, ingress_protocol,
                 requested_model, routed_provider_id, routed_model_id, tier,
@@ -644,35 +713,41 @@ async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
             FROM request_log
             ORDER BY started_at DESC
             LIMIT ?
-        """, (limit,)) as cursor:
+        """,
+            (limit,),
+        ) as cursor:
             rows = await cursor.fetchall()
 
-            return [{
-                'request_id': row['request_id'],
-                'started_at': row['started_at'],
-                'ended_at': row['ended_at'],
-                'latency_ms': row['latency_ms'],
-                'ingress_protocol': row['ingress_protocol'],
-                'requested_model': row['requested_model'],
-                'routed_provider_id': row['routed_provider_id'],
-                'routed_model_id': row['routed_model_id'],
-                'tier': row['tier'],
-                'stream': bool(row['stream']),
-                'prompt_tokens_est': row['prompt_tokens_est'],
-                'completion_tokens_est': row['completion_tokens_est'],
-                'provider_prompt_tokens': row['provider_prompt_tokens'],
-                'provider_completion_tokens': row['provider_completion_tokens'],
-                'status': row['status'],
-                'error_type': row['error_type'],
-                'error_message': row['error_message']
-            } for row in rows]
+            return [
+                {
+                    "request_id": row["request_id"],
+                    "started_at": row["started_at"],
+                    "ended_at": row["ended_at"],
+                    "latency_ms": row["latency_ms"],
+                    "ingress_protocol": row["ingress_protocol"],
+                    "requested_model": row["requested_model"],
+                    "routed_provider_id": row["routed_provider_id"],
+                    "routed_model_id": row["routed_model_id"],
+                    "tier": row["tier"],
+                    "stream": bool(row["stream"]),
+                    "prompt_tokens_est": row["prompt_tokens_est"],
+                    "completion_tokens_est": row["completion_tokens_est"],
+                    "provider_prompt_tokens": row["provider_prompt_tokens"],
+                    "provider_completion_tokens": row["provider_completion_tokens"],
+                    "status": row["status"],
+                    "error_type": row["error_type"],
+                    "error_message": row["error_message"],
+                }
+                for row in rows
+            ]
 
 
 async def get_request_by_id(request_id: str) -> Optional[Dict[str, Any]]:
     """Get a specific request log by ID."""
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 request_id, started_at, ended_at, ingress_protocol,
                 requested_model, routed_provider_id, routed_model_id, tier,
@@ -682,30 +757,32 @@ async def get_request_by_id(request_id: str) -> Optional[Dict[str, Any]]:
                 (ended_at - started_at) as latency_ms
             FROM request_log
             WHERE request_id = ?
-        """, (request_id,)) as cursor:
+        """,
+            (request_id,),
+        ) as cursor:
             row = await cursor.fetchone()
 
             if not row:
                 return None
 
             return {
-                'request_id': row['request_id'],
-                'started_at': row['started_at'],
-                'ended_at': row['ended_at'],
-                'latency_ms': row['latency_ms'],
-                'ingress_protocol': row['ingress_protocol'],
-                'requested_model': row['requested_model'],
-                'routed_provider_id': row['routed_provider_id'],
-                'routed_model_id': row['routed_model_id'],
-                'tier': row['tier'],
-                'stream': bool(row['stream']),
-                'prompt_tokens_est': row['prompt_tokens_est'],
-                'completion_tokens_est': row['completion_tokens_est'],
-                'provider_prompt_tokens': row['provider_prompt_tokens'],
-                'provider_completion_tokens': row['provider_completion_tokens'],
-                'status': row['status'],
-                'error_type': row['error_type'],
-                'error_message': row['error_message']
+                "request_id": row["request_id"],
+                "started_at": row["started_at"],
+                "ended_at": row["ended_at"],
+                "latency_ms": row["latency_ms"],
+                "ingress_protocol": row["ingress_protocol"],
+                "requested_model": row["requested_model"],
+                "routed_provider_id": row["routed_provider_id"],
+                "routed_model_id": row["routed_model_id"],
+                "tier": row["tier"],
+                "stream": bool(row["stream"]),
+                "prompt_tokens_est": row["prompt_tokens_est"],
+                "completion_tokens_est": row["completion_tokens_est"],
+                "provider_prompt_tokens": row["provider_prompt_tokens"],
+                "provider_completion_tokens": row["provider_completion_tokens"],
+                "status": row["status"],
+                "error_type": row["error_type"],
+                "error_message": row["error_message"],
             }
 
 
@@ -717,25 +794,28 @@ async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict
         db.row_factory = aiosqlite.Row
 
         # Get request counts and error rates
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT
                 COUNT(*) as total_requests,
                 SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) as error_count,
                 AVG(ended_at - started_at) as avg_latency_ms
             FROM request_log
             WHERE routed_provider_id = ? AND started_at > ?
-        """, (provider_id, cutoff_time)) as cursor:
+        """,
+            (provider_id, cutoff_time),
+        ) as cursor:
             row = await cursor.fetchone()
 
-            total = row['total_requests'] or 0
-            errors = row['error_count'] or 0
-            avg_latency = row['avg_latency_ms'] or 0
+            total = row["total_requests"] or 0
+            errors = row["error_count"] or 0
+            avg_latency = row["avg_latency_ms"] or 0
 
             return {
-                'total_requests': total,
-                'error_count': errors,
-                'error_rate': errors / total if total > 0 else 0.0,
-                'avg_latency_ms': avg_latency
+                "total_requests": total,
+                "error_count": errors,
+                "error_rate": errors / total if total > 0 else 0.0,
+                "avg_latency_ms": avg_latency,
             }
 
 
@@ -743,65 +823,74 @@ async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict
 # Settings Management
 # ============================================================================
 
+
 async def get_setting(key: str) -> Optional[Any]:
     """Get a setting value by key, converting to appropriate Python type."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT value, value_type FROM app_settings WHERE key = ?
-        """, (key,)) as cursor:
+        """,
+            (key,),
+        ) as cursor:
             row = await cursor.fetchone()
 
             if not row:
                 return None
 
-            value = row['value']
-            value_type = row['value_type']
+            value = row["value"]
+            value_type = row["value_type"]
 
             # Convert string value to appropriate type
-            if value_type == 'int':
+            if value_type == "int":
                 return int(value)
-            elif value_type == 'float':
+            elif value_type == "float":
                 return float(value)
-            elif value_type == 'bool':
-                return value.lower() in ('true', '1', 'yes')
-            elif value_type == 'json':
+            elif value_type == "bool":
+                return value.lower() in ("true", "1", "yes")
+            elif value_type == "json":
                 import json
+
                 return json.loads(value)
             else:  # string
                 return value
 
 
-async def set_setting(key: str, value: Any, description: Optional[str] = None,
-                     updated_by: Optional[str] = None) -> None:
+async def set_setting(
+    key: str, value: Any, description: Optional[str] = None, updated_by: Optional[str] = None
+) -> None:
     """Set a setting value, automatically detecting type."""
     import json
 
     # Determine value type and convert to string
     if isinstance(value, bool):
-        value_type = 'bool'
-        value_str = 'true' if value else 'false'
+        value_type = "bool"
+        value_str = "true" if value else "false"
     elif isinstance(value, int):
-        value_type = 'int'
+        value_type = "int"
         value_str = str(value)
     elif isinstance(value, float):
-        value_type = 'float'
+        value_type = "float"
         value_str = str(value)
     elif isinstance(value, (dict, list)):
-        value_type = 'json'
+        value_type = "json"
         value_str = json.dumps(value)
     else:
-        value_type = 'string'
+        value_type = "string"
         value_str = str(value)
 
     updated_at = int(time.time() * 1000)
 
     async with get_db_connection(app.config.settings.database_path) as db:
-        await db.execute("""
+        await db.execute(
+            """
             INSERT OR REPLACE INTO app_settings
             (key, value, value_type, description, updated_at, updated_by)
             VALUES (?, ?, ?, ?, ?, ?)
-        """, (key, value_str, value_type, description, updated_at, updated_by))
+        """,
+            (key, value_str, value_type, description, updated_at, updated_by),
+        )
         await db.commit()
 
 
@@ -818,29 +907,30 @@ async def get_all_settings() -> Dict[str, Dict[str, Any]]:
 
             result = {}
             for row in rows:
-                key = row['key']
-                value = row['value']
-                value_type = row['value_type']
+                key = row["key"]
+                value = row["value"]
+                value_type = row["value_type"]
 
                 # Convert string value to appropriate type
-                if value_type == 'int':
+                if value_type == "int":
                     parsed_value = int(value)
-                elif value_type == 'float':
+                elif value_type == "float":
                     parsed_value = float(value)
-                elif value_type == 'bool':
-                    parsed_value = value.lower() in ('true', '1', 'yes')
-                elif value_type == 'json':
+                elif value_type == "bool":
+                    parsed_value = value.lower() in ("true", "1", "yes")
+                elif value_type == "json":
                     import json
+
                     parsed_value = json.loads(value)
                 else:
                     parsed_value = value
 
                 result[key] = {
-                    'value': parsed_value,
-                    'type': value_type,
-                    'description': row['description'],
-                    'updated_at': row['updated_at'],
-                    'updated_by': row['updated_by']
+                    "value": parsed_value,
+                    "type": value_type,
+                    "description": row["description"],
+                    "updated_at": row["updated_at"],
+                    "updated_by": row["updated_by"],
                 }
 
             return result
@@ -849,6 +939,7 @@ async def get_all_settings() -> Dict[str, Dict[str, Any]]:
 # ============================================================================
 # Provider Management
 # ============================================================================
+
 
 async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
     """Get all providers, optionally filtering to enabled only."""
@@ -873,23 +964,26 @@ async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
             result = []
             for row in rows:
                 import json
-                result.append({
-                    'provider_id': row['provider_id'],
-                    'provider_type': row['provider_type'],
-                    'display_name': row['display_name'],
-                    'base_url': row['base_url'],
-                    'api_key_env': row['api_key_env'],
-                    'region': row['region'],
-                    'enabled': bool(row['enabled']),
-                    'priority': row['priority'],
-                    'max_retries': row['max_retries'],
-                    'timeout_seconds': row['timeout_seconds'],
-                    'rate_limit_rpm': row['rate_limit_rpm'],
-                    'rate_limit_tpm': row['rate_limit_tpm'],
-                    'metadata': json.loads(row['metadata']) if row['metadata'] else None,
-                    'created_at': row['created_at'],
-                    'updated_at': row['updated_at']
-                })
+
+                result.append(
+                    {
+                        "provider_id": row["provider_id"],
+                        "provider_type": row["provider_type"],
+                        "display_name": row["display_name"],
+                        "base_url": row["base_url"],
+                        "api_key_env": row["api_key_env"],
+                        "region": row["region"],
+                        "enabled": bool(row["enabled"]),
+                        "priority": row["priority"],
+                        "max_retries": row["max_retries"],
+                        "timeout_seconds": row["timeout_seconds"],
+                        "rate_limit_rpm": row["rate_limit_rpm"],
+                        "rate_limit_tpm": row["rate_limit_tpm"],
+                        "metadata": json.loads(row["metadata"]) if row["metadata"] else None,
+                        "created_at": row["created_at"],
+                        "updated_at": row["updated_at"],
+                    }
+                )
 
             return result
 
@@ -898,35 +992,39 @@ async def get_provider(provider_id: str) -> Optional[Dict[str, Any]]:
     """Get a single provider by ID."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
-        async with db.execute("""
+        async with db.execute(
+            """
             SELECT provider_id, provider_type, display_name, base_url, api_key_env,
                    region, enabled, priority, max_retries, timeout_seconds,
                    rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
             FROM providers
             WHERE provider_id = ?
-        """, (provider_id,)) as cursor:
+        """,
+            (provider_id,),
+        ) as cursor:
             row = await cursor.fetchone()
 
             if not row:
                 return None
 
             import json
+
             return {
-                'provider_id': row['provider_id'],
-                'provider_type': row['provider_type'],
-                'display_name': row['display_name'],
-                'base_url': row['base_url'],
-                'api_key_env': row['api_key_env'],
-                'region': row['region'],
-                'enabled': bool(row['enabled']),
-                'priority': row['priority'],
-                'max_retries': row['max_retries'],
-                'timeout_seconds': row['timeout_seconds'],
-                'rate_limit_rpm': row['rate_limit_rpm'],
-                'rate_limit_tpm': row['rate_limit_tpm'],
-                'metadata': json.loads(row['metadata']) if row['metadata'] else None,
-                'created_at': row['created_at'],
-                'updated_at': row['updated_at']
+                "provider_id": row["provider_id"],
+                "provider_type": row["provider_type"],
+                "display_name": row["display_name"],
+                "base_url": row["base_url"],
+                "api_key_env": row["api_key_env"],
+                "region": row["region"],
+                "enabled": bool(row["enabled"]),
+                "priority": row["priority"],
+                "max_retries": row["max_retries"],
+                "timeout_seconds": row["timeout_seconds"],
+                "rate_limit_rpm": row["rate_limit_rpm"],
+                "rate_limit_tpm": row["rate_limit_tpm"],
+                "metadata": json.loads(row["metadata"]) if row["metadata"] else None,
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
             }
 
 
@@ -935,32 +1033,37 @@ async def create_provider(provider_data: Dict[str, Any]) -> str:
     import json
 
     now = int(time.time() * 1000)
-    provider_id = provider_data['provider_id']
+    provider_id = provider_data["provider_id"]
 
     async with get_db_connection(app.config.settings.database_path) as db:
-        await db.execute("""
+        await db.execute(
+            """
             INSERT INTO providers (
                 provider_id, provider_type, display_name, base_url, api_key_env,
                 region, enabled, priority, max_retries, timeout_seconds,
                 rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            provider_id,
-            provider_data['provider_type'],
-            provider_data['display_name'],
-            provider_data.get('base_url'),
-            provider_data.get('api_key_env'),
-            provider_data.get('region'),
-            int(provider_data.get('enabled', True)),
-            provider_data.get('priority', 100),
-            provider_data.get('max_retries', 3),
-            provider_data.get('timeout_seconds', 30),
-            provider_data.get('rate_limit_rpm'),
-            provider_data.get('rate_limit_tpm'),
-            json.dumps(provider_data.get('metadata')) if provider_data.get('metadata') else None,
-            now,
-            now
-        ))
+        """,
+            (
+                provider_id,
+                provider_data["provider_type"],
+                provider_data["display_name"],
+                provider_data.get("base_url"),
+                provider_data.get("api_key_env"),
+                provider_data.get("region"),
+                int(provider_data.get("enabled", True)),
+                provider_data.get("priority", 100),
+                provider_data.get("max_retries", 3),
+                provider_data.get("timeout_seconds", 30),
+                provider_data.get("rate_limit_rpm"),
+                provider_data.get("rate_limit_tpm"),
+                json.dumps(provider_data.get("metadata"))
+                if provider_data.get("metadata")
+                else None,
+                now,
+                now,
+            ),
+        )
         await db.commit()
 
     return provider_id
@@ -972,9 +1075,18 @@ async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
 
     # Build dynamic UPDATE query based on provided fields
     allowed_fields = {
-        'provider_type', 'display_name', 'base_url', 'api_key_env', 'region',
-        'enabled', 'priority', 'max_retries', 'timeout_seconds',
-        'rate_limit_rpm', 'rate_limit_tpm', 'metadata'
+        "provider_type",
+        "display_name",
+        "base_url",
+        "api_key_env",
+        "region",
+        "enabled",
+        "priority",
+        "max_retries",
+        "timeout_seconds",
+        "rate_limit_rpm",
+        "rate_limit_tpm",
+        "metadata",
     }
 
     update_fields = []
@@ -983,9 +1095,9 @@ async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
     for field, value in updates.items():
         if field in allowed_fields:
             update_fields.append(f"{field} = ?")
-            if field == 'enabled':
+            if field == "enabled":
                 values.append(int(value))
-            elif field == 'metadata':
+            elif field == "metadata":
                 values.append(json.dumps(value) if value else None)
             else:
                 values.append(value)
@@ -1009,9 +1121,12 @@ async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
 async def delete_provider(provider_id: str) -> bool:
     """Delete a provider. Returns True if deleted, False if not found."""
     async with get_db_connection(app.config.settings.database_path) as db:
-        cursor = await db.execute("""
+        cursor = await db.execute(
+            """
             DELETE FROM providers WHERE provider_id = ?
-        """, (provider_id,))
+        """,
+            (provider_id,),
+        )
         await db.commit()
         return cursor.rowcount > 0
 
@@ -1019,6 +1134,7 @@ async def delete_provider(provider_id: str) -> bool:
 # ============================================================================
 # Logical Models and Candidates Management
 # ============================================================================
+
 
 async def get_logical_models(enabled_only: bool = False) -> List[Dict[str, Any]]:
     """Get all logical models."""
@@ -1039,21 +1155,26 @@ async def get_logical_models(enabled_only: bool = False) -> List[Dict[str, Any]]
         async with db.execute(query) as cursor:
             rows = await cursor.fetchall()
 
-            return [{
-                'model_name': row['model_name'],
-                'display_name': row['display_name'],
-                'description': row['description'],
-                'tier': row['tier'],
-                'enabled': bool(row['enabled']),
-                'created_at': row['created_at'],
-                'updated_at': row['updated_at']
-            } for row in rows]
+            return [
+                {
+                    "model_name": row["model_name"],
+                    "display_name": row["display_name"],
+                    "description": row["description"],
+                    "tier": row["tier"],
+                    "enabled": bool(row["enabled"]),
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+                for row in rows
+            ]
 
 
-async def get_candidates(logical_model: Optional[str] = None,
-                        provider_id: Optional[str] = None,
-                        tier: Optional[str] = None,
-                        enabled_only: bool = False) -> List[Dict[str, Any]]:
+async def get_candidates(
+    logical_model: Optional[str] = None,
+    provider_id: Optional[str] = None,
+    tier: Optional[str] = None,
+    enabled_only: bool = False,
+) -> List[Dict[str, Any]]:
     """Get model candidates with optional filters."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1093,24 +1214,27 @@ async def get_candidates(logical_model: Optional[str] = None,
             result = []
             for row in rows:
                 import json
-                result.append({
-                    'id': row['id'],
-                    'logical_model': row['logical_model'],
-                    'provider_id': row['provider_id'],
-                    'provider_model_id': row['provider_model_id'],
-                    'tier': row['tier'],
-                    'priority': row['priority'],
-                    'enabled': bool(row['enabled']),
-                    'cost_per_1k_prompt_tokens': row['cost_per_1k_prompt_tokens'],
-                    'cost_per_1k_completion_tokens': row['cost_per_1k_completion_tokens'],
-                    'max_tokens': row['max_tokens'],
-                    'supports_streaming': bool(row['supports_streaming']),
-                    'supports_tools': bool(row['supports_tools']),
-                    'supports_vision': bool(row['supports_vision']),
-                    'metadata': json.loads(row['metadata']) if row['metadata'] else None,
-                    'created_at': row['created_at'],
-                    'updated_at': row['updated_at']
-                })
+
+                result.append(
+                    {
+                        "id": row["id"],
+                        "logical_model": row["logical_model"],
+                        "provider_id": row["provider_id"],
+                        "provider_model_id": row["provider_model_id"],
+                        "tier": row["tier"],
+                        "priority": row["priority"],
+                        "enabled": bool(row["enabled"]),
+                        "cost_per_1k_prompt_tokens": row["cost_per_1k_prompt_tokens"],
+                        "cost_per_1k_completion_tokens": row["cost_per_1k_completion_tokens"],
+                        "max_tokens": row["max_tokens"],
+                        "supports_streaming": bool(row["supports_streaming"]),
+                        "supports_tools": bool(row["supports_tools"]),
+                        "supports_vision": bool(row["supports_vision"]),
+                        "metadata": json.loads(row["metadata"]) if row["metadata"] else None,
+                        "created_at": row["created_at"],
+                        "updated_at": row["updated_at"],
+                    }
+                )
 
             return result
 
@@ -1122,30 +1246,35 @@ async def create_candidate(candidate_data: Dict[str, Any]) -> int:
     now = int(time.time() * 1000)
 
     async with get_db_connection(app.config.settings.database_path) as db:
-        cursor = await db.execute("""
+        cursor = await db.execute(
+            """
             INSERT INTO model_candidates (
                 logical_model, provider_id, provider_model_id, tier, priority,
                 enabled, cost_per_1k_prompt_tokens, cost_per_1k_completion_tokens,
                 max_tokens, supports_streaming, supports_tools, supports_vision,
                 metadata, created_at, updated_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            candidate_data['logical_model'],
-            candidate_data['provider_id'],
-            candidate_data['provider_model_id'],
-            candidate_data['tier'],
-            candidate_data.get('priority', 100),
-            int(candidate_data.get('enabled', True)),
-            candidate_data.get('cost_per_1k_prompt_tokens'),
-            candidate_data.get('cost_per_1k_completion_tokens'),
-            candidate_data.get('max_tokens'),
-            int(candidate_data.get('supports_streaming', True)),
-            int(candidate_data.get('supports_tools', False)),
-            int(candidate_data.get('supports_vision', False)),
-            json.dumps(candidate_data.get('metadata')) if candidate_data.get('metadata') else None,
-            now,
-            now
-        ))
+        """,
+            (
+                candidate_data["logical_model"],
+                candidate_data["provider_id"],
+                candidate_data["provider_model_id"],
+                candidate_data["tier"],
+                candidate_data.get("priority", 100),
+                int(candidate_data.get("enabled", True)),
+                candidate_data.get("cost_per_1k_prompt_tokens"),
+                candidate_data.get("cost_per_1k_completion_tokens"),
+                candidate_data.get("max_tokens"),
+                int(candidate_data.get("supports_streaming", True)),
+                int(candidate_data.get("supports_tools", False)),
+                int(candidate_data.get("supports_vision", False)),
+                json.dumps(candidate_data.get("metadata"))
+                if candidate_data.get("metadata")
+                else None,
+                now,
+                now,
+            ),
+        )
         await db.commit()
         return cursor.lastrowid
 
@@ -1156,10 +1285,19 @@ async def update_candidate(candidate_id: int, updates: Dict[str, Any]) -> bool:
 
     # Build dynamic UPDATE query based on provided fields
     allowed_fields = {
-        'logical_model', 'provider_id', 'provider_model_id', 'tier', 'priority',
-        'enabled', 'cost_per_1k_prompt_tokens', 'cost_per_1k_completion_tokens',
-        'max_tokens', 'supports_streaming', 'supports_tools', 'supports_vision',
-        'metadata'
+        "logical_model",
+        "provider_id",
+        "provider_model_id",
+        "tier",
+        "priority",
+        "enabled",
+        "cost_per_1k_prompt_tokens",
+        "cost_per_1k_completion_tokens",
+        "max_tokens",
+        "supports_streaming",
+        "supports_tools",
+        "supports_vision",
+        "metadata",
     }
 
     update_fields = []
@@ -1168,9 +1306,9 @@ async def update_candidate(candidate_id: int, updates: Dict[str, Any]) -> bool:
     for field, value in updates.items():
         if field in allowed_fields:
             update_fields.append(f"{field} = ?")
-            if field in ('enabled', 'supports_streaming', 'supports_tools', 'supports_vision'):
+            if field in ("enabled", "supports_streaming", "supports_tools", "supports_vision"):
                 values.append(int(value))
-            elif field == 'metadata':
+            elif field == "metadata":
                 values.append(json.dumps(value) if value else None)
             else:
                 values.append(value)
@@ -1195,7 +1333,7 @@ async def get_candidate(candidate_id: int) -> Optional[Dict[str, Any]]:
     """Get a single model candidate by ID."""
     candidates = await get_candidates()
     for candidate in candidates:
-        if candidate['id'] == candidate_id:
+        if candidate["id"] == candidate_id:
             return candidate
     return None
 
@@ -1203,9 +1341,12 @@ async def get_candidate(candidate_id: int) -> Optional[Dict[str, Any]]:
 async def delete_candidate(candidate_id: int) -> bool:
     """Delete a model candidate. Returns True if deleted, False if not found."""
     async with get_db_connection(app.config.settings.database_path) as db:
-        cursor = await db.execute("""
+        cursor = await db.execute(
+            """
             DELETE FROM model_candidates WHERE id = ?
-        """, (candidate_id,))
+        """,
+            (candidate_id,),
+        )
         await db.commit()
         return cursor.rowcount > 0
 
@@ -1214,10 +1355,15 @@ async def delete_candidate(candidate_id: int) -> bool:
 # Audit Log
 # ============================================================================
 
-async def write_audit_log(action: str, entity_type: str, entity_id: str,
-                         changes: Optional[Dict[str, Any]] = None,
-                         changed_by: Optional[str] = None,
-                         reason: Optional[str] = None) -> None:
+
+async def write_audit_log(
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    changes: Optional[Dict[str, Any]] = None,
+    changed_by: Optional[str] = None,
+    reason: Optional[str] = None,
+) -> None:
     """Write an audit log entry for configuration changes."""
     import json
 
@@ -1225,18 +1371,21 @@ async def write_audit_log(action: str, entity_type: str, entity_id: str,
     changes_json = json.dumps(changes) if changes else None
 
     async with get_db_connection(app.config.settings.database_path) as db:
-        await db.execute("""
+        await db.execute(
+            """
             INSERT INTO audit_log (
                 timestamp, action, entity_type, entity_id,
                 changed_by, changes, reason
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (timestamp, action, entity_type, entity_id, changed_by, changes_json, reason))
+        """,
+            (timestamp, action, entity_type, entity_id, changed_by, changes_json, reason),
+        )
         await db.commit()
 
 
-async def get_audit_log(entity_type: Optional[str] = None,
-                       entity_id: Optional[str] = None,
-                       limit: int = 100) -> List[Dict[str, Any]]:
+async def get_audit_log(
+    entity_type: Optional[str] = None, entity_id: Optional[str] = None, limit: int = 100
+) -> List[Dict[str, Any]]:
     """Get audit log entries with optional filters."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1267,16 +1416,19 @@ async def get_audit_log(entity_type: Optional[str] = None,
             result = []
             for row in rows:
                 import json
-                result.append({
-                    'id': row['id'],
-                    'timestamp': row['timestamp'],
-                    'action': row['action'],
-                    'entity_type': row['entity_type'],
-                    'entity_id': row['entity_id'],
-                    'changed_by': row['changed_by'],
-                    'changes': json.loads(row['changes']) if row['changes'] else None,
-                    'reason': row['reason']
-                })
+
+                result.append(
+                    {
+                        "id": row["id"],
+                        "timestamp": row["timestamp"],
+                        "action": row["action"],
+                        "entity_type": row["entity_type"],
+                        "entity_id": row["entity_id"],
+                        "changed_by": row["changed_by"],
+                        "changes": json.loads(row["changes"]) if row["changes"] else None,
+                        "reason": row["reason"],
+                    }
+                )
 
             return result
 
@@ -1284,6 +1436,7 @@ async def get_audit_log(entity_type: Optional[str] = None,
 # ============================================================================
 # API Key Management
 # ============================================================================
+
 
 async def get_api_keys() -> List[Dict[str, Any]]:
     """Get all API keys."""
@@ -1297,16 +1450,23 @@ async def get_api_keys() -> List[Dict[str, Any]]:
             rows = await cursor.fetchall()
             return [dict(row) for row in rows]
 
-async def create_api_key(name: str, hashed_key: str, key_prefix: str, quota_usd: Optional[float] = None) -> int:
+
+async def create_api_key(
+    name: str, hashed_key: str, key_prefix: str, quota_usd: Optional[float] = None
+) -> int:
     """Create a new API key."""
     now = int(time.time() * 1000)
     async with get_db_connection(app.config.settings.database_path) as db:
-        cursor = await db.execute("""
+        cursor = await db.execute(
+            """
             INSERT INTO api_keys (name, hashed_key, key_prefix, quota_usd, created_at, updated_at, enabled)
             VALUES (?, ?, ?, ?, ?, ?, 1)
-        """, (name, hashed_key, key_prefix, quota_usd, now, now))
+        """,
+            (name, hashed_key, key_prefix, quota_usd, now, now),
+        )
         await db.commit()
         return cursor.lastrowid
+
 
 async def delete_api_key(key_id: int) -> bool:
     """Delete an API key."""
@@ -1315,26 +1475,27 @@ async def delete_api_key(key_id: int) -> bool:
         await db.commit()
         return cursor.rowcount > 0
 
+
 async def update_api_key(key_id: int, updates: Dict[str, Any]) -> bool:
     """Update an API key."""
-    allowed_fields = {'name', 'enabled', 'quota_usd'}
+    allowed_fields = {"name", "enabled", "quota_usd"}
     fields = []
     values = []
-    
+
     for k, v in updates.items():
         if k in allowed_fields:
             fields.append(f"{k} = ?")
             values.append(v)
-            
+
     if not fields:
         return False
-        
+
     fields.append("updated_at = ?")
     values.append(int(time.time() * 1000))
     values.append(key_id)
-    
+
     query = f"UPDATE api_keys SET {', '.join(fields)} WHERE id = ?"
-    
+
     async with get_db_connection(app.config.settings.database_path) as db:
         cursor = await db.execute(query, values)
         await db.commit()

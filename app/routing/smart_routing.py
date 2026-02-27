@@ -1,9 +1,11 @@
 """Smart routing mode implementation (extracted from v0.1 router)."""
+
 import logging
-from typing import Dict, Any, List, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
 from app.models.canonical import CanonicalRequest
-from app.routing.failover import determine_logical_model
 from app.routing.classifier import classify_request
+from app.routing.failover import determine_logical_model
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +14,7 @@ async def route_smart(
     request: CanonicalRequest,
     settings_snapshot: Dict[str, Any],
     config_snapshot: Any,
-    health_states: Dict[str, Any]
+    health_states: Dict[str, Any],
 ) -> Tuple[str, List[Tuple[str, str, float]], Optional[Dict[str, Any]]]:
     """
     Route request using smart routing mode.
@@ -56,17 +58,13 @@ async def route_smart(
             "tier": tier,
             "confidence": 1.0,
             "used_classifier": False,
-            "explicit_tier": True
+            "explicit_tier": True,
         }
         logger.info(f"Explicit tier request: {tier}")
     elif classifier_enabled:
         try:
             tier, confidence = await classify_request(request)
-            classification = {
-                "tier": tier,
-                "confidence": confidence,
-                "used_classifier": True
-            }
+            classification = {"tier": tier, "confidence": confidence, "used_classifier": True}
             logger.info(f"Classifier result: tier={tier}, confidence={confidence:.2f}")
         except Exception as e:
             logger.warning(f"Classifier failed: {e}")
@@ -75,7 +73,7 @@ async def route_smart(
                 "tier": tier,
                 "confidence": 0.0,
                 "used_classifier": False,
-                "fallback_reason": str(e)
+                "fallback_reason": str(e),
             }
             logger.info(f"Using fallback tier: {tier}")
     else:
@@ -84,7 +82,7 @@ async def route_smart(
             "tier": tier,
             "confidence": 0.0,
             "used_classifier": False,
-            "fallback_reason": "classifier_disabled"
+            "fallback_reason": "classifier_disabled",
         }
         logger.info(f"Classifier disabled, using tier: {tier}")
 
@@ -98,7 +96,9 @@ async def route_smart(
 
     # Filter and score candidates
     scored_candidates = []
-    weights = settings_snapshot.get("routing.smart.weights", {"cost": 0.5, "latency": 0.3, "error": 0.2})
+    weights = settings_snapshot.get(
+        "routing.smart.weights", {"cost": 0.5, "latency": 0.3, "error": 0.2}
+    )
 
     for provider_id, model_config in candidates_dict.items():
         # Skip disabled
@@ -124,19 +124,17 @@ async def route_smart(
         if not health.get("ok"):
             score += 10  # Big penalty for unhealthy
 
-        scored_candidates.append((
-            provider_id,
-            model_config.provider_model_id,
-            score
-        ))
+        scored_candidates.append((provider_id, model_config.provider_model_id, score))
 
     # Try tier fallback if no candidates (only when using tier filter)
     if not scored_candidates and use_tier_filter:
-        tier_fallback_order = settings_snapshot.get("routing.smart.tier_fallback_order", ["local", "mid", "premium"])
+        tier_fallback_order = settings_snapshot.get(
+            "routing.smart.tier_fallback_order", ["local", "mid", "premium"]
+        )
         current_tier_idx = tier_fallback_order.index(tier) if tier in tier_fallback_order else -1
 
         # Try next tier
-        for fallback_tier in tier_fallback_order[current_tier_idx + 1:]:
+        for fallback_tier in tier_fallback_order[current_tier_idx + 1 :]:
             logger.info(f"No candidates in tier '{tier}', trying '{fallback_tier}'")
             for provider_id, model_config in candidates_dict.items():
                 if not model_config.enabled:
@@ -154,11 +152,7 @@ async def route_smart(
                 if not health.get("ok"):
                     score += 10
 
-                scored_candidates.append((
-                    provider_id,
-                    model_config.provider_model_id,
-                    score
-                ))
+                scored_candidates.append((provider_id, model_config.provider_model_id, score))
 
             if scored_candidates:
                 tier = fallback_tier
@@ -167,11 +161,15 @@ async def route_smart(
                 break
 
     if not scored_candidates:
-        raise ValueError(f"No candidates available for logical model '{logical_model}' (tier: {tier})")
+        raise ValueError(
+            f"No candidates available for logical model '{logical_model}' (tier: {tier})"
+        )
 
     # Sort by score (lower is better)
     scored_candidates.sort(key=lambda x: x[2])
 
-    logger.info(f"Smart routing: logical_model={logical_model}, tier={tier}, candidates={len(scored_candidates)}")
+    logger.info(
+        f"Smart routing: logical_model={logical_model}, tier={tier}, candidates={len(scored_candidates)}"
+    )
 
     return logical_model, scored_candidates, classification

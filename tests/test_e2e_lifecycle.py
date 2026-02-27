@@ -15,10 +15,10 @@ import asyncio
 import hashlib
 import json
 import time
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiosqlite
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.models.canonical import (
     CanonicalResponse,
@@ -26,10 +26,10 @@ from app.models.canonical import (
     CanonicalUsage,
 )
 
-
 # ---------------------------------------------------------------------------
 # Helper: seed a valid API key so Bearer-auth passes
 # ---------------------------------------------------------------------------
+
 
 async def _seed_api_key(db_path: str, raw_key: str = "vor_test_fake-key-for-e2e") -> int:
     """Insert a test API key into the database and return its id."""
@@ -47,9 +47,7 @@ async def _seed_api_key(db_path: str, raw_key: str = "vor_test_fake-key-for-e2e"
         )
         await db.commit()
         # Retrieve the id (handles INSERT OR IGNORE returning lastrowid=0)
-        async with db.execute(
-            "SELECT id FROM api_keys WHERE hashed_key = ?", (hashed,)
-        ) as cur:
+        async with db.execute("SELECT id FROM api_keys WHERE hashed_key = ?", (hashed,)) as cur:
             row = await cur.fetchone()
             return row[0]
 
@@ -256,9 +254,7 @@ class TestOpenAIChatCompletions:
         adapter.execute_stream = mock_execute_stream
         return adapter
 
-    def test_openai_chat_completion_non_streaming(
-        self, seeded_client, api_key_header
-    ):
+    def test_openai_chat_completion_non_streaming(self, seeded_client, api_key_header):
         """POST /v1/chat/completions (stream=false) returns OpenAI-format response."""
         mock_adapter = self._make_mock_adapter()
 
@@ -290,9 +286,7 @@ class TestOpenAIChatCompletions:
         assert choice["message"]["content"] == "Hello from mock!"
         assert choice["finish_reason"] == "stop"
 
-    def test_openai_chat_completion_streaming(
-        self, seeded_client, api_key_header
-    ):
+    def test_openai_chat_completion_streaming(self, seeded_client, api_key_header):
         """POST /v1/chat/completions (stream=true) returns SSE-formatted response."""
         mock_adapter = self._make_mock_adapter()
 
@@ -351,9 +345,7 @@ class TestAnthropicMessages:
         adapter.execute = mock_execute
         return adapter
 
-    def test_anthropic_messages_non_streaming(
-        self, seeded_client, api_key_header
-    ):
+    def test_anthropic_messages_non_streaming(self, seeded_client, api_key_header):
         """POST /v1/messages (non-streaming) returns Anthropic-format response."""
         mock_adapter = self._make_mock_adapter()
 
@@ -396,9 +388,7 @@ class TestRequestLogging:
     """Verify that completed requests are logged to the request_log table."""
 
     @pytest.mark.asyncio
-    async def test_request_log_written_after_completion(
-        self, seeded_client, api_key_header
-    ):
+    async def test_request_log_written_after_completion(self, seeded_client, api_key_header):
         """After a mocked request, flush the log queue and verify a row exists."""
         mock_adapter = MagicMock()
         mock_adapter.model_id = "gpt-4o-mini"
@@ -433,16 +423,14 @@ class TestRequestLogging:
         assert response.status_code == 200
 
         # Flush the request log queue so entries are written to the database
-        from app.db import get_request_log_queue, get_metrics_db_path
+        from app.db import get_metrics_db_path, get_request_log_queue
 
         queue = get_request_log_queue()
         await queue.flush()
 
         # Check that at least one row was written
         async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
-                "SELECT COUNT(*) FROM request_log"
-            ) as cursor:
+            async with db.execute("SELECT COUNT(*) FROM request_log") as cursor:
                 row = await cursor.fetchone()
                 count = row[0]
 

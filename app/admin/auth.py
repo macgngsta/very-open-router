@@ -12,11 +12,10 @@ Security features:
 
 import logging
 import secrets
-from datetime import datetime, timedelta
 from typing import Optional
 
+from fastapi import Cookie, HTTPException, Request
 from itsdangerous import BadSignature, SignatureExpired, TimestampSigner, URLSafeTimedSerializer
-from fastapi import Request, Cookie, HTTPException
 
 import app.config
 
@@ -29,21 +28,25 @@ SESSION_COOKIE_NAME = "admin_session"
 
 class AuthenticationError(Exception):
     """Base exception for authentication errors."""
+
     pass
 
 
 class InvalidTokenError(AuthenticationError):
     """Raised when an invalid admin token is provided."""
+
     pass
 
 
 class InvalidSessionError(AuthenticationError):
     """Raised when a session cookie is invalid or expired."""
+
     pass
 
 
 class MissingConfigError(AuthenticationError):
     """Raised when required configuration is missing."""
+
     pass
 
 
@@ -94,7 +97,7 @@ async def create_session_cookie() -> str:
     session_id = secrets.token_urlsafe(32)
 
     # Sign the session ID with timestamp
-    signed_cookie = signer.sign(session_id).decode('utf-8')
+    signed_cookie = signer.sign(session_id).decode("utf-8")
 
     logger.info(f"Created new admin session (ID: {session_id[:8]}...)")
 
@@ -127,7 +130,7 @@ async def verify_session_cookie(cookie: str) -> bool:
     try:
         # Verify signature and check expiration
         max_age_seconds = SESSION_DURATION_HOURS * 3600
-        session_id = signer.unsign(cookie.encode('utf-8'), max_age=max_age_seconds)
+        session_id = signer.unsign(cookie.encode("utf-8"), max_age=max_age_seconds)
 
         logger.debug(f"Valid admin session (ID: {session_id.decode('utf-8')[:8]}...)")
         return True
@@ -194,10 +197,8 @@ async def check_auth_configured() -> tuple[bool, list[str]]:
 # FastAPI Dependencies
 # ============================================================================
 
-async def require_admin_auth(
-    request: Request,
-    admin_session: Optional[str] = Cookie(None)
-) -> bool:
+
+async def require_admin_auth(request: Request, admin_session: Optional[str] = Cookie(None)) -> bool:
     """FastAPI dependency that requires admin authentication.
 
     This dependency automatically checks authentication and redirects to login
@@ -215,30 +216,20 @@ async def require_admin_auth(
         HTTPException: 303 redirect to login if not authenticated
     """
     if not admin_session:
-        raise HTTPException(
-            status_code=303,
-            headers={"Location": "/admin/login"}
-        )
+        raise HTTPException(status_code=303, headers={"Location": "/admin/login"})
 
     try:
         is_valid = await verify_session_cookie(admin_session)
         if not is_valid:
-            raise HTTPException(
-                status_code=303,
-                headers={"Location": "/admin/login"}
-            )
+            raise HTTPException(status_code=303, headers={"Location": "/admin/login"})
         return True
     except MissingConfigError:
         logger.error("Authentication not configured properly")
-        raise HTTPException(
-            status_code=303,
-            headers={"Location": "/admin/login?error=config"}
-        )
+        raise HTTPException(status_code=303, headers={"Location": "/admin/login?error=config"})
     except Exception as e:
         logger.error(f"Error checking authentication: {e}")
         raise HTTPException(
-            status_code=303,
-            headers={"Location": "/admin/login?error=server_error"}
+            status_code=303, headers={"Location": "/admin/login?error=server_error"}
         )
 
 
@@ -272,7 +263,9 @@ def generate_csrf_token(session_cookie: str) -> str:
     return serializer.dumps(session_cookie, salt="csrf")
 
 
-def verify_csrf_token(csrf_token: str, session_cookie: str, max_age: int = CSRF_TOKEN_MAX_AGE) -> bool:
+def verify_csrf_token(
+    csrf_token: str, session_cookie: str, max_age: int = CSRF_TOKEN_MAX_AGE
+) -> bool:
     """Verify CSRF token matches session.
 
     Args:

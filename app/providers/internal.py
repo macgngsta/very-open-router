@@ -1,6 +1,7 @@
 """Internal OpenAI-compatible provider adapter."""
+
 from app.providers.openai import OpenAIAdapter
-from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
+from app.providers.registry import ConfigField, ProviderConfigSchema, register_provider
 
 
 @register_provider("internal")
@@ -34,7 +35,7 @@ class InternalAdapter(OpenAIAdapter):
                     description="Your internal API endpoint base URL",
                     required=True,
                     placeholder="https://your-api.example.com/v1",
-                    env_var_name="INTERNAL_BASE_URL"
+                    env_var_name="INTERNAL_BASE_URL",
                 ),
                 ConfigField(
                     name="api_key",
@@ -43,7 +44,7 @@ class InternalAdapter(OpenAIAdapter):
                     description="API key for authentication (optional)",
                     required=False,
                     env_var_name="INTERNAL_API_KEY",
-                    sensitive=True
-                )
-            ]
+                    sensitive=True,
+                ),
+            ],
         )

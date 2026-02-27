@@ -10,12 +10,13 @@ The actual routing logic is decomposed into separate modules:
 - classifier.py: Request complexity classification
 - scoring.py: Candidate scoring algorithms
 """
+
 import logging
 import time
-from typing import Dict, Any, Optional, AsyncGenerator
+from typing import Any, AsyncGenerator, Dict, Optional
 
-from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 from app.db import get_latest_states, get_request_log_queue
+from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
 from app.providers.base import ProviderAdapter
 from app.providers.factory import create_adapter as factory_create_adapter
 
@@ -30,7 +31,7 @@ async def create_adapter(
     provider_id: str,
     model_id: str,
     provider_config: Optional[Dict[str, Any]] = None,
-    config_manager=None
+    config_manager=None,
 ) -> ProviderAdapter:
     """
     Create a provider adapter instance.
@@ -63,8 +64,7 @@ async def create_adapter(
 
 
 async def execute_with_v02_routing(
-    request: CanonicalRequest,
-    config_manager=None
+    request: CanonicalRequest, config_manager=None
 ) -> CanonicalResponse:
     """
     Execute request using v0.2 routing modes (passthrough/failover/smart).
@@ -82,12 +82,13 @@ async def execute_with_v02_routing(
     Returns:
         CanonicalResponse
     """
-    from app.routing.modes import determine_routing_mode, RoutingMode
-    from app.routing.passthrough import route_passthrough
-    from app.routing.failover import route_failover
-    from app.routing.smart_routing import route_smart
-    from app.routing.executor import execute_passthrough, execute_failover, execute_smart
     import json
+
+    from app.routing.executor import execute_failover, execute_passthrough, execute_smart
+    from app.routing.failover import route_failover
+    from app.routing.modes import RoutingMode, determine_routing_mode
+    from app.routing.passthrough import route_passthrough
+    from app.routing.smart_routing import route_smart
 
     started_at = int(time.time() * 1000)
 
@@ -141,8 +142,14 @@ async def execute_with_v02_routing(
             classification_json = json.dumps(classification) if classification else None
 
             execution_result = await execute_smart(
-                scored_candidates, logical_model, tier, request,
-                config, settings_snapshot, health_states, classification
+                scored_candidates,
+                logical_model,
+                tier,
+                request,
+                config,
+                settings_snapshot,
+                health_states,
+                classification,
             )
 
         # Get response from result
@@ -161,44 +168,54 @@ async def execute_with_v02_routing(
                 model="unknown",
                 provider_id="unknown",
                 tier="unknown",
-                error=error_msg
+                error=error_msg,
             )
 
         # Set metadata on response
         if execution_result:
             response.provider_id = execution_result.final_provider_id or "unknown"
-            if hasattr(response, 'tier') and execution_result.logical_model:
+            if hasattr(response, "tier") and execution_result.logical_model:
                 response.tier = execution_result.logical_model
 
         # Log request with v0.2 fields
         ended_at = int(time.time() * 1000)
-        get_request_log_queue().enqueue({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": execution_result.final_provider_id if execution_result else None,
-            "routed_model_id": execution_result.final_model_id if execution_result else None,
-            "tier": execution_result.logical_model if execution_result else None,
-            "stream": request.stream,
-            "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
-            "completion_tokens_est": len(response.content) // 4 if response.content else 0,
-            "provider_prompt_tokens": response.usage.prompt_tokens if response.usage else None,
-            "provider_completion_tokens": response.usage.completion_tokens if response.usage else None,
-            "status": "error" if response.error else "success",
-            "error_type": "provider_error" if response.error else None,
-            "error_message": response.error,
-            # v0.2 fields
-            "routing_mode": routing_mode,
-            "logical_model": execution_result.logical_model if execution_result else None,
-            "final_provider_id": execution_result.final_provider_id if execution_result else None,
-            "final_provider_model_id": execution_result.final_model_id if execution_result else None,
-            "attempt_count": execution_result.attempt_count if execution_result else 0,
-            "attempts_json": execution_result.attempts_json if execution_result else None,
-            "classification_json": classification_json,
-            "api_key_id": request.api_key_id
-        })
+        get_request_log_queue().enqueue(
+            {
+                "request_id": request.request_id,
+                "started_at": started_at,
+                "ended_at": ended_at,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "routed_provider_id": execution_result.final_provider_id
+                if execution_result
+                else None,
+                "routed_model_id": execution_result.final_model_id if execution_result else None,
+                "tier": execution_result.logical_model if execution_result else None,
+                "stream": request.stream,
+                "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
+                "completion_tokens_est": len(response.content) // 4 if response.content else 0,
+                "provider_prompt_tokens": response.usage.prompt_tokens if response.usage else None,
+                "provider_completion_tokens": response.usage.completion_tokens
+                if response.usage
+                else None,
+                "status": "error" if response.error else "success",
+                "error_type": "provider_error" if response.error else None,
+                "error_message": response.error,
+                # v0.2 fields
+                "routing_mode": routing_mode,
+                "logical_model": execution_result.logical_model if execution_result else None,
+                "final_provider_id": execution_result.final_provider_id
+                if execution_result
+                else None,
+                "final_provider_model_id": execution_result.final_model_id
+                if execution_result
+                else None,
+                "attempt_count": execution_result.attempt_count if execution_result else 0,
+                "attempts_json": execution_result.attempts_json if execution_result else None,
+                "classification_json": classification_json,
+                "api_key_id": request.api_key_id,
+            }
+        )
 
         return response
 
@@ -207,18 +224,20 @@ async def execute_with_v02_routing(
 
         # Log failure
         ended_at = int(time.time() * 1000)
-        get_request_log_queue().enqueue({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "status": "error",
-            "error_type": "routing_error",
-            "error_message": str(e),
-            "routing_mode": "unknown",
-            "attempt_count": 0
-        })
+        get_request_log_queue().enqueue(
+            {
+                "request_id": request.request_id,
+                "started_at": started_at,
+                "ended_at": ended_at,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "status": "error",
+                "error_type": "routing_error",
+                "error_message": str(e),
+                "routing_mode": "unknown",
+                "attempt_count": 0,
+            }
+        )
 
         # Return error response
         return CanonicalResponse(
@@ -227,13 +246,12 @@ async def execute_with_v02_routing(
             model="unknown",
             provider_id="unknown",
             tier="unknown",
-            error=f"Routing failed: {str(e)}"
+            error=f"Routing failed: {str(e)}",
         )
 
 
 async def execute_stream_with_v02_routing(
-    request: CanonicalRequest,
-    config_manager=None
+    request: CanonicalRequest, config_manager=None
 ) -> AsyncGenerator[CanonicalStreamChunk, None]:
     """
     Execute streaming request using v0.2 routing modes (passthrough/failover/smart).
@@ -252,14 +270,17 @@ async def execute_stream_with_v02_routing(
     Yields:
         CanonicalStreamChunk
     """
-    from app.routing.modes import determine_routing_mode, RoutingMode
-    from app.routing.passthrough import route_passthrough
-    from app.routing.failover import route_failover
-    from app.routing.smart_routing import route_smart
-    from app.routing.executor import (
-        execute_passthrough_stream, execute_failover_stream, execute_smart_stream
-    )
     import json
+
+    from app.routing.executor import (
+        execute_failover_stream,
+        execute_passthrough_stream,
+        execute_smart_stream,
+    )
+    from app.routing.failover import route_failover
+    from app.routing.modes import RoutingMode, determine_routing_mode
+    from app.routing.passthrough import route_passthrough
+    from app.routing.smart_routing import route_smart
 
     started_at = int(time.time() * 1000)
 
@@ -308,8 +329,14 @@ async def execute_stream_with_v02_routing(
             classification_json = json.dumps(classification) if classification else None
 
             stream, execution_result = await execute_smart_stream(
-                scored_candidates, logical_model, tier, request,
-                config, settings_snapshot, health_states, classification
+                scored_candidates,
+                logical_model,
+                tier,
+                request,
+                config,
+                settings_snapshot,
+                health_states,
+                classification,
             )
 
         if not stream:
@@ -326,46 +353,56 @@ async def execute_stream_with_v02_routing(
 
         # Log request with v0.2 fields
         ended_at = int(time.time() * 1000)
-        get_request_log_queue().enqueue({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "routed_provider_id": execution_result.final_provider_id if execution_result else None,
-            "routed_model_id": execution_result.final_model_id if execution_result else None,
-            "tier": execution_result.logical_model if execution_result else None,
-            "stream": True,
-            "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
-            "completion_tokens_est": total_completion_tokens,
-            "status": "success",
-            # v0.2 fields
-            "routing_mode": routing_mode,
-            "logical_model": execution_result.logical_model if execution_result else None,
-            "final_provider_id": execution_result.final_provider_id if execution_result else None,
-            "final_provider_model_id": execution_result.final_model_id if execution_result else None,
-            "attempt_count": execution_result.attempt_count if execution_result else 0,
-            "attempts_json": execution_result.attempts_json if execution_result else None,
-            "classification_json": classification_json,
-            "api_key_id": request.api_key_id
-        })
+        get_request_log_queue().enqueue(
+            {
+                "request_id": request.request_id,
+                "started_at": started_at,
+                "ended_at": ended_at,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "routed_provider_id": execution_result.final_provider_id
+                if execution_result
+                else None,
+                "routed_model_id": execution_result.final_model_id if execution_result else None,
+                "tier": execution_result.logical_model if execution_result else None,
+                "stream": True,
+                "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
+                "completion_tokens_est": total_completion_tokens,
+                "status": "success",
+                # v0.2 fields
+                "routing_mode": routing_mode,
+                "logical_model": execution_result.logical_model if execution_result else None,
+                "final_provider_id": execution_result.final_provider_id
+                if execution_result
+                else None,
+                "final_provider_model_id": execution_result.final_model_id
+                if execution_result
+                else None,
+                "attempt_count": execution_result.attempt_count if execution_result else 0,
+                "attempts_json": execution_result.attempts_json if execution_result else None,
+                "classification_json": classification_json,
+                "api_key_id": request.api_key_id,
+            }
+        )
 
     except Exception as e:
         logger.error(f"v0.2 streaming routing failed: {e}", exc_info=True)
 
         # Log failure
         ended_at = int(time.time() * 1000)
-        get_request_log_queue().enqueue({
-            "request_id": request.request_id,
-            "started_at": started_at,
-            "ended_at": ended_at,
-            "ingress_protocol": request.ingress_protocol,
-            "requested_model": request.model,
-            "status": "error",
-            "error_type": "routing_error",
-            "error_message": str(e),
-            "routing_mode": "unknown",
-            "stream": True,
-            "attempt_count": 0
-        })
+        get_request_log_queue().enqueue(
+            {
+                "request_id": request.request_id,
+                "started_at": started_at,
+                "ended_at": ended_at,
+                "ingress_protocol": request.ingress_protocol,
+                "requested_model": request.model,
+                "status": "error",
+                "error_type": "routing_error",
+                "error_message": str(e),
+                "routing_mode": "unknown",
+                "stream": True,
+                "attempt_count": 0,
+            }
+        )
         raise

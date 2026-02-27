@@ -17,6 +17,7 @@ def test_app_main_imports():
     """
     try:
         import app.main
+
         assert app.main is not None
     except ImportError as e:
         pytest.fail(f"Failed to import app.main: {e}")
@@ -38,14 +39,16 @@ def test_provider_registry_populated():
     expected_providers = {"openai", "anthropic", "bedrock", "gemini", "ollama", "internal"}
     registered = set(provider_types)
 
-    assert expected_providers.issubset(registered), \
+    assert expected_providers.issubset(registered), (
         f"Missing providers: {expected_providers - registered}"
+    )
 
 
 def test_provider_factory_can_import():
     """Test that provider factory imports without errors."""
     try:
         from app.providers.factory import create_adapter
+
         assert create_adapter is not None
     except ImportError as e:
         pytest.fail(f"Failed to import provider factory: {e}")

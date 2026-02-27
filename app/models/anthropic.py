@@ -1,10 +1,13 @@
 """Anthropic API data models."""
-from typing import List, Dict, Any, Optional, Literal, Union
-from pydantic import BaseModel, Field
+
+from typing import Any, Dict, List, Literal, Optional, Union
+
+from pydantic import BaseModel
 
 
 class ContentBlock(BaseModel):
     """A content block in a message."""
+
     type: Literal["text", "tool_use", "tool_result"]
     text: Optional[str] = None
     id: Optional[str] = None
@@ -16,12 +19,14 @@ class ContentBlock(BaseModel):
 
 class Message(BaseModel):
     """A message in the conversation."""
+
     role: Literal["user", "assistant"]
     content: Union[str, List[ContentBlock]]
 
 
 class ToolDefinition(BaseModel):
     """Tool definition for Anthropic."""
+
     name: str
     description: str
     input_schema: Dict[str, Any]
@@ -29,6 +34,7 @@ class ToolDefinition(BaseModel):
 
 class MessageRequest(BaseModel):
     """Anthropic Messages API request."""
+
     model: str
     messages: List[Message]
     max_tokens: int
@@ -44,12 +50,14 @@ class MessageRequest(BaseModel):
 
 class Usage(BaseModel):
     """Token usage."""
+
     input_tokens: int
     output_tokens: int
 
 
 class MessageResponse(BaseModel):
     """Anthropic Messages API response."""
+
     id: str
     type: Literal["message"] = "message"
     role: Literal["assistant"] = "assistant"
@@ -62,17 +70,20 @@ class MessageResponse(BaseModel):
 
 class MessageStreamEventType(BaseModel):
     """Base for streaming events."""
+
     type: str
 
 
 class MessageStartEvent(BaseModel):
     """message_start event."""
+
     type: Literal["message_start"] = "message_start"
     message: MessageResponse
 
 
 class ContentBlockStartEvent(BaseModel):
     """content_block_start event."""
+
     type: Literal["content_block_start"] = "content_block_start"
     index: int
     content_block: ContentBlock
@@ -80,6 +91,7 @@ class ContentBlockStartEvent(BaseModel):
 
 class ContentBlockDeltaEvent(BaseModel):
     """content_block_delta event."""
+
     type: Literal["content_block_delta"] = "content_block_delta"
     index: int
     delta: Dict[str, Any]
@@ -87,12 +99,14 @@ class ContentBlockDeltaEvent(BaseModel):
 
 class ContentBlockStopEvent(BaseModel):
     """content_block_stop event."""
+
     type: Literal["content_block_stop"] = "content_block_stop"
     index: int
 
 
 class MessageDeltaEvent(BaseModel):
     """message_delta event."""
+
     type: Literal["message_delta"] = "message_delta"
     delta: Dict[str, Any]
     usage: Optional[Usage] = None
@@ -100,11 +114,13 @@ class MessageDeltaEvent(BaseModel):
 
 class MessageStopEvent(BaseModel):
     """message_stop event."""
+
     type: Literal["message_stop"] = "message_stop"
 
 
 class PingEvent(BaseModel):
     """ping event."""
+
     type: Literal["ping"] = "ping"
 
 
@@ -115,12 +131,13 @@ MessageStreamEvent = Union[
     ContentBlockStopEvent,
     MessageDeltaEvent,
     MessageStopEvent,
-    PingEvent
+    PingEvent,
 ]
 
 
 class CountTokensRequest(BaseModel):
     """Request for token counting."""
+
     model: str
     messages: List[Message]
     system: Optional[Union[str, List[Dict[str, Any]]]] = None
@@ -129,11 +146,13 @@ class CountTokensRequest(BaseModel):
 
 class CountTokensResponse(BaseModel):
     """Response for token counting."""
+
     input_tokens: int
 
 
 class ModelInfo(BaseModel):
     """Model information."""
+
     type: Literal["model"] = "model"
     id: str
     display_name: str
@@ -142,6 +161,7 @@ class ModelInfo(BaseModel):
 
 class ModelListResponse(BaseModel):
     """List of models."""
+
     data: List[ModelInfo]
     has_more: bool
     first_id: Optional[str] = None

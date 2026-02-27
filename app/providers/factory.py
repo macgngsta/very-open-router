@@ -4,20 +4,18 @@ This module replaces the hardcoded if/elif chain in router.py with
 dynamic adapter creation based on the provider registry.
 """
 
-import os
 import logging
-from typing import Dict, Any, Optional
+import os
+from typing import Any, Dict, Optional
 
-from app.providers.registry import get_provider_class, get_provider_schema
 from app.config import settings
+from app.providers.registry import get_provider_class, get_provider_schema
 
 logger = logging.getLogger(__name__)
 
 
 async def create_adapter(
-    provider_id: str,
-    model_id: str,
-    provider_config: Optional[Dict[str, Any]] = None
+    provider_id: str, model_id: str, provider_config: Optional[Dict[str, Any]] = None
 ):
     """Create a provider adapter instance using the registry.
 
@@ -46,7 +44,7 @@ async def create_adapter(
     # Extract provider type
     provider_type = provider_config.get("provider_type")
     if not provider_type:
-        raise ValueError(f"provider_config must include 'provider_type' field")
+        raise ValueError("provider_config must include 'provider_type' field")
 
     # Check if provider is enabled via environment variable
     env_enable_var = f"{provider_type.upper()}_ENABLED"
@@ -73,33 +71,23 @@ async def create_adapter(
 
     # Instantiate adapter
     try:
-        adapter = provider_class(
-            provider_id=provider_id,
-            model_id=model_id,
-            **kwargs
-        )
+        adapter = provider_class(provider_id=provider_id, model_id=model_id, **kwargs)
         logger.debug(f"Created {provider_type} adapter: {provider_id} / {model_id}")
 
         # Initialize adapter with pooled HTTP client
         # Determine client type based on provider
-        client_type = 'ollama' if provider_type == 'ollama' else 'default'
+        client_type = "ollama" if provider_type == "ollama" else "default"
 
         await adapter.initialize(client_type=client_type)
 
         logger.info(f"Initialized {provider_type} adapter with {client_type} client pool")
         return adapter
     except Exception as e:
-        logger.error(
-            f"Failed to instantiate {provider_type} adapter: {e}",
-            exc_info=True
-        )
+        logger.error(f"Failed to instantiate {provider_type} adapter: {e}", exc_info=True)
         raise RuntimeError(f"Failed to create adapter for '{provider_type}': {e}")
 
 
-def _build_adapter_kwargs(
-    provider_type: str,
-    provider_config: Dict[str, Any]
-) -> Dict[str, Any]:
+def _build_adapter_kwargs(provider_type: str, provider_config: Dict[str, Any]) -> Dict[str, Any]:
     """Build adapter constructor kwargs from config schema.
 
     For each field in the provider's config schema:
@@ -200,4 +188,5 @@ def _is_provider_enabled(env_var: str) -> bool:
 def _get_available_types() -> list:
     """Get list of available provider types for error messages."""
     from app.providers.registry import get_all_provider_types
+
     return get_all_provider_types()

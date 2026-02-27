@@ -1,9 +1,10 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-import asyncio
-from unittest.mock import MagicMock, patch, AsyncMock
-from app.models.canonical import CanonicalRequest, CanonicalMessage, CanonicalStreamChunk
+
+from app.models.canonical import CanonicalMessage, CanonicalRequest, CanonicalStreamChunk
 from app.routing.router import execute_stream_with_v02_routing
-from app.routing.modes import RoutingMode
+
 
 @pytest.fixture
 def mock_settings():
@@ -18,8 +19,9 @@ def mock_settings():
         "routing.failover.max_attempts": 3,
         "routing.failover.retryable_status_codes": [429, 500],
         "routing.passthrough.provider_by_ingress": {"openai_chat": "openai-test"},
-        "routing.passthrough.model_map.by_ingress": {"openai_chat": {}}
+        "routing.passthrough.model_map.by_ingress": {"openai_chat": {}},
     }
+
 
 @pytest.fixture
 def mock_cm(mock_config_snapshot, mock_settings):
@@ -29,12 +31,14 @@ def mock_cm(mock_config_snapshot, mock_settings):
     cm.get_snapshot.return_value = mock_config_snapshot
     return cm
 
+
 @pytest.fixture
 def mock_log_queue():
     """Create a mock request log queue."""
     queue = MagicMock()
     queue.enqueue = MagicMock()
     return queue
+
 
 @pytest.mark.asyncio
 async def test_execute_stream_smart_routing(test_db, mock_cm, mock_log_queue):
@@ -44,7 +48,7 @@ async def test_execute_stream_smart_routing(test_db, mock_cm, mock_log_queue):
         messages=[CanonicalMessage(role="user", content="Hello")],
         model="mid",
         stream=True,
-        ingress_protocol="openai_chat"
+        ingress_protocol="openai_chat",
     )
 
     mock_chunk = CanonicalStreamChunk(request_id=request.request_id, delta="Hello world")
@@ -56,9 +60,13 @@ async def test_execute_stream_smart_routing(test_db, mock_cm, mock_log_queue):
     mock_adapter.model_id = "gpt-4o-mini"
     mock_adapter.execute_stream = mock_stream
 
-    with patch("app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter):
+    with patch(
+        "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+    ):
         with patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue):
-            with patch("app.routing.router.get_latest_states", new_callable=AsyncMock) as mock_health:
+            with patch(
+                "app.routing.router.get_latest_states", new_callable=AsyncMock
+            ) as mock_health:
                 mock_health.return_value = {}
 
                 chunks = []
@@ -71,6 +79,7 @@ async def test_execute_stream_smart_routing(test_db, mock_cm, mock_log_queue):
                 log_data = mock_log_queue.enqueue.call_args[0][0]
                 assert log_data["routing_mode"] == "smart"
 
+
 @pytest.mark.asyncio
 async def test_execute_stream_failover_routing(test_db, mock_cm, mock_log_queue):
     """Test that failover routing works for streaming requests."""
@@ -80,7 +89,7 @@ async def test_execute_stream_failover_routing(test_db, mock_cm, mock_log_queue)
         model="high",
         stream=True,
         ingress_protocol="openai_chat",
-        forced_mode="failover"
+        forced_mode="failover",
     )
 
     mock_chunk = CanonicalStreamChunk(request_id=request.request_id, delta="Failover success")
@@ -92,9 +101,13 @@ async def test_execute_stream_failover_routing(test_db, mock_cm, mock_log_queue)
     mock_adapter.model_id = "gpt-4-turbo"
     mock_adapter.execute_stream = mock_stream
 
-    with patch("app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter):
+    with patch(
+        "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+    ):
         with patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue):
-            with patch("app.routing.router.get_latest_states", new_callable=AsyncMock) as mock_health:
+            with patch(
+                "app.routing.router.get_latest_states", new_callable=AsyncMock
+            ) as mock_health:
                 mock_health.return_value = {}
 
                 chunks = []
@@ -106,6 +119,7 @@ async def test_execute_stream_failover_routing(test_db, mock_cm, mock_log_queue)
                 log_data = mock_log_queue.enqueue.call_args[0][0]
                 assert log_data["routing_mode"] == "failover"
 
+
 @pytest.mark.asyncio
 async def test_execute_stream_passthrough_routing(test_db, mock_cm, mock_log_queue):
     """Test that passthrough routing works for streaming requests."""
@@ -115,7 +129,7 @@ async def test_execute_stream_passthrough_routing(test_db, mock_cm, mock_log_que
         model="gpt-4o",
         stream=True,
         ingress_protocol="openai_chat",
-        forced_mode="passthrough"
+        forced_mode="passthrough",
     )
 
     mock_chunk = CanonicalStreamChunk(request_id=request.request_id, delta="Passthrough success")
@@ -127,9 +141,13 @@ async def test_execute_stream_passthrough_routing(test_db, mock_cm, mock_log_que
     mock_adapter.model_id = "gpt-4o"
     mock_adapter.execute_stream = mock_stream
 
-    with patch("app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter):
+    with patch(
+        "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+    ):
         with patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue):
-            with patch("app.routing.router.get_latest_states", new_callable=AsyncMock) as mock_health:
+            with patch(
+                "app.routing.router.get_latest_states", new_callable=AsyncMock
+            ) as mock_health:
                 mock_health.return_value = {}
 
                 chunks = []

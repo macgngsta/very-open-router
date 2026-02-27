@@ -15,12 +15,11 @@ This script tests:
 import asyncio
 import json
 import os
-import requests
 import sys
-import time
-from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List
+
+import requests
 
 # Configuration
 BASE_URL = "http://localhost:8080"
@@ -30,50 +29,58 @@ TEST_TIMEOUT = 30  # seconds per test
 TEST_API_KEY = None
 env_test_path = Path(".env.test")
 if env_test_path.exists():
-    for line in env_test_path.read_text().split('\n'):
-        if line.startswith('TEST_API_KEY='):
-            TEST_API_KEY = line.split('=', 1)[1].strip()
+    for line in env_test_path.read_text().split("\n"):
+        if line.startswith("TEST_API_KEY="):
+            TEST_API_KEY = line.split("=", 1)[1].strip()
             break
 
 if not TEST_API_KEY:
-    TEST_API_KEY = os.getenv('TEST_API_KEY')
+    TEST_API_KEY = os.getenv("TEST_API_KEY")
 
 # Default headers with API key
 DEFAULT_HEADERS = {}
 if TEST_API_KEY:
-    DEFAULT_HEADERS['Authorization'] = f'Bearer {TEST_API_KEY}'
+    DEFAULT_HEADERS["Authorization"] = f"Bearer {TEST_API_KEY}"
+
 
 class Colors:
     """ANSI color codes"""
-    GREEN = '\033[92m'
-    RED = '\033[91m'
-    YELLOW = '\033[93m'
-    BLUE = '\033[94m'
-    CYAN = '\033[96m'
-    RESET = '\033[0m'
-    BOLD = '\033[1m'
+
+    GREEN = "\033[92m"
+    RED = "\033[91m"
+    YELLOW = "\033[93m"
+    BLUE = "\033[94m"
+    CYAN = "\033[96m"
+    RESET = "\033[0m"
+    BOLD = "\033[1m"
+
 
 def print_header(text: str):
     """Print a colored header"""
-    print(f"\n{Colors.BOLD}{Colors.CYAN}{'='*80}{Colors.RESET}")
+    print(f"\n{Colors.BOLD}{Colors.CYAN}{'=' * 80}{Colors.RESET}")
     print(f"{Colors.BOLD}{Colors.CYAN}{text}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.CYAN}{'='*80}{Colors.RESET}\n")
+    print(f"{Colors.BOLD}{Colors.CYAN}{'=' * 80}{Colors.RESET}\n")
+
 
 def print_test(text: str):
     """Print a test name"""
     print(f"{Colors.BOLD}{Colors.BLUE}[TEST] {text}{Colors.RESET}")
 
+
 def print_success(text: str):
     """Print success message"""
     print(f"{Colors.GREEN}✓ {text}{Colors.RESET}")
+
 
 def print_error(text: str):
     """Print error message"""
     print(f"{Colors.RED}✗ {text}{Colors.RESET}")
 
+
 def print_warning(text: str):
     """Print warning message"""
     print(f"{Colors.YELLOW}⚠ {text}{Colors.RESET}")
+
 
 def print_info(text: str):
     """Print info message"""
@@ -82,6 +89,7 @@ def print_info(text: str):
 
 class TestResults:
     """Track test results"""
+
     def __init__(self):
         self.passed = 0
         self.failed = 0
@@ -121,6 +129,7 @@ class TestResults:
             print_error(f"{self.failed} test(s) failed")
         print()
 
+
 results = TestResults()
 
 
@@ -149,14 +158,14 @@ def test_provider_health() -> Dict[str, bool]:
             states = response.json()
             provider_status = {}
             for provider_id, state in states.items():
-                status = "✓ Healthy" if state.get('ok') else "✗ Unhealthy"
-                latency = state.get('latency_ms')
-                color = Colors.GREEN if state.get('ok') else Colors.RED
+                status = "✓ Healthy" if state.get("ok") else "✗ Unhealthy"
+                latency = state.get("latency_ms")
+                color = Colors.GREEN if state.get("ok") else Colors.RED
                 latency_str = f"({latency:.0f}ms)" if latency is not None else "(N/A)"
                 print(f"  {color}{provider_id:15} {status:12} {latency_str}{Colors.RESET}")
-                if state.get('error_message'):
+                if state.get("error_message"):
                     print_info(f"    Error: {state['error_message']}")
-                provider_status[provider_id] = state.get('ok', False)
+                provider_status[provider_id] = state.get("ok", False)
             return provider_status
         else:
             print_error(f"Health check returned status {response.status_code}")
@@ -178,15 +187,15 @@ def test_openai_completion(model: str, provider_name: str) -> bool:
             json={
                 "model": model,
                 "messages": [{"role": "user", "content": "Say 'test successful' and nothing else"}],
-                "max_tokens": 20
+                "max_tokens": 20,
             },
-            timeout=TEST_TIMEOUT
+            timeout=TEST_TIMEOUT,
         )
 
         if response.status_code == 200:
             data = response.json()
-            content = data.get('choices', [{}])[0].get('message', {}).get('content', '')
-            used_model = data.get('model', 'unknown')
+            content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            used_model = data.get("model", "unknown")
 
             print_info(f"Response: {content[:100]}")
             print_info(f"Model: {used_model}")
@@ -215,30 +224,30 @@ def test_openai_streaming(model: str, provider_name: str) -> bool:
                 "model": model,
                 "messages": [{"role": "user", "content": "Count to 3"}],
                 "max_tokens": 30,
-                "stream": True
+                "stream": True,
             },
             stream=True,
-            timeout=TEST_TIMEOUT
+            timeout=TEST_TIMEOUT,
         )
 
         if response.status_code == 200:
             chunks = []
             for line in response.iter_lines():
                 if line:
-                    line_str = line.decode('utf-8')
-                    if line_str.startswith('data: '):
+                    line_str = line.decode("utf-8")
+                    if line_str.startswith("data: "):
                         data_str = line_str[6:]
-                        if data_str.strip() != '[DONE]':
+                        if data_str.strip() != "[DONE]":
                             try:
                                 chunk_data = json.loads(data_str)
-                                delta = chunk_data.get('choices', [{}])[0].get('delta', {})
-                                content = delta.get('content', '')
+                                delta = chunk_data.get("choices", [{}])[0].get("delta", {})
+                                content = delta.get("content", "")
                                 if content:
                                     chunks.append(content)
                             except json.JSONDecodeError:
                                 pass
 
-            full_response = ''.join(chunks)
+            full_response = "".join(chunks)
             print_info(f"Streamed: {full_response[:100]}")
             print_success(f"Received {len(chunks)} chunks")
             return True
@@ -255,10 +264,7 @@ def test_anthropic_completion(model: str, provider_name: str) -> bool:
     """Test Anthropic format message"""
     print_test(f"Anthropic Format: {provider_name} ({model})")
     try:
-        headers = {
-            "Content-Type": "application/json",
-            "anthropic-version": "2023-06-01"
-        }
+        headers = {"Content-Type": "application/json", "anthropic-version": "2023-06-01"}
         headers.update(DEFAULT_HEADERS)
         response = requests.post(
             f"{BASE_URL}/v1/messages",
@@ -266,15 +272,15 @@ def test_anthropic_completion(model: str, provider_name: str) -> bool:
             json={
                 "model": model,
                 "max_tokens": 20,
-                "messages": [{"role": "user", "content": "Say 'test successful' and nothing else"}]
+                "messages": [{"role": "user", "content": "Say 'test successful' and nothing else"}],
             },
-            timeout=TEST_TIMEOUT
+            timeout=TEST_TIMEOUT,
         )
 
         if response.status_code == 200:
             data = response.json()
-            content = data.get('content', [{}])[0].get('text', '')
-            used_model = data.get('model', 'unknown')
+            content = data.get("content", [{}])[0].get("text", "")
+            used_model = data.get("model", "unknown")
 
             print_info(f"Response: {content[:100]}")
             print_info(f"Model: {used_model}")
@@ -302,14 +308,14 @@ def test_tier_routing(tier: str, expected_size: str) -> bool:
             json={
                 "model": tier,  # Explicit tier
                 "messages": [{"role": "user", "content": "Hi"}],
-                "max_tokens": 10
+                "max_tokens": 10,
             },
-            timeout=TEST_TIMEOUT
+            timeout=TEST_TIMEOUT,
         )
 
         if response.status_code == 200:
             data = response.json()
-            model = data.get('model', 'unknown')
+            model = data.get("model", "unknown")
             print_info(f"Routed to: {model}")
             print_success("Tier routing successful")
             return True
@@ -336,16 +342,16 @@ def test_auto_classification() -> bool:
             json={
                 "model": "auto",
                 "messages": [{"role": "user", "content": "Say hi"}],
-                "max_tokens": 10
+                "max_tokens": 10,
             },
-            timeout=TEST_TIMEOUT
+            timeout=TEST_TIMEOUT,
         )
 
         if response1.status_code == 200:
-            simple_model = response1.json().get('model', 'unknown')
+            simple_model = response1.json().get("model", "unknown")
             print_info(f"Simple request → {simple_model}")
         else:
-            print_error(f"Simple request failed")
+            print_error("Simple request failed")
             return False
 
         # Complex request (should route to high tier)
@@ -358,18 +364,18 @@ def test_auto_classification() -> bool:
             json={
                 "model": "auto",
                 "messages": [{"role": "user", "content": complex_prompt}],
-                "max_tokens": 50
+                "max_tokens": 50,
             },
-            timeout=TEST_TIMEOUT
+            timeout=TEST_TIMEOUT,
         )
 
         if response2.status_code == 200:
-            complex_model = response2.json().get('model', 'unknown')
+            complex_model = response2.json().get("model", "unknown")
             print_info(f"Complex request → {complex_model}")
             print_success("Classification working")
             return True
         else:
-            print_error(f"Complex request failed")
+            print_error("Complex request failed")
             return False
 
     except Exception as e:
@@ -382,8 +388,9 @@ async def check_request_logs(limit: int = 10):
     print_test(f"Request Logs (last {limit})")
 
     try:
-        import aiosqlite
         from pathlib import Path
+
+        import aiosqlite
 
         db_path = Path("./data/router.sqlite")
         if not db_path.exists():
@@ -393,21 +400,26 @@ async def check_request_logs(limit: int = 10):
         async with aiosqlite.connect(str(db_path)) as db:
             db.row_factory = aiosqlite.Row
 
-            async with db.execute('''
+            async with db.execute(
+                """
                 SELECT request_id, requested_model,
                        routing_mode, final_provider_id, final_provider_model_id,
                        status, attempt_count
                 FROM request_log
                 ORDER BY started_at DESC
                 LIMIT ?
-            ''', (limit,)) as cursor:
+            """,
+                (limit,),
+            ) as cursor:
                 count = 0
                 async for row in cursor:
                     count += 1
                     status_icon = "✓" if row["status"] == "success" else "✗"
-                    print(f"  {status_icon} {row['requested_model']:10} → "
-                          f"{row['final_provider_id']}/{row['final_provider_model_id']} "
-                          f"({row['routing_mode']}, {row['attempt_count']} attempts)")
+                    print(
+                        f"  {status_icon} {row['requested_model']:10} → "
+                        f"{row['final_provider_id']}/{row['final_provider_model_id']} "
+                        f"({row['routing_mode']}, {row['attempt_count']} attempts)"
+                    )
 
                 if count > 0:
                     print_success(f"Found {count} recent requests")
@@ -422,7 +434,7 @@ def main():
     """Run all tests"""
     print_header("Very Open Router - Comprehensive E2E Test Suite")
     print(f"Testing against: {BASE_URL}")
-    print(f"Providers: Gemini, Codex (OpenAI), Claude (Bedrock), Ollama")
+    print("Providers: Gemini, Codex (OpenAI), Claude (Bedrock), Ollama")
 
     if not TEST_API_KEY:
         print_warning("No TEST_API_KEY found!")
@@ -454,7 +466,7 @@ def main():
     print_header("Phase 3: OpenAI Format (Non-Streaming)")
 
     # Test each provider if healthy
-    if provider_status.get('gemini', False):
+    if provider_status.get("gemini", False):
         if test_openai_completion("gemini-1.5-flash", "Gemini"):
             results.add_pass()
         else:
@@ -463,7 +475,7 @@ def main():
         print_warning("Gemini provider unhealthy - skipping")
         results.add_skip()
 
-    if provider_status.get('openai', False):
+    if provider_status.get("openai", False):
         if test_openai_completion("gpt-4o-mini", "Codex/OpenAI"):
             results.add_pass()
         else:
@@ -472,7 +484,7 @@ def main():
         print_warning("OpenAI provider unhealthy - skipping")
         results.add_skip()
 
-    if provider_status.get('bedrock', False):
+    if provider_status.get("bedrock", False):
         if test_openai_completion("claude-3-5-sonnet-20241022", "Claude via Bedrock"):
             results.add_pass()
         else:
@@ -481,7 +493,7 @@ def main():
         print_warning("Bedrock provider unhealthy - skipping")
         results.add_skip()
 
-    if provider_status.get('ollama', False):
+    if provider_status.get("ollama", False):
         if test_openai_completion("qwen3:0.6b", "Ollama"):
             results.add_pass()
         else:
@@ -493,7 +505,7 @@ def main():
     # Test 4: Streaming Tests
     print_header("Phase 4: Streaming Tests")
 
-    if provider_status.get('gemini', False):
+    if provider_status.get("gemini", False):
         if test_openai_streaming("gemini-1.5-flash", "Gemini"):
             results.add_pass()
         else:
@@ -501,7 +513,7 @@ def main():
     else:
         results.add_skip()
 
-    if provider_status.get('ollama', False):
+    if provider_status.get("ollama", False):
         if test_openai_streaming("qwen3:0.6b", "Ollama"):
             results.add_pass()
         else:
@@ -509,7 +521,7 @@ def main():
     else:
         results.add_skip()
 
-    if provider_status.get('bedrock', False):
+    if provider_status.get("bedrock", False):
         if test_openai_streaming("claude-3-5-sonnet-20241022", "Bedrock"):
             results.add_pass()
         else:
@@ -520,7 +532,7 @@ def main():
     # Test 5: Anthropic Format
     print_header("Phase 5: Anthropic Format")
 
-    if provider_status.get('bedrock', False):
+    if provider_status.get("bedrock", False):
         if test_anthropic_completion("claude-3-5-sonnet-20241022", "Bedrock"):
             results.add_pass()
         else:
