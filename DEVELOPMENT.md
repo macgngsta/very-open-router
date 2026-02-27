@@ -230,7 +230,7 @@ mise run dev
 
 **That's it!** No other files need modification.
 
-See [EXAMPLE_NEW_PROVIDER.md](EXAMPLE_NEW_PROVIDER.md) for a complete example.
+See [docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md) for a complete example.
 
 ## Database Management
 
@@ -365,6 +365,6 @@ TEST_API_KEY=test-...  # Created via scripts/create_test_api_key.py
 
 ## Next Steps
 
-- Read [PLUGIN_ARCHITECTURE.md](PLUGIN_ARCHITECTURE.md) for architecture details
-- See [EXAMPLE_NEW_PROVIDER.md](EXAMPLE_NEW_PROVIDER.md) for adding providers
+- Read [docs/PLUGIN_ARCHITECTURE.md](docs/PLUGIN_ARCHITECTURE.md) for architecture details
+- See [docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md) for adding providers
 - Check [README.md](README.md) for API usage examples

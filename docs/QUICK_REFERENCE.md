@@ -202,10 +202,10 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 
 **Main Documentation:**
 - **QUICK_REFERENCE.md** (this) - One-page overview
-- **[README.md](README.md)** - Project overview and quick start
+- **[README.md](../README.md)** - Project overview and quick start
 - **[GETTING_STARTED.md](GETTING_STARTED.md)** - Complete setup guide (10 min)
-- **[CHANGELOG.md](CHANGELOG.md)** - Version history and release notes
-- **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** - Complete system architecture (11 sections)
+- **[CHANGELOG.md](../CHANGELOG.md)** - Version history and release notes
+- **[ARCHITECTURE.md](ARCHITECTURE.md)** - Complete system architecture
 
 **Admin Console:**
 - **[docs/admin/README.md](docs/admin/README.md)** - Admin docs index

@@ -450,13 +450,11 @@ All API endpoints require authentication (session cookie).
 ## Next Steps
 
 - **Quick Reference**: [QUICK_REFERENCE.md](QUICK_REFERENCE.md) - One-page cheat sheet
-- **Admin Console Guide**: [docs/admin/CONSOLE_GUIDE.md](docs/admin/CONSOLE_GUIDE.md) - Detailed admin documentation
-- **Admin Templates**: [docs/admin/TEMPLATES.md](docs/admin/TEMPLATES.md) - Template reference
-- **Testing Guide**: [docs/TESTING.md](docs/TESTING.md) - How to test the system
-- **Operations**: [docs/OPERATIONS.md](docs/OPERATIONS.md) - Production deployment guide
-- **Troubleshooting**: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) - Common issues and solutions
-- **Knowledge Base**: [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md) - Complete system reference
-- **Implementation Details**: [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md) - v0.1 implementation summary
+- **Admin Console Guide**: [admin/CONSOLE_GUIDE.md](admin/CONSOLE_GUIDE.md) - Detailed admin documentation
+- **Testing Guide**: [TESTING.md](TESTING.md) - How to test the system
+- **Operations**: [OPERATIONS.md](OPERATIONS.md) - Production deployment guide
+- **Troubleshooting**: [TROUBLESHOOTING.md](TROUBLESHOOTING.md) - Common issues and solutions
+- **Architecture**: [ARCHITECTURE.md](ARCHITECTURE.md) - Complete system reference
 
 ---
 
@@ -464,9 +462,9 @@ All API endpoints require authentication (session cookie).
 
 For issues or questions:
 - Check troubleshooting section above
-- See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for comprehensive troubleshooting
+- See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) for comprehensive troubleshooting
 - Review log files for error details
-- Consult [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md) for complete reference
+- Consult [ARCHITECTURE.md](ARCHITECTURE.md) for complete reference
 
 ---
 
