@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     # Database
     database_path: str = "./data/router.sqlite"
-    metrics_database_path: str = "./data/metrics.sqlite"
+    metrics_database_path: Optional[str] = None  # If None, use database_path
 
     # Health check settings
     health_check_interval: float = 5.0  # Check every 5 seconds (was 1.0)
