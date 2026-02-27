@@ -357,19 +357,48 @@ async def routing_config(
     # Build config object for template (defined outside try block)
     class ConfigObject:
         def __init__(self, data_dict):
-            self._data = data_dict
+            self._data = data_dict or {}
 
         def __getattr__(self, name):
+            # If name starts with _, it's likely a private attribute or Jinja2 check
+            if name.startswith('_'):
+                raise AttributeError(name)
             value = self._data.get(name, {})
             if isinstance(value, dict):
                 return ConfigObject(value)
             return value
+
+        def __getitem__(self, name):
+            if name not in self._data:
+                raise KeyError(name)
+            value = self._data[name]
+            if isinstance(value, dict):
+                return ConfigObject(value)
+            return value
+
+        def __iter__(self):
+            return iter(self._data)
+
+        def __len__(self):
+            return len(self._data)
 
         def get(self, name, default=None):
             value = self._data.get(name, default)
             if isinstance(value, dict):
                 return ConfigObject(value)
             return value
+
+        def __str__(self):
+            # If the object itself is stringified (e.g. {{ config.missing }}),
+            # return empty string if it's an empty container
+            return "" if not self._data else str(self._data)
+
+        def __bool__(self):
+            return bool(self._data)
+
+        def __call__(self, *args, **kwargs):
+            # Prevent 'ConfigObject' object is not callable error
+            return ""
 
     try:
         # Get config snapshot from injected services
@@ -800,6 +829,7 @@ async def health_history(
     request: Request,
     admin_session: Optional[str] = Cookie(None),
     provider_id: Optional[str] = None,
+    window_ms: int = 3600000,
     limit: int = 100,
     page: int = 1,
     page_size: int = 50,
@@ -808,6 +838,7 @@ async def health_history(
 
     Query parameters:
         provider_id: Filter to specific provider (optional)
+        window_ms: Time window in milliseconds (default: 3600000 = 1 hour)
         limit: Maximum number of health checks to display (default: 100, for backward compat)
         page: Page number (default: 1)
         page_size: Records per page (default: 50)
@@ -821,11 +852,11 @@ async def health_history(
         providers = await get_providers()
 
         # Fetch health history if provider selected
-        health_data = None
+        health_checks = None
         total_count = 0
         total_pages = 0
         if provider_id:
-            health_data, total_count = await get_health_history(
+            health_checks, total_count = await get_health_history(
                 provider_id,
                 limit=limit,
                 page=page,
@@ -838,13 +869,85 @@ async def health_history(
 
         template_name = "health_content.html" if is_htmx else "health.html"
 
+        # Compute window label for display
+        window_labels = {
+            3600000: "Last Hour",
+            21600000: "Last 6 Hours",
+            86400000: "Last 24 Hours",
+            604800000: "Last 7 Days",
+        }
+        window_label = window_labels.get(window_ms, f"Last {window_ms // 3600000}h")
+
+        # Get current health for selected provider
+        from app.db import get_latest_states
+        latest_states = await get_latest_states()
+        current_health = None
+        stats = {
+            "total_checks": 0,
+            "successful_checks": 0,
+            "failed_checks": 0,
+            "uptime_percentage": 0,
+            "avg_latency_ms": 0,
+            "p95_latency_ms": 0,
+        }
+        health_timeline = ""
+
+        if provider_id and latest_states and provider_id in latest_states:
+            state = latest_states[provider_id]
+
+            # Calculate stats from health_checks
+            uptime_pct = 0
+            avg_latency = 0
+            if health_checks:
+                success_count = sum(1 for check in health_checks if check["ok"])
+                fail_count = len(health_checks) - success_count
+                uptime_pct = round((success_count / len(health_checks)) * 100, 1)
+                latencies = [c["latency_ms"] for c in health_checks if c["latency_ms"] is not None]
+                avg_latency = round(sum(latencies) / len(latencies), 1) if latencies else 0
+                # P95 latency
+                p95_latency = 0
+                if latencies:
+                    sorted_lat = sorted(latencies)
+                    p95_idx = int(len(sorted_lat) * 0.95)
+                    p95_latency = round(sorted_lat[min(p95_idx, len(sorted_lat) - 1)], 1)
+
+                stats = {
+                    "total_checks": total_count,
+                    "successful_checks": success_count,
+                    "failed_checks": fail_count,
+                    "uptime_percentage": uptime_pct,
+                    "avg_latency_ms": avg_latency,
+                    "p95_latency_ms": p95_latency,
+                }
+
+                # Generate simple ASCII timeline (last N checks)
+                timeline_checks = health_checks[:60]  # Last 60 checks
+                health_timeline = "".join(
+                    "\u2713" if c["ok"] else "\u2717" for c in reversed(timeline_checks)
+                )
+
+            current_health = {
+                "status": "ok" if state["ok"] else "error",
+                "label": "Healthy" if state["ok"] else "Unhealthy",
+                "latency_ms": state["latency_ms"],
+                "last_check": state["checked_at"],
+                "last_error": state["error_message"],
+                "uptime_percentage": uptime_pct,
+                "avg_response_ms": avg_latency,
+            }
+
         return templates.TemplateResponse(
             template_name,
             {
                 "request": request,
                 "providers": providers,
                 "selected_provider": provider_id,
-                "health_data": health_data,
+                "health_checks": health_checks,
+                "current_health": current_health,
+                "stats": stats,
+                "window_ms": window_ms,
+                "window_label": window_label,
+                "health_timeline": health_timeline,
                 "limit": limit,
                 "page": page,
                 "page_size": page_size,

@@ -61,6 +61,7 @@ services:
       - ./.env:/app/.env
     environment:
       - DATABASE_PATH=/data/router.sqlite
+      - METRICS_DATABASE_PATH=/data/metrics.sqlite
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
@@ -288,6 +289,7 @@ ROUTER_COOKIE_SECRET=<generate-secure-secret-64-chars>
 
 # === Database ===
 DATABASE_PATH=/data/router.sqlite
+METRICS_DATABASE_PATH=/data/metrics.sqlite  # Optional: Separate DB for logs/metrics
 
 # === Provider Credentials ===
 # OpenAI
@@ -336,7 +338,9 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 
 ### Secret Management Best Practices
 
-1. **Never commit `.env` to version control**
+1. **Automatic Detection**: On first startup, Very Open Router scans for common environment variables (e.g., `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`). If found, corresponding providers are automatically created and enabled in the database.
+
+2. **Never commit `.env` to version control**
    ```bash
    echo ".env" >> .gitignore
    ```

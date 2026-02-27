@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from threading import RLock
 import aiosqlite
 from pydantic import BaseModel
+from app.db import get_db_connection
 
 
 logger = logging.getLogger(__name__)
@@ -156,11 +157,15 @@ class ConfigManager:
         self._watch_task: Optional[asyncio.Task] = None
         self._stop_watch = False
 
-        # Track last known update times for change detection
+        # Track last known update times and row counts for change detection
         self._last_settings_update: int = 0
         self._last_providers_update: int = 0
         self._last_models_update: int = 0
         self._last_logical_models_update: int = 0
+        self._last_settings_count: int = 0
+        self._last_providers_count: int = 0
+        self._last_models_count: int = 0
+        self._last_logical_models_count: int = 0
 
     async def load_config(self) -> ConfigSnapshot:
         """Load configuration from database and create a new snapshot.
@@ -175,7 +180,7 @@ class ConfigManager:
         Raises:
             aiosqlite.Error: If database operations fail
         """
-        async with aiosqlite.connect(self.db_path) as db:
+        async with get_db_connection(self.db_path) as db:
             db.row_factory = aiosqlite.Row
 
             # Load app settings
@@ -189,6 +194,12 @@ class ConfigManager:
 
             # Load model candidates and build registry
             model_registry = await self._load_model_registry(db)
+
+        # Update row counts for deletion detection
+        self._last_settings_count = len(settings)
+        self._last_providers_count = len(providers)
+        self._last_logical_models_count = len(logical_models)
+        self._last_models_count = sum(len(m) for m in model_registry.values())
 
         # Create new snapshot with incremented version
         with self._lock:
@@ -372,38 +383,55 @@ class ConfigManager:
         """Check if any configuration has changed in the database.
 
         This method queries the database for the latest update timestamps
-        and compares them with the last known values to detect changes.
+        and row counts, comparing them with the last known values to detect
+        both additions/modifications and deletions.
 
         Returns:
             bool: True if changes detected, False otherwise
         """
         try:
-            async with aiosqlite.connect(self.db_path) as db:
+            async with get_db_connection(self.db_path) as db:
                 db.row_factory = aiosqlite.Row
 
-                # Check settings
-                async with db.execute("SELECT MAX(updated_at) as max_updated FROM app_settings") as cursor:
+                # Check settings (timestamp and count)
+                async with db.execute(
+                    "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM app_settings"
+                ) as cursor:
                     row = await cursor.fetchone()
-                    if row and row['max_updated'] and row['max_updated'] > self._last_settings_update:
-                        return True
+                    if row:
+                        if (row['max_updated'] and row['max_updated'] > self._last_settings_update) or \
+                           row['cnt'] != self._last_settings_count:
+                            return True
 
                 # Check providers
-                async with db.execute("SELECT MAX(updated_at) as max_updated FROM providers") as cursor:
+                async with db.execute(
+                    "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM providers"
+                ) as cursor:
                     row = await cursor.fetchone()
-                    if row and row['max_updated'] and row['max_updated'] > self._last_providers_update:
-                        return True
+                    if row:
+                        if (row['max_updated'] and row['max_updated'] > self._last_providers_update) or \
+                           row['cnt'] != self._last_providers_count:
+                            return True
 
                 # Check logical models
-                async with db.execute("SELECT MAX(updated_at) as max_updated FROM logical_models") as cursor:
+                async with db.execute(
+                    "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM logical_models"
+                ) as cursor:
                     row = await cursor.fetchone()
-                    if row and row['max_updated'] and row['max_updated'] > self._last_logical_models_update:
-                        return True
+                    if row:
+                        if (row['max_updated'] and row['max_updated'] > self._last_logical_models_update) or \
+                           row['cnt'] != self._last_logical_models_count:
+                            return True
 
                 # Check model candidates
-                async with db.execute("SELECT MAX(updated_at) as max_updated FROM model_candidates") as cursor:
+                async with db.execute(
+                    "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM model_candidates"
+                ) as cursor:
                     row = await cursor.fetchone()
-                    if row and row['max_updated'] and row['max_updated'] > self._last_models_update:
-                        return True
+                    if row:
+                        if (row['max_updated'] and row['max_updated'] > self._last_models_update) or \
+                           row['cnt'] != self._last_models_count:
+                            return True
 
                 return False
 

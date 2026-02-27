@@ -90,9 +90,9 @@ The Very Open Router admin console provides a web-based interface for:
 
 The admin console consists of:
 - **Backend** - FastAPI routes in `app/admin/api_routes.py` and `app/admin/web_routes.py`
-- **Frontend** - Jinja2 templates with vanilla JavaScript (no frameworks)
+- **Frontend** - Jinja2 templates with a **Compact Theme** (refined spacing and typography)
 - **Authentication** - Token-based with secure session cookies
-- **Database** - SQLite for configuration and request logs
+- **Database** - SQLite for configuration (`router.sqlite`) and separate Metrics DB for logs/health history (`metrics.sqlite`)
 
 ---
 
