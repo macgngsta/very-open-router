@@ -5,7 +5,7 @@ import asyncio
 import aiosqlite
 import pytest
 
-from app.db import RequestLogQueue, batch_write_request_logs
+from app.db import RequestLogQueue, batch_write_request_logs, get_metrics_db_path
 
 
 @pytest.mark.asyncio
@@ -40,7 +40,6 @@ class TestRequestLogQueue:
     async def test_flush_writes_to_database(self, test_db):
         """Test that flush() writes queued entries to database."""
         # Import here to get settings after test_env fixture has set up DATABASE_PATH
-        from app.config import settings as test_settings
 
         queue = RequestLogQueue(batch_size=100, flush_interval=10.0)
 
@@ -63,7 +62,7 @@ class TestRequestLogQueue:
         await queue.flush()
 
         # Verify entries were written
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'test-flush-%'"
             ) as cursor:
@@ -72,7 +71,6 @@ class TestRequestLogQueue:
 
     async def test_batch_write_request_logs(self, test_db):
         """Test batch_write_request_logs() function directly."""
-        from app.config import settings as test_settings
 
         log_entries = [
             {
@@ -91,7 +89,7 @@ class TestRequestLogQueue:
         await batch_write_request_logs(log_entries)
 
         # Verify all entries were written in a single transaction
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'batch-test-%'"
             ) as cursor:
@@ -100,7 +98,6 @@ class TestRequestLogQueue:
 
     async def test_start_and_stop_writer(self, test_db):
         """Test starting and stopping the background writer."""
-        from app.config import settings as test_settings
 
         queue = RequestLogQueue(batch_size=2, flush_interval=0.5)
 
@@ -132,7 +129,7 @@ class TestRequestLogQueue:
         assert not queue._running
 
         # Verify entry was written
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id = 'writer-test-1'"
             ) as cursor:
@@ -141,7 +138,6 @@ class TestRequestLogQueue:
 
     async def test_batch_size_trigger(self, test_db):
         """Test that reaching batch_size triggers a write."""
-        from app.config import settings as test_settings
 
         queue = RequestLogQueue(batch_size=3, flush_interval=100.0)  # Long interval
 
@@ -168,7 +164,7 @@ class TestRequestLogQueue:
         await queue.stop_writer()
 
         # Verify all entries were written
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'batch-size-test-%'"
             ) as cursor:
@@ -177,7 +173,6 @@ class TestRequestLogQueue:
 
     async def test_flush_interval_trigger(self, test_db):
         """Test that flush_interval triggers a write."""
-        from app.config import settings as test_settings
 
         queue = RequestLogQueue(batch_size=100, flush_interval=0.5)  # Short interval
 
@@ -204,7 +199,7 @@ class TestRequestLogQueue:
         await queue.stop_writer()
 
         # Verify entry was written due to interval
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id = 'interval-test-1'"
             ) as cursor:
@@ -213,7 +208,6 @@ class TestRequestLogQueue:
 
     async def test_stop_flushes_remaining_entries(self, test_db):
         """Test that stop_writer() flushes any remaining entries."""
-        from app.config import settings as test_settings
 
         queue = RequestLogQueue(batch_size=100, flush_interval=100.0)
 
@@ -238,7 +232,7 @@ class TestRequestLogQueue:
         await queue.stop_writer()
 
         # Verify all entries were written
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'stop-flush-test-%'"
             ) as cursor:
@@ -316,7 +310,6 @@ class TestBatchWritePerformance:
 
     async def test_large_batch_write(self, test_db):
         """Test that large batches (100+ entries) can be written."""
-        from app.config import settings as test_settings
 
         entries = [
             {
@@ -335,7 +328,7 @@ class TestBatchWritePerformance:
         await batch_write_request_logs(entries)
 
         # Verify all entries were written
-        async with aiosqlite.connect(test_settings.database_path) as db:
+        async with aiosqlite.connect(get_metrics_db_path()) as db:
             async with db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'large-batch-%'"
             ) as cursor:

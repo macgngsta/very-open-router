@@ -15,8 +15,7 @@ logger = logging.getLogger(__name__)
 
 def get_metrics_db_path() -> str:
     """Get the path to the metrics database."""
-    settings = app.config.settings
-    return settings.metrics_database_path or settings.database_path
+    return app.config.settings.metrics_database_path
 
 
 async def _apply_sqlite_optimizations(db: aiosqlite.Connection):
