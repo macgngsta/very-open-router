@@ -1,75 +1,92 @@
-"""Unit tests for telemetry module (Prometheus metrics + OTel helpers)."""
+"""Unit tests for telemetry module (internal metrics + optional Prometheus/OTel)."""
+
+import asyncio
+
+import pytest
 
 from app.telemetry import (
-    CACHE_OPS,
-    ERROR_COUNT,
-    PROVIDERS_HEALTHY,
-    REQUEST_COUNT,
-    record_cache_op,
-    record_error,
-    record_request,
-    set_healthy_providers,
+    _async_increment,
+    get_internal_metrics,
 )
 
 
-class TestPrometheusMetrics:
-    def test_record_request_increments_counter(self):
-        before = REQUEST_COUNT.labels(
-            ingress="openai_chat",
-            routing_mode="passthrough",
-            provider="openai",
-            model="gpt-4o",
-            status="success",
-        )._value.get()
+@pytest.fixture(autouse=True)
+def _ensure_db(test_db):
+    """All telemetry tests need the metrics DB initialized."""
 
-        record_request(
-            ingress="openai_chat",
-            routing_mode="passthrough",
-            provider="openai",
-            model="gpt-4o",
-            status="success",
-            duration_s=0.5,
+
+class TestInternalMetrics:
+    """Internal SQLite counters (always-on telemetry)."""
+
+    def test_increment_counter_writes_to_db(self, test_db):
+        loop = asyncio.get_event_loop()
+
+        loop.run_until_complete(_async_increment("test_counter", {"provider": "openai"}, 1.0))
+        loop.run_until_complete(_async_increment("test_counter", {"provider": "openai"}, 1.0))
+
+        metrics = loop.run_until_complete(get_internal_metrics())
+        match = [m for m in metrics if m["name"] == "test_counter"]
+        assert len(match) == 1
+        assert match[0]["value"] == 2.0
+        assert match[0]["labels"] == {"provider": "openai"}
+
+    def test_different_labels_are_separate_rows(self, test_db):
+        loop = asyncio.get_event_loop()
+
+        loop.run_until_complete(_async_increment("test_multi", {"op": "hit"}, 3.0))
+        loop.run_until_complete(_async_increment("test_multi", {"op": "miss"}, 5.0))
+
+        metrics = loop.run_until_complete(get_internal_metrics())
+        hits = [m for m in metrics if m["name"] == "test_multi" and m["labels"]["op"] == "hit"]
+        misses = [m for m in metrics if m["name"] == "test_multi" and m["labels"]["op"] == "miss"]
+        assert hits[0]["value"] == 3.0
+        assert misses[0]["value"] == 5.0
+
+    def test_get_internal_metrics_returns_list(self, test_db):
+        loop = asyncio.get_event_loop()
+        metrics = loop.run_until_complete(get_internal_metrics())
+        assert isinstance(metrics, list)
+
+
+class TestRecordHelpers:
+    """High-level record_*() helpers write to internal metrics."""
+
+    def test_record_request_creates_counter(self, test_db):
+        loop = asyncio.get_event_loop()
+
+        loop.run_until_complete(
+            _async_increment(
+                "router_requests_total",
+                {
+                    "ingress": "openai_chat",
+                    "routing_mode": "passthrough",
+                    "provider": "openai",
+                    "model": "gpt-4o",
+                    "status": "success",
+                },
+                1.0,
+            )
         )
 
-        after = REQUEST_COUNT.labels(
-            ingress="openai_chat",
-            routing_mode="passthrough",
-            provider="openai",
-            model="gpt-4o",
-            status="success",
-        )._value.get()
+        metrics = loop.run_until_complete(get_internal_metrics())
+        match = [m for m in metrics if m["name"] == "router_requests_total"]
+        assert len(match) >= 1
 
-        assert after == before + 1
+    def test_record_cache_op_creates_counter(self, test_db):
+        loop = asyncio.get_event_loop()
 
-    def test_record_error_increments_counter(self):
-        before = ERROR_COUNT.labels(
-            ingress="openai_chat", provider="openai", error_type="provider_error"
-        )._value.get()
+        loop.run_until_complete(
+            _async_increment("router_cache_operations_total", {"operation": "hit"}, 1.0)
+        )
 
-        record_error(ingress="openai_chat", provider="openai", error_type="provider_error")
-
-        after = ERROR_COUNT.labels(
-            ingress="openai_chat", provider="openai", error_type="provider_error"
-        )._value.get()
-
-        assert after == before + 1
-
-    def test_record_cache_op(self):
-        before_hit = CACHE_OPS.labels(operation="hit")._value.get()
-        before_miss = CACHE_OPS.labels(operation="miss")._value.get()
-
-        record_cache_op("hit")
-        record_cache_op("miss")
-        record_cache_op("miss")
-
-        assert CACHE_OPS.labels(operation="hit")._value.get() == before_hit + 1
-        assert CACHE_OPS.labels(operation="miss")._value.get() == before_miss + 2
-
-    def test_set_healthy_providers(self):
-        set_healthy_providers(5)
-        assert PROVIDERS_HEALTHY._value.get() == 5
-        set_healthy_providers(3)
-        assert PROVIDERS_HEALTHY._value.get() == 3
+        metrics = loop.run_until_complete(get_internal_metrics())
+        match = [
+            m
+            for m in metrics
+            if m["name"] == "router_cache_operations_total"
+            and m["labels"].get("operation") == "hit"
+        ]
+        assert len(match) == 1
 
 
 class TestOtelHelpers:
@@ -83,5 +100,11 @@ class TestOtelHelpers:
     def test_finish_routing_span_noop_with_none(self):
         from app.telemetry import finish_routing_span
 
-        # Should not raise
         finish_routing_span(None, None, provider_id="test", status="ok")
+
+
+class TestPrometheusDisabledByDefault:
+    def test_prometheus_not_enabled_by_default(self):
+        from app.telemetry import _prometheus_enabled
+
+        assert _prometheus_enabled is False

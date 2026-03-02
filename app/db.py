@@ -276,6 +276,21 @@ async def init_db():
             "CREATE INDEX IF NOT EXISTS idx_request_log_provider ON request_log(routed_provider_id, started_at DESC)"
         )
 
+        # metrics_counters: portable metric store mirroring Prometheus counter shape.
+        # Always written to regardless of external telemetry configuration.
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS metrics_counters (
+                name TEXT NOT NULL,
+                labels_json TEXT NOT NULL DEFAULT '{}',
+                value REAL NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL,
+                PRIMARY KEY (name, labels_json)
+            )
+        """)
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_metrics_counters_name ON metrics_counters(name)"
+        )
+
         await db.commit()
 
     # Initialize seed data if tables are empty

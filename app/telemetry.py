@@ -1,84 +1,185 @@
-"""OpenTelemetry tracing and Prometheus metrics for Very Open Router.
+"""Telemetry for Very Open Router.
 
-Tracing:
-  - Per-request spans with routing decisions (mode, provider, model, attempts)
-  - Automatic FastAPI instrumentation via opentelemetry-instrumentation-fastapi
-  - OTLP export configured via standard env vars (OTEL_EXPORTER_OTLP_ENDPOINT)
+Architecture:
+  Internal metrics (always on):
+    Every record_*() call increments a counter in the metrics_counters SQLite
+    table.  Metric names and label keys follow Prometheus naming conventions
+    so switching to an external stack later requires zero schema changes.
 
-Prometheus:
-  - Counters: router_requests_total, router_errors_total, router_cache_hits_total
-  - Histograms: router_request_duration_seconds, router_provider_latency_seconds
-  - Gauges: router_providers_healthy
-  - Exposed at /metrics
+  Prometheus (opt-in via PROMETHEUS_ENABLED=true):
+    Registers prometheus_client counters/histograms/gauges and mounts /metrics.
+    Only imported when enabled.
+
+  OpenTelemetry (opt-in via OTEL_EXPORTER_OTLP_ENDPOINT):
+    OTLP trace export with per-request spans.  Only imported when endpoint set.
 """
 
+import json
 import logging
 import os
+import time
 from typing import Optional
-
-from prometheus_client import Counter, Gauge, Histogram
 
 logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Prometheus metrics
+# Feature flags (resolved once at import time from env / settings)
 # ---------------------------------------------------------------------------
 
-REQUEST_COUNT = Counter(
-    "router_requests_total",
-    "Total requests processed",
-    ["ingress", "routing_mode", "provider", "model", "status"],
-)
+_prometheus_enabled: bool = False
+_otel_enabled: bool = False
+_tracer = None
 
-ERROR_COUNT = Counter(
-    "router_errors_total",
-    "Total request errors",
-    ["ingress", "provider", "error_type"],
-)
+# Prometheus objects (populated only when enabled)
+_prom_request_count = None
+_prom_error_count = None
+_prom_cache_ops = None
+_prom_request_duration = None
+_prom_provider_latency = None
+_prom_providers_healthy = None
+_prom_rate_limit_rejections = None
 
-CACHE_OPS = Counter(
-    "router_cache_operations_total",
-    "Cache operations",
-    ["operation"],  # hit, miss, bypass
-)
 
-REQUEST_DURATION = Histogram(
-    "router_request_duration_seconds",
-    "End-to-end request latency",
-    ["ingress", "routing_mode"],
-    buckets=(0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0),
-)
+# ---------------------------------------------------------------------------
+# Internal metrics — always-on SQLite counters
+# ---------------------------------------------------------------------------
 
-PROVIDER_LATENCY = Histogram(
-    "router_provider_latency_seconds",
-    "Upstream provider latency from health checks",
-    ["provider"],
-    buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
-)
 
-PROVIDERS_HEALTHY = Gauge(
-    "router_providers_healthy",
-    "Number of healthy providers",
-)
+def _increment_counter(name: str, labels: dict, delta: float = 1.0):
+    """Increment a named counter in metrics_counters (fire-and-forget)."""
+    import asyncio
 
-RATE_LIMIT_REJECTIONS = Counter(
-    "router_rate_limit_rejections_total",
-    "Rate limit rejections",
-    ["provider"],
-)
+    try:
+        loop = asyncio.get_running_loop()
+        loop.create_task(_async_increment(name, labels, delta))
+    except RuntimeError:
+        pass  # No event loop — skip (e.g. during tests outside async context)
+
+
+async def _async_increment(name: str, labels: dict, delta: float):
+    from app.db import get_db_connection, get_metrics_db_path
+
+    labels_json = json.dumps(labels, sort_keys=True, separators=(",", ":"))
+    now = int(time.time() * 1000)
+    try:
+        async with get_db_connection(get_metrics_db_path()) as db:
+            await db.execute(
+                """
+                INSERT INTO metrics_counters (name, labels_json, value, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(name, labels_json) DO UPDATE SET
+                    value = value + excluded.value,
+                    updated_at = excluded.updated_at
+                """,
+                (name, labels_json, delta, now),
+            )
+            await db.commit()
+    except Exception as e:
+        logger.debug(f"metrics_counters write failed: {e}")
+
+
+async def get_internal_metrics() -> list[dict]:
+    """Return all internal counters as a list of dicts (admin API)."""
+    from app.db import get_db_connection, get_metrics_db_path
+
+    try:
+        async with get_db_connection(get_metrics_db_path()) as db:
+            cursor = await db.execute(
+                "SELECT name, labels_json, value, updated_at FROM metrics_counters ORDER BY name, labels_json"
+            )
+            rows = await cursor.fetchall()
+            return [
+                {
+                    "name": r[0],
+                    "labels": json.loads(r[1]),
+                    "value": r[2],
+                    "updated_at": r[3],
+                }
+                for r in rows
+            ]
+    except Exception as e:
+        logger.error(f"Failed to read internal metrics: {e}")
+        return []
+
+
+# ---------------------------------------------------------------------------
+# Prometheus helpers (no-op when disabled)
+# ---------------------------------------------------------------------------
+
+
+def _init_prometheus(app):
+    """Create Prometheus collectors and mount /metrics."""
+    global _prometheus_enabled
+    global _prom_request_count, _prom_error_count, _prom_cache_ops
+    global _prom_request_duration, _prom_provider_latency
+    global _prom_providers_healthy, _prom_rate_limit_rejections
+
+    try:
+        from prometheus_client import Counter, Gauge, Histogram
+
+        _prom_request_count = Counter(
+            "router_requests_total",
+            "Total requests processed",
+            ["ingress", "routing_mode", "provider", "model", "status"],
+        )
+        _prom_error_count = Counter(
+            "router_errors_total",
+            "Total request errors",
+            ["ingress", "provider", "error_type"],
+        )
+        _prom_cache_ops = Counter(
+            "router_cache_operations_total",
+            "Cache operations",
+            ["operation"],
+        )
+        _prom_request_duration = Histogram(
+            "router_request_duration_seconds",
+            "End-to-end request latency",
+            ["ingress", "routing_mode"],
+            buckets=(0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0),
+        )
+        _prom_provider_latency = Histogram(
+            "router_provider_latency_seconds",
+            "Upstream provider latency from health checks",
+            ["provider"],
+            buckets=(0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
+        )
+        _prom_providers_healthy = Gauge(
+            "router_providers_healthy",
+            "Number of healthy providers",
+        )
+        _prom_rate_limit_rejections = Counter(
+            "router_rate_limit_rejections_total",
+            "Rate limit rejections",
+            ["provider"],
+        )
+
+        from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+        from starlette.requests import Request as StarletteRequest
+        from starlette.responses import Response
+
+        @app.get("/metrics", include_in_schema=False)
+        async def prometheus_metrics(request: StarletteRequest):
+            return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+        _prometheus_enabled = True
+        logger.info("Prometheus metrics enabled at /metrics")
+
+    except ImportError:
+        logger.warning("prometheus_client not installed — Prometheus metrics disabled")
+    except Exception as e:
+        logger.warning(f"Failed to initialize Prometheus: {e}")
 
 
 # ---------------------------------------------------------------------------
 # OpenTelemetry tracing setup
 # ---------------------------------------------------------------------------
 
-_tracer = None
-
 
 def _init_otel_tracing(app):
     """Configure OTLP trace export if OTEL_EXPORTER_OTLP_ENDPOINT is set."""
-    global _tracer
+    global _tracer, _otel_enabled
 
     endpoint = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT")
     if not endpoint:
@@ -102,8 +203,11 @@ def _init_otel_tracing(app):
 
         FastAPIInstrumentor.instrument_app(app)
         _tracer = trace.get_tracer("very-open-router")
+        _otel_enabled = True
 
         logger.info(f"OpenTelemetry tracing enabled → {endpoint}")
+    except ImportError:
+        logger.warning("opentelemetry packages not installed — OTel tracing disabled")
     except Exception as e:
         logger.warning(f"Failed to initialize OpenTelemetry tracing: {e}")
 
@@ -172,7 +276,7 @@ def finish_routing_span(
 
 
 # ---------------------------------------------------------------------------
-# Metrics recording helpers
+# Metrics recording helpers — always write internal, optionally Prometheus
 # ---------------------------------------------------------------------------
 
 
@@ -185,35 +289,53 @@ def record_request(
     status: str,
     duration_s: float,
 ):
-    REQUEST_COUNT.labels(
-        ingress=ingress,
-        routing_mode=routing_mode,
-        provider=provider,
-        model=model,
-        status=status,
-    ).inc()
-    REQUEST_DURATION.labels(ingress=ingress, routing_mode=routing_mode).observe(duration_s)
+    labels = {
+        "ingress": ingress,
+        "routing_mode": routing_mode,
+        "provider": provider,
+        "model": model,
+        "status": status,
+    }
+    _increment_counter("router_requests_total", labels)
+
+    if _prometheus_enabled and _prom_request_count is not None:
+        _prom_request_count.labels(**labels).inc()
+        _prom_request_duration.labels(ingress=ingress, routing_mode=routing_mode).observe(
+            duration_s
+        )
 
 
 def record_error(*, ingress: str, provider: str, error_type: str):
-    ERROR_COUNT.labels(ingress=ingress, provider=provider, error_type=error_type).inc()
+    labels = {"ingress": ingress, "provider": provider, "error_type": error_type}
+    _increment_counter("router_errors_total", labels)
+
+    if _prometheus_enabled and _prom_error_count is not None:
+        _prom_error_count.labels(**labels).inc()
 
 
 def record_cache_op(operation: str):
     """operation: 'hit', 'miss', or 'bypass'"""
-    CACHE_OPS.labels(operation=operation).inc()
+    _increment_counter("router_cache_operations_total", {"operation": operation})
+
+    if _prometheus_enabled and _prom_cache_ops is not None:
+        _prom_cache_ops.labels(operation=operation).inc()
 
 
 def record_provider_health_latency(provider: str, latency_s: float):
-    PROVIDER_LATENCY.labels(provider=provider).observe(latency_s)
+    if _prometheus_enabled and _prom_provider_latency is not None:
+        _prom_provider_latency.labels(provider=provider).observe(latency_s)
 
 
 def set_healthy_providers(count: int):
-    PROVIDERS_HEALTHY.set(count)
+    if _prometheus_enabled and _prom_providers_healthy is not None:
+        _prom_providers_healthy.set(count)
 
 
 def record_rate_limit_rejection(provider: str):
-    RATE_LIMIT_REJECTIONS.labels(provider=provider).inc()
+    _increment_counter("router_rate_limit_rejections_total", {"provider": provider})
+
+    if _prometheus_enabled and _prom_rate_limit_rejections is not None:
+        _prom_rate_limit_rejections.labels(provider=provider).inc()
 
 
 # ---------------------------------------------------------------------------
@@ -222,15 +344,17 @@ def record_rate_limit_rejection(provider: str):
 
 
 def init_telemetry(app):
-    """Initialize OpenTelemetry tracing and mount /metrics."""
-    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-    from starlette.requests import Request as StarletteRequest
-    from starlette.responses import Response
+    """Initialize telemetry subsystems based on configuration."""
+    from app.config import settings
 
+    # Always log internal metrics to SQLite (no init needed — writes on demand)
+    logger.info("Internal metrics → metrics_counters table (always on)")
+
+    # Prometheus: opt-in
+    if settings.prometheus_enabled:
+        _init_prometheus(app)
+    else:
+        logger.info("Prometheus disabled (set PROMETHEUS_ENABLED=true to enable)")
+
+    # OTel tracing: opt-in via endpoint env var
     _init_otel_tracing(app)
-
-    @app.get("/metrics", include_in_schema=False)
-    async def prometheus_metrics(request: StarletteRequest):
-        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
-
-    logger.info("Prometheus metrics endpoint registered at /metrics")

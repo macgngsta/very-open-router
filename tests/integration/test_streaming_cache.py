@@ -104,19 +104,20 @@ class TestStreamingCacheOpenAI:
         assert route.call_count == 2
 
 
-class TestPrometheusEndpoint:
-    @respx.mock
-    def test_metrics_endpoint_returns_prometheus_format(self, integration_client):
-        """The /metrics endpoint should return Prometheus text format."""
-        # init_telemetry mounts /metrics, but since we skip lifespan in
-        # integration tests we register it here manually if needed.
-        from app.main import app as fastapi_app
-        from app.telemetry import init_telemetry
-
-        init_telemetry(fastapi_app)
-
-        resp = integration_client.get("/metrics")
+class TestInternalMetricsEndpoint:
+    def _login(self, client):
+        resp = client.post(
+            "/admin/api/auth/login",
+            json={"token": "test-admin-token-secure-123"},
+        )
         assert resp.status_code == 200
-        assert "router_requests_total" in resp.text
-        assert "router_cache_operations_total" in resp.text
-        assert "router_providers_healthy" in resp.text
+        client.cookies.set("admin_session", resp.cookies.get("admin_session"))
+
+    @respx.mock
+    def test_admin_metrics_endpoint_returns_counters(self, integration_client):
+        """GET /admin/api/metrics returns internal metric counters."""
+        self._login(integration_client)
+        resp = integration_client.get("/admin/api/metrics")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert isinstance(data, list)
