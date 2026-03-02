@@ -7,7 +7,16 @@ help: ## Show this help
 
 setup: ## First-time setup (install deps + create .env)
 	uv sync
-	@test -f .env || (cp .env.example .env 2>/dev/null || echo "ROUTER_ADMIN_TOKEN=$$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')\nROUTER_COOKIE_SECRET=$$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')" > .env && echo "Created .env with generated credentials")
+	@if [ ! -f .env ]; then \
+		cp .env.example .env 2>/dev/null || touch .env; \
+		ADMIN_TOKEN=$$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))'); \
+		COOKIE_SECRET=$$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))'); \
+		sed -i.bak "s|^ROUTER_ADMIN_TOKEN=change-me.*|ROUTER_ADMIN_TOKEN=$$ADMIN_TOKEN|" .env 2>/dev/null || true; \
+		sed -i.bak "s|^ROUTER_COOKIE_SECRET=change-me.*|ROUTER_COOKIE_SECRET=$$COOKIE_SECRET|" .env 2>/dev/null || true; \
+		rm -f .env.bak; \
+		echo "Created .env with secure tokens"; \
+	fi
+	@mkdir -p data
 	@echo "\n✅ Setup complete. Edit .env with your provider API keys, then run: make dev"
 
 dev: ## Run dev server with hot-reload

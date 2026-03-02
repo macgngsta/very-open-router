@@ -24,9 +24,17 @@ Or manually:
 
 ## 1. Setup
 
+**One command** (installs deps, generates secure `.env`, starts server):
+
 ```bash
 git clone https://github.com/macgngsta/very-open-router.git
 cd very-open-router
+./start.sh
+```
+
+Or manually:
+
+```bash
 mise install        # installs Python 3.12 + uv (skip if already installed)
 make setup          # installs deps + creates .env
 ```
