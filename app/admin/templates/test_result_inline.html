@@ -1,9 +1,9 @@
 {% if result.ok %}
-<span class="text-success text-xs font-medium">
-    ✓ Verified ({{ "%.0f"|format(result.latency_ms) }}ms)
+<span class="badge badge-success badge-sm gap-1">
+    &#10003; Verified ({{ "%.0f"|format(result.latency_ms) }}ms)
 </span>
 {% else %}
-<span class="text-error text-xs font-medium">
-    ✗ {{ result.message }}
+<span class="badge badge-error badge-sm gap-1">
+    &#10007; {{ result.message }}
 </span>
 {% endif %}

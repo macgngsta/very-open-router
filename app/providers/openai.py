@@ -26,6 +26,17 @@ class OpenAIAdapter(ProviderAdapter):
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
 
+    def _build_url(self) -> str:
+        """Return the chat completions URL. Override for custom routing."""
+        return f"{self.base_url}/chat/completions"
+
+    def _auth_headers(self) -> dict:
+        """Return auth + content-type headers. Override for custom auth."""
+        return {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
         """Return configuration schema for OpenAI provider."""
@@ -105,17 +116,14 @@ class OpenAIAdapter(ProviderAdapter):
 
         try:
             response = await self._client.post(
-                f"{self.base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
+                self._build_url(),
+                headers=self._auth_headers(),
                 json=openai_request.model_dump(exclude_none=True),
                 timeout=self.timeout,
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
-                message=f"Failed to connect to OpenAI API: {str(e)}",
+                message=f"Failed to connect to {self.provider_id} API: {e}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
             )
@@ -177,11 +185,8 @@ class OpenAIAdapter(ProviderAdapter):
         try:
             async with self._client.stream(
                 "POST",
-                f"{self.base_url}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {self.api_key}",
-                    "Content-Type": "application/json",
-                },
+                self._build_url(),
+                headers=self._auth_headers(),
                 json=openai_request.model_dump(exclude_none=True),
                 timeout=self.timeout,
             ) as response:
@@ -232,7 +237,7 @@ class OpenAIAdapter(ProviderAdapter):
                         continue  # Skip invalid JSON
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
-                message=f"Failed to connect to OpenAI API: {str(e)}",
+                message=f"Failed to connect to {self.provider_id} API: {e}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
             )

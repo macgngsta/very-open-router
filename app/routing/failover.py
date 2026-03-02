@@ -67,23 +67,23 @@ async def build_failover_chain(
         return []
 
     # Get candidates for this logical model
-    candidates_dict = config_snapshot.model_registry.get(logical_model, {})
+    candidates = config_snapshot.model_registry.get(logical_model, [])
+    if isinstance(candidates, dict):
+        candidates = list(candidates.values())
 
-    if not candidates_dict:
+    if not candidates:
         logger.warning(f"No candidates found for logical model '{logical_model}'")
         return []
 
-    # Build list of (priority, provider_id, model_config) tuples
     candidate_list = []
-    for provider_id, model_config in candidates_dict.items():
-        # Skip disabled candidates
+    for model_config in candidates:
         if not model_config.enabled:
             logger.debug(
-                f"Skipping disabled candidate: {provider_id}/{model_config.provider_model_id}"
+                f"Skipping disabled candidate: {model_config.provider_id}/{model_config.provider_model_id}"
             )
             continue
 
-        # Check if provider is enabled
+        provider_id = model_config.provider_id
         provider_obj = config_snapshot.get_provider(provider_id)
         if not provider_obj or not provider_obj.enabled:
             logger.debug(f"Skipping candidate with disabled provider: {provider_id}")

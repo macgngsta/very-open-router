@@ -56,11 +56,11 @@ async def seed_default_settings():
         },
         # v0.2: Routing mode settings
         "routing.mode.global": {
-            "value": "smart",
+            "value": "passthrough",
             "description": "Global routing mode: passthrough, failover, or smart",
         },
         "routing.mode.by_ingress": {
-            "value": {"openai_chat": "smart", "anthropic_messages": "smart"},
+            "value": {"openai_chat": "passthrough", "anthropic_messages": "passthrough"},
             "description": "Routing mode per ingress protocol",
         },
         "routing.default_logical_model.by_ingress": {
@@ -175,36 +175,188 @@ async def migrate_model_registry():
     """
     logger.info("Migrating MODEL_REGISTRY to database...")
 
-    # Hardcoded MODEL_REGISTRY from router.py
     MODEL_REGISTRY = {
         "openai": {
-            "gpt-4o": {"tier": "high", "cost_per_1k_tokens": 0.005},
-            "gpt-4o-mini": {"tier": "mid", "cost_per_1k_tokens": 0.00015},
-            "gpt-3.5-turbo": {"tier": "low", "cost_per_1k_tokens": 0.0005},
+            "gpt-4o": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.0025,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "gpt-4o-mini": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00015,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "o3-mini": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.0011,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
         },
         "anthropic": {
-            "claude-3-opus-20240229": {"tier": "high", "cost_per_1k_tokens": 0.015},
-            "claude-3-5-sonnet-20241022": {"tier": "mid", "cost_per_1k_tokens": 0.003},
-            "claude-3-haiku-20240307": {"tier": "low", "cost_per_1k_tokens": 0.00025},
+            "claude-sonnet-4-20250514": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.003,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "claude-3-5-haiku-20241022": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0008,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+        },
+        "gemini": {
+            "gemini-2.0-flash": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0001,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "gemini-1.5-pro": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.00125,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "gemini-1.5-flash": {
+                "tier": "low",
+                "cost_per_1k_tokens": 0.000075,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+        },
+        "bedrock": {
+            "us.anthropic.claude-sonnet-4-20250514-v1:0": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.003,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "us.anthropic.claude-3-5-haiku-20241022-v1:0": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0008,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
         },
         "ollama": {
-            "gemma3:270m": {"tier": "low", "cost_per_1k_tokens": 0.0},
-            "qwen3:0.6b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
-            "gemma3:1b": {"tier": "mid", "cost_per_1k_tokens": 0.0},
-            "llama3.2:latest": {"tier": "high", "cost_per_1k_tokens": 0.0},
+            "llama3.2:latest": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0,
+                "streaming": True,
+                "tools": False,
+                "vision": False,
+            },
+        },
+        "groq": {
+            "llama-3.3-70b-versatile": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00059,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "llama-3.1-8b-instant": {
+                "tier": "low",
+                "cost_per_1k_tokens": 0.00005,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+        },
+        "together": {
+            "meta-llama/Llama-3.3-70B-Instruct-Turbo": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00088,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "deepseek-ai/DeepSeek-R1": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.003,
+                "streaming": True,
+                "tools": False,
+                "vision": False,
+            },
+        },
+        "mistral": {
+            "mistral-large-latest": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.002,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "mistral-small-latest": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0002,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+        },
+        "deepseek": {
+            "deepseek-chat": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00014,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "deepseek-reasoner": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.00055,
+                "streaming": True,
+                "tools": False,
+                "vision": False,
+            },
         },
     }
 
     now = int(time.time() * 1000)
 
     async with get_db_connection(settings.database_path) as db:
-        # Step 1: Create providers from environment variables
+
+        def _compat_provider(pid, name, key_attr, env_name, url=None, url_env=None):
+            """Helper for OpenAI-compatible providers."""
+            api_key = getattr(settings, key_attr, None)
+            return {
+                "provider_id": pid,
+                "provider_type": pid,
+                "display_name": name,
+                "base_url": url,
+                "api_key": api_key,
+                "api_key_env": env_name,
+                "enabled": api_key is not None,
+            }
+
+        bedrock_has_creds = (
+            settings.aws_profile is not None or settings.aws_access_key_id is not None
+        )
+
         providers_config = [
             {
                 "provider_id": "openai",
                 "provider_type": "openai",
                 "display_name": "OpenAI",
                 "base_url": settings.openai_base_url,
+                "api_key": settings.openai_api_key,
                 "api_key_env": "OPENAI_API_KEY",
                 "enabled": settings.openai_api_key is not None,
             },
@@ -213,34 +365,62 @@ async def migrate_model_registry():
                 "provider_type": "anthropic",
                 "display_name": "Anthropic",
                 "base_url": settings.anthropic_base_url,
+                "api_key": settings.anthropic_api_key,
                 "api_key_env": "ANTHROPIC_API_KEY",
                 "enabled": settings.anthropic_api_key is not None,
+            },
+            {
+                "provider_id": "gemini",
+                "provider_type": "gemini",
+                "display_name": "Google Gemini",
+                "base_url": settings.gemini_base_url,
+                "api_key": settings.gemini_api_key,
+                "api_key_env": "GEMINI_API_KEY",
+                "enabled": settings.gemini_api_key is not None,
             },
             {
                 "provider_id": "ollama",
                 "provider_type": "ollama",
                 "display_name": "Ollama",
                 "base_url": settings.ollama_base_url,
+                "api_key": None,
                 "api_key_env": None,
-                "enabled": True,  # Ollama doesn't require API key
+                "enabled": True,
             },
             {
                 "provider_id": "bedrock",
                 "provider_type": "bedrock",
                 "display_name": "AWS Bedrock",
                 "base_url": None,
+                "api_key": None,
                 "api_key_env": None,
                 "region": settings.aws_region,
-                "enabled": (
-                    settings.aws_access_key_id is not None
-                    and settings.aws_secret_access_key is not None
-                ),
+                "enabled": bedrock_has_creds,
             },
+            {
+                "provider_id": "azure_openai",
+                "provider_type": "azure_openai",
+                "display_name": "Azure OpenAI",
+                "base_url": settings.azure_openai_endpoint,
+                "api_key": settings.azure_openai_api_key,
+                "api_key_env": "AZURE_OPENAI_API_KEY",
+                "enabled": settings.azure_openai_api_key is not None,
+            },
+            _compat_provider("groq", "Groq", "groq_api_key", "GROQ_API_KEY"),
+            _compat_provider("together", "Together AI", "together_api_key", "TOGETHER_API_KEY"),
+            _compat_provider("fireworks", "Fireworks AI", "fireworks_api_key", "FIREWORKS_API_KEY"),
+            _compat_provider("mistral", "Mistral AI", "mistral_api_key", "MISTRAL_API_KEY"),
+            _compat_provider("deepseek", "DeepSeek", "deepseek_api_key", "DEEPSEEK_API_KEY"),
+            _compat_provider("xai", "xAI (Grok)", "xai_api_key", "XAI_API_KEY"),
+            _compat_provider(
+                "openrouter", "OpenRouter", "openrouter_api_key", "OPENROUTER_API_KEY"
+            ),
             {
                 "provider_id": "internal",
                 "provider_type": "internal",
-                "display_name": "Internal",
+                "display_name": "Internal/Custom",
                 "base_url": settings.internal_base_url,
+                "api_key": settings.internal_api_key,
                 "api_key_env": "INTERNAL_API_KEY",
                 "enabled": settings.internal_base_url is not None,
             },
@@ -261,16 +441,18 @@ async def migrate_model_registry():
             await db.execute(
                 """
                 INSERT INTO providers (
-                    provider_id, provider_type, display_name, base_url, api_key_env,
+                    provider_id, provider_type, display_name, base_url,
+                    api_key, api_key_env,
                     region, enabled, priority, max_retries, timeout_seconds,
                     rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     provider_config["provider_id"],
                     provider_config["provider_type"],
                     provider_config["display_name"],
                     provider_config.get("base_url"),
+                    provider_config.get("api_key"),
                     provider_config.get("api_key_env"),
                     provider_config.get("region"),
                     int(provider_config["enabled"]),
@@ -321,8 +503,6 @@ async def migrate_model_registry():
                     )
                     continue
 
-                # Note: Using same cost for both prompt and completion tokens
-                # This is a simplification; real-world pricing often differs
                 await db.execute(
                     """
                     INSERT INTO model_candidates (
@@ -339,12 +519,12 @@ async def migrate_model_registry():
                         tier,
                         100,  # priority
                         1,  # enabled
-                        cost_per_1k,  # cost_per_1k_prompt_tokens
-                        cost_per_1k,  # cost_per_1k_completion_tokens
-                        None,  # max_tokens (provider-specific)
-                        1,  # supports_streaming
-                        0,  # supports_tools
-                        0,  # supports_vision
+                        cost_per_1k,
+                        cost_per_1k,
+                        None,  # max_tokens
+                        int(model_config.get("streaming", True)),
+                        int(model_config.get("tools", False)),
+                        int(model_config.get("vision", False)),
                         None,  # metadata
                         now,
                         now,

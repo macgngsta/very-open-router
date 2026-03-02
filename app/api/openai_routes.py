@@ -4,11 +4,12 @@ import json
 import logging
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.api.auth import verify_api_key
+from app.api import routing_headers
+from app.api.auth import get_tenant as _get_tenant
 from app.models.canonical import CanonicalMessage, CanonicalRequest, CanonicalToolDefinition
 from app.models.openai import (
     ChatCompletionChoice,
@@ -32,13 +33,7 @@ security = HTTPBearer()
 
 
 async def get_tenant(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """Validate API key and return tenant info."""
-    tenant = await verify_api_key(credentials.credentials)
-    if not tenant:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-    if "error" in tenant:
-        raise HTTPException(status_code=403, detail=tenant["error"])
-    return tenant
+    return await _get_tenant(credentials)
 
 
 def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
@@ -106,14 +101,14 @@ async def chat_completions(
 
         # Handle streaming
         if canonical_req.stream:
+            metadata, chunk_stream = await execute_stream_with_v02_routing(
+                canonical_req, config_manager=services.config
+            )
 
             async def stream_generator():
                 """Generate SSE stream in OpenAI format."""
                 try:
-                    async for chunk in execute_stream_with_v02_routing(
-                        canonical_req, config_manager=services.config
-                    ):
-                        # Convert to OpenAI chunk format
+                    async for chunk in chunk_stream:
                         openai_chunk = ChatCompletionChunk(
                             id=canonical_req.request_id,
                             created=int(time.time()),
@@ -128,11 +123,8 @@ async def chat_completions(
                                 )
                             ],
                         )
-
-                        # Send as SSE
                         yield f"data: {openai_chunk.model_dump_json(exclude_none=True)}\n\n"
 
-                    # Send [DONE] marker
                     yield "data: [DONE]\n\n"
 
                 except Exception as e:
@@ -140,25 +132,29 @@ async def chat_completions(
                     error_data = {"error": {"message": str(e), "type": "stream_error"}}
                     yield f"data: {json.dumps(error_data)}\n\n"
 
+            stream_headers = {
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                **routing_headers(metadata),
+            }
             return StreamingResponse(
                 stream_generator(),
                 media_type="text/event-stream",
-                headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+                headers=stream_headers,
             )
 
         # Non-streaming request
         else:
-            # v0.2: Use new routing modes (passthrough/failover/smart)
             response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
+            headers = routing_headers(response.routing_metadata)
 
-            # Check for errors
             if response.error:
                 return JSONResponse(
                     status_code=500,
                     content={"error": {"message": response.error, "type": "provider_error"}},
+                    headers=headers,
                 )
 
-            # Convert to OpenAI format
             openai_response = ChatCompletionResponse(
                 id=response.request_id,
                 created=int(time.time()),
@@ -179,7 +175,10 @@ async def chat_completions(
                 else None,
             )
 
-            return openai_response
+            return JSONResponse(
+                content=openai_response.model_dump(exclude_none=True),
+                headers=headers,
+            )
 
     except Exception as e:
         logger.error(f"Chat completion error: {e}", exc_info=True)

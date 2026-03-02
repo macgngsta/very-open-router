@@ -50,6 +50,9 @@ class OllamaAdapter(ProviderAdapter):
             ],
         )
 
+    def _build_health_probe(self, base_url: str) -> tuple:
+        return f"{base_url.rstrip('/')}/api/tags", {}
+
     def _canonical_to_ollama(self, request: CanonicalRequest) -> Dict[str, Any]:
         """Convert canonical request to Ollama format."""
         messages = []
@@ -150,60 +153,55 @@ class OllamaAdapter(ProviderAdapter):
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
-                    # Parse error response
                     try:
                         error_body = json.loads(error_text.decode())
                     except Exception:
                         error_body = {"message": error_text.decode()}
 
-                    # Use typed exception
                     raise classify_http_error(
                         status_code=response.status_code,
                         response_body=error_body,
                         provider_id=self.provider_id,
                     )
+
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+
+                    try:
+                        chunk_data = json.loads(line)
+
+                        delta = ""
+                        if chunk_data.get("message") and chunk_data["message"].get("content"):
+                            delta = chunk_data["message"]["content"]
+
+                        finish_reason = None
+                        usage = None
+                        if chunk_data.get("done"):
+                            finish_reason = chunk_data.get("done_reason", "stop")
+
+                            if chunk_data.get("prompt_eval_count") or chunk_data.get("eval_count"):
+                                prompt_tokens = chunk_data.get("prompt_eval_count", 0)
+                                completion_tokens = chunk_data.get("eval_count", 0)
+                                usage = CanonicalUsage(
+                                    prompt_tokens=prompt_tokens,
+                                    completion_tokens=completion_tokens,
+                                    total_tokens=prompt_tokens + completion_tokens,
+                                )
+
+                        if delta or finish_reason:
+                            yield CanonicalStreamChunk(
+                                request_id=request.request_id,
+                                delta=delta,
+                                finish_reason=finish_reason,
+                                usage=usage,
+                            )
+
+                    except json.JSONDecodeError:
+                        continue
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
                 message=f"Failed to connect to Ollama: {str(e)}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
             )
-
-            async for line in response.aiter_lines():
-                if not line.strip():
-                    continue
-
-                try:
-                    chunk_data = json.loads(line)
-
-                    # Extract content delta
-                    delta = ""
-                    if chunk_data.get("message") and chunk_data["message"].get("content"):
-                        delta = chunk_data["message"]["content"]
-
-                    # Check if done
-                    finish_reason = None
-                    usage = None
-                    if chunk_data.get("done"):
-                        finish_reason = chunk_data.get("done_reason", "stop")
-
-                        # Extract token counts if available
-                        if chunk_data.get("prompt_eval_count") or chunk_data.get("eval_count"):
-                            prompt_tokens = chunk_data.get("prompt_eval_count", 0)
-                            completion_tokens = chunk_data.get("eval_count", 0)
-                            usage = CanonicalUsage(
-                                prompt_tokens=prompt_tokens,
-                                completion_tokens=completion_tokens,
-                                total_tokens=prompt_tokens + completion_tokens,
-                            )
-
-                    if delta or finish_reason:
-                        yield CanonicalStreamChunk(
-                            request_id=request.request_id,
-                            delta=delta,
-                            finish_reason=finish_reason,
-                            usage=usage,
-                        )
-
-                except json.JSONDecodeError:
-                    continue  # Skip invalid JSON

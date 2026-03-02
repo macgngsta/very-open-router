@@ -89,7 +89,7 @@ def _generate_field_html(field: ConfigField, current_values: Dict[str, Any]) -> 
         if field.env_var_name:
             parts.append(
                 f'<p class="text-xs opacity-60">Env: '
-                f'<code class="text-xs bg-base-200 px-1 rounded">{escape(field.env_var_name)}</code></p>'
+                f'<kbd class="kbd kbd-sm">{escape(field.env_var_name)}</kbd></p>'
             )
 
     # Close field wrapper

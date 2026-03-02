@@ -6,15 +6,7 @@ from app.providers.registry import ConfigField, ProviderConfigSchema, register_p
 
 @register_provider("internal")
 class InternalAdapter(OpenAIAdapter):
-    """
-    Adapter for internal OpenAI-compatible endpoints.
-
-    This is a thin wrapper around OpenAIAdapter since the internal
-    endpoint follows the OpenAI Chat Completions API format.
-    """
-
-    def __init__(self, provider_id: str, model_id: str, api_key: str, base_url: str):
-        super().__init__(provider_id, model_id, api_key, base_url)
+    """Thin wrapper over OpenAIAdapter for internal OpenAI-compatible endpoints."""
 
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:

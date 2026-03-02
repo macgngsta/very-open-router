@@ -103,6 +103,7 @@ async def init_db():
                 provider_type TEXT NOT NULL,
                 display_name TEXT NOT NULL,
                 base_url TEXT,
+                api_key TEXT,
                 api_key_env TEXT,
                 region TEXT,
                 enabled INTEGER NOT NULL DEFAULT 1,
@@ -946,7 +947,8 @@ async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
         db.row_factory = aiosqlite.Row
 
         query = """
-            SELECT provider_id, provider_type, display_name, base_url, api_key_env,
+            SELECT provider_id, provider_type, display_name, base_url,
+                   api_key, api_key_env,
                    region, enabled, priority, max_retries, timeout_seconds,
                    rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
             FROM providers
@@ -970,6 +972,7 @@ async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
                         "provider_type": row["provider_type"],
                         "display_name": row["display_name"],
                         "base_url": row["base_url"],
+                        "api_key": row["api_key"],
                         "api_key_env": row["api_key_env"],
                         "region": row["region"],
                         "enabled": bool(row["enabled"]),
@@ -993,7 +996,8 @@ async def get_provider(provider_id: str) -> Optional[Dict[str, Any]]:
         db.row_factory = aiosqlite.Row
         async with db.execute(
             """
-            SELECT provider_id, provider_type, display_name, base_url, api_key_env,
+            SELECT provider_id, provider_type, display_name, base_url,
+                   api_key, api_key_env,
                    region, enabled, priority, max_retries, timeout_seconds,
                    rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
             FROM providers
@@ -1013,6 +1017,7 @@ async def get_provider(provider_id: str) -> Optional[Dict[str, Any]]:
                 "provider_type": row["provider_type"],
                 "display_name": row["display_name"],
                 "base_url": row["base_url"],
+                "api_key": row["api_key"],
                 "api_key_env": row["api_key_env"],
                 "region": row["region"],
                 "enabled": bool(row["enabled"]),
@@ -1038,16 +1043,18 @@ async def create_provider(provider_data: Dict[str, Any]) -> str:
         await db.execute(
             """
             INSERT INTO providers (
-                provider_id, provider_type, display_name, base_url, api_key_env,
+                provider_id, provider_type, display_name, base_url,
+                api_key, api_key_env,
                 region, enabled, priority, max_retries, timeout_seconds,
                 rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
             (
                 provider_id,
                 provider_data["provider_type"],
                 provider_data["display_name"],
                 provider_data.get("base_url"),
+                provider_data.get("api_key"),
                 provider_data.get("api_key_env"),
                 provider_data.get("region"),
                 int(provider_data.get("enabled", True)),
@@ -1077,6 +1084,7 @@ async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
         "provider_type",
         "display_name",
         "base_url",
+        "api_key",
         "api_key_env",
         "region",
         "enabled",
