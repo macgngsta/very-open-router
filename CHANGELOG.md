@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **OpenTelemetry Integration**
+  - Per-request trace spans with routing decisions (mode, provider, model, attempts, latency)
+  - OTLP export configured via `OTEL_EXPORTER_OTLP_ENDPOINT` env var
+  - Auto-instrumentation of FastAPI routes via `opentelemetry-instrumentation-fastapi`
+  - Prometheus metrics endpoint at `/metrics`
+  - Counters: `router_requests_total`, `router_errors_total`, `router_cache_operations_total`, `router_rate_limit_rejections_total`
+  - Histograms: `router_request_duration_seconds`, `router_provider_latency_seconds`
+  - Gauge: `router_providers_healthy`
+- **Streaming Response Cache**
+  - Streaming responses are now assembled and cached for replay
+  - Subsequent identical streaming requests replay from cache as SSE without hitting the provider
+  - Works for both OpenAI and Anthropic streaming formats
+  - Respects `X-Router-No-Cache: true` header for bypass
+- **Admin Dashboard Polish**
+  - Provider health table now shows rolling p50/p95 latency per provider
+  - Provider health table shows RPM usage with progress bars and limits
+  - Cache hit rate, entries, evictions, and bypasses shown in dashboard summary
 - **Latency-Aware Failover**
   - Rolling 5-minute sliding window tracking p50/p95/avg latency per provider
   - Failover chains auto-deprioritize providers with degraded p95 latency (configurable threshold)

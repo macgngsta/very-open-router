@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     router_admin_token: Optional[str] = None
     router_cookie_secret: Optional[str] = None
 
+    # Telemetry
+    otel_exporter_otlp_endpoint: Optional[str] = None
+    otel_service_name: str = "very-open-router"
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

@@ -38,7 +38,7 @@ Cache identical requests to avoid redundant API calls. High impact for dev workf
 - [x] `X-Router-Cache: hit|miss` response header
 - [x] LRU eviction with configurable max entries
 - [x] Admin cache clear endpoint (`/admin/api/cache/clear`)
-- [ ] Streaming-aware (cache assembled response, replay as stream)
+- [x] Streaming-aware (assemble streamed response, cache, replay as SSE stream)
 - [ ] Per-model/provider TTL configuration via admin UI
 
 ### Token-Aware Rate Limiting
@@ -60,7 +60,7 @@ Real-time latency signals from health checks feed into routing decisions.
 - [x] Configurable latency threshold (`routing.failover.latency_threshold_ms`, default 5000ms)
 - [x] Rolling latency feeds into smart-mode candidate scoring
 - [x] Admin API: `GET /admin/api/latency/stats`
-- [ ] Latency sparklines in admin health dashboard
+- [x] Latency p50/p95 and rate-limit usage in admin dashboard health table
 
 ### One-Command Setup
 Reduce time-to-running to under 60 seconds.
@@ -76,9 +76,13 @@ Reduce time-to-running to under 60 seconds.
 ### OpenTelemetry Integration
 Export traces and metrics for teams with existing observability stacks.
 
-- [ ] OTLP trace export (per-request spans with routing decisions)
-- [ ] Prometheus metrics endpoint (`/metrics`)
-- [ ] Configurable via env vars (`OTEL_EXPORTER_OTLP_ENDPOINT`)
+- [x] OTLP trace export (per-request spans with routing decisions, provider, model, attempts)
+- [x] Prometheus metrics endpoint (`/metrics`)
+- [x] Prometheus counters: `router_requests_total`, `router_errors_total`, `router_cache_operations_total`
+- [x] Prometheus histograms: `router_request_duration_seconds`, `router_provider_latency_seconds`
+- [x] Prometheus gauge: `router_providers_healthy`
+- [x] Configurable via env vars (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`)
+- [x] Auto-instrumentation of FastAPI routes via `opentelemetry-instrumentation-fastapi`
 - [ ] Trace context propagation to upstream providers
 
 ## Future

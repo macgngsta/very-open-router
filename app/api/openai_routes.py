@@ -11,7 +11,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.api import routing_headers
 from app.api.auth import get_tenant as _get_tenant
 from app.cache import response_cache
-from app.models.canonical import CanonicalMessage, CanonicalRequest, CanonicalToolDefinition
+from app.models.canonical import (
+    CanonicalMessage,
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalToolDefinition,
+)
 from app.models.openai import (
     ChatCompletionChoice,
     ChatCompletionChunk,
@@ -26,6 +31,7 @@ from app.models.openai import (
 )
 from app.routing.router import execute_stream_with_v02_routing, execute_with_v02_routing
 from app.services import AppServices, get_services
+from app.telemetry import record_cache_op
 
 logger = logging.getLogger(__name__)
 
@@ -102,16 +108,81 @@ async def chat_completions(
 
         no_cache = request.headers.get("x-router-no-cache", "").lower() == "true"
 
-        # Handle streaming (cache bypass — streams are not cached)
+        # Handle streaming
         if canonical_req.stream:
+            # Check streaming cache first
+            if not no_cache:
+                entry = response_cache.get_entry(canonical_req)
+                if entry is not None:
+                    record_cache_op("hit")
+                    cached = entry.response
+
+                    async def replay_generator():
+                        """Replay a cached response as an SSE stream."""
+                        content = cached.content or ""
+                        chunk_size = 20
+                        for i in range(0, max(len(content), 1), chunk_size):
+                            piece = content[i : i + chunk_size]
+                            openai_chunk = ChatCompletionChunk(
+                                id=canonical_req.request_id,
+                                created=int(time.time()),
+                                model=openai_req.model,
+                                choices=[
+                                    ChatCompletionChunkChoice(
+                                        index=0,
+                                        delta=ChatCompletionChunkDelta(content=piece),
+                                        finish_reason=None,
+                                    )
+                                ],
+                            )
+                            yield f"data: {openai_chunk.model_dump_json(exclude_none=True)}\n\n"
+                        final_chunk = ChatCompletionChunk(
+                            id=canonical_req.request_id,
+                            created=int(time.time()),
+                            model=openai_req.model,
+                            choices=[
+                                ChatCompletionChunkChoice(
+                                    index=0,
+                                    delta=ChatCompletionChunkDelta(content=None),
+                                    finish_reason=cached.finish_reason or "stop",
+                                )
+                            ],
+                        )
+                        yield f"data: {final_chunk.model_dump_json(exclude_none=True)}\n\n"
+                        yield "data: [DONE]\n\n"
+
+                    replay_headers = {
+                        "Cache-Control": "no-cache",
+                        "Connection": "keep-alive",
+                        "X-Router-Cache": "hit",
+                        **routing_headers(cached.routing_metadata),
+                    }
+                    return StreamingResponse(
+                        replay_generator(),
+                        media_type="text/event-stream",
+                        headers=replay_headers,
+                    )
+
             metadata, chunk_stream = await execute_stream_with_v02_routing(
                 canonical_req, config_manager=services.config
             )
 
+            if not no_cache:
+                record_cache_op("miss")
+
             async def stream_generator():
-                """Generate SSE stream in OpenAI format."""
+                """Generate SSE stream in OpenAI format and assemble for cache."""
+                assembled_parts: list[str] = []
+                final_finish_reason = None
+                final_usage = None
                 try:
                     async for chunk in chunk_stream:
+                        if chunk.delta:
+                            assembled_parts.append(chunk.delta)
+                        if chunk.finish_reason:
+                            final_finish_reason = chunk.finish_reason
+                        if chunk.usage:
+                            final_usage = chunk.usage
                         openai_chunk = ChatCompletionChunk(
                             id=canonical_req.request_id,
                             created=int(time.time()),
@@ -130,6 +201,20 @@ async def chat_completions(
 
                     yield "data: [DONE]\n\n"
 
+                    # Cache the assembled response
+                    if not no_cache and assembled_parts:
+                        assembled = CanonicalResponse(
+                            request_id=canonical_req.request_id,
+                            content="".join(assembled_parts),
+                            model=openai_req.model,
+                            provider_id=metadata.get("provider_id", "unknown"),
+                            tier="",
+                            finish_reason=final_finish_reason or "stop",
+                            usage=final_usage,
+                            routing_metadata=metadata,
+                        )
+                        response_cache.put(canonical_req, assembled)
+
                 except Exception as e:
                     logger.error(f"Streaming error: {e}", exc_info=True)
                     error_data = {"error": {"message": str(e), "type": "stream_error"}}
@@ -138,6 +223,7 @@ async def chat_completions(
             stream_headers = {
                 "Cache-Control": "no-cache",
                 "Connection": "keep-alive",
+                "X-Router-Cache": "miss",
                 **routing_headers(metadata),
             }
             return StreamingResponse(
@@ -152,6 +238,7 @@ async def chat_completions(
             if not no_cache:
                 cached = response_cache.get(canonical_req)
                 if cached:
+                    record_cache_op("hit")
                     headers = routing_headers(cached.routing_metadata)
                     headers["X-Router-Cache"] = "hit"
                     openai_response = ChatCompletionResponse(
@@ -179,8 +266,10 @@ async def chat_completions(
                     )
             else:
                 response_cache.record_bypass()
+                record_cache_op("bypass")
 
             response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
+            record_cache_op("miss")
             headers = routing_headers(response.routing_metadata)
             headers["X-Router-Cache"] = "miss"
 

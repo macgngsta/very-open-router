@@ -112,6 +112,25 @@
 {% endif %}
 {% endif %}
 
+<!-- Cache & Rate Limiting -->
+<h2 class="text-xl font-semibold mb-3">Cache & Rate Limits</h2>
+<div class="stats stats-vertical md:stats-horizontal shadow w-full mb-6">
+    <div class="stat">
+        <div class="stat-title">Cache Hit Rate</div>
+        <div class="stat-value text-lg">{{ cache_stats.hit_rate | default(0) | round(2) }}%</div>
+        <div class="stat-desc">{{ cache_stats.hits | default(0) }} hits / {{ cache_stats.misses | default(0) }} misses</div>
+    </div>
+    <div class="stat">
+        <div class="stat-title">Cached Entries</div>
+        <div class="stat-value text-lg">{{ cache_stats.entries | default(0) }}</div>
+        <div class="stat-desc">{{ cache_stats.evictions | default(0) }} evictions</div>
+    </div>
+    <div class="stat">
+        <div class="stat-title">Cache Bypasses</div>
+        <div class="stat-value text-lg">{{ cache_stats.bypasses | default(0) }}</div>
+    </div>
+</div>
+
 <!-- Provider Health Table -->
 <h2 class="text-xl font-semibold mb-3">Provider Health</h2>
 <div class="card bg-base-100 shadow mb-6">
@@ -122,9 +141,10 @@
                     <tr>
                         <th>Provider</th>
                         <th>Health</th>
+                        <th>Latency (p50 / p95)</th>
+                        <th>RPM</th>
                         <th>Calls</th>
                         <th>Success Rate</th>
-                        <th>Avg Latency</th>
                         <th>Errors</th>
                         <th>Last Checked</th>
                     </tr>
@@ -142,9 +162,29 @@
                             <span class="badge badge-ghost badge-sm">{{ provider.current_health }}</span>
                             {% endif %}
                         </td>
+                        <td>
+                            {% set lat = latency_stats.get(provider.provider_id, {}) if latency_stats else {} %}
+                            {% if lat.get('p50') is not none %}
+                            <span class="font-mono text-xs">{{ lat.p50 | round(0) | int }}ms</span>
+                            <span class="opacity-50">/</span>
+                            <span class="font-mono text-xs {% if lat.get('p95', 0) > 5000 %}text-error{% endif %}">{{ lat.p95 | round(0) | int }}ms</span>
+                            {% else %}
+                            <span class="opacity-40">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set rl = ratelimit_stats.get(provider.provider_id, {}) if ratelimit_stats else {} %}
+                            {% if rl.get('rpm_limit', 0) > 0 %}
+                            <div class="flex items-center gap-1">
+                                <span class="font-mono text-xs">{{ rl.rpm }}/{{ rl.rpm_limit }}</span>
+                                <progress class="progress progress-sm w-12 {% if rl.rpm_pct > 80 %}progress-error{% elif rl.rpm_pct > 50 %}progress-warning{% else %}progress-success{% endif %}" value="{{ rl.rpm_pct }}" max="100"></progress>
+                            </div>
+                            {% else %}
+                            <span class="opacity-40 text-xs">no limit</span>
+                            {% endif %}
+                        </td>
                         <td>{{ provider.total_calls }}</td>
                         <td>{{ provider.success_rate }}%</td>
-                        <td>{{ provider.avg_latency_ms }}ms</td>
                         <td>{{ provider.error_count }}</td>
                         <td>
                             {% if provider.last_checked_at %}

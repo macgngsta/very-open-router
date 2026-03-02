@@ -110,12 +110,22 @@ async def execute_with_v02_routing(
     from app.routing.modes import RoutingMode, determine_routing_mode
     from app.routing.passthrough import route_passthrough
     from app.routing.smart_routing import route_smart
+    from app.telemetry import (
+        finish_routing_span,
+        record_error,
+        record_request,
+        start_routing_span,
+    )
 
     started_at = int(time.time() * 1000)
 
     # config_manager is now required (no fallback)
     if config_manager is None:
         raise RuntimeError("config_manager is required but was not provided")
+
+    span, token = start_routing_span(
+        request.request_id, "pending", request.model, request.ingress_protocol
+    )
 
     try:
         # Get config and settings
@@ -202,6 +212,35 @@ async def execute_with_v02_routing(
             request.request_id, routing_mode, execution_result, started_at
         )
 
+        # Telemetry: close span + record Prometheus metrics
+        ended_at_ms = int(time.time() * 1000)
+        duration_s = (ended_at_ms - started_at) / 1000.0
+        status_str = "error" if response.error else "success"
+        finish_routing_span(
+            span,
+            token,
+            provider_id=execution_result.final_provider_id if execution_result else "",
+            model_id=execution_result.final_model_id if execution_result else "",
+            attempt_count=execution_result.attempt_count if execution_result else 0,
+            latency_ms=ended_at_ms - started_at,
+            status=status_str,
+            error=response.error,
+        )
+        record_request(
+            ingress=request.ingress_protocol,
+            routing_mode=str(routing_mode),
+            provider=execution_result.final_provider_id if execution_result else "unknown",
+            model=execution_result.final_model_id if execution_result else "unknown",
+            status=status_str,
+            duration_s=duration_s,
+        )
+        if response.error:
+            record_error(
+                ingress=request.ingress_protocol,
+                provider=execution_result.final_provider_id if execution_result else "unknown",
+                error_type="provider_error",
+            )
+
         # Log request with v0.2 fields
         ended_at = int(time.time() * 1000)
         get_request_log_queue().enqueue(
@@ -247,8 +286,16 @@ async def execute_with_v02_routing(
     except Exception as e:
         logger.error(f"v0.2 routing failed: {e}", exc_info=True)
 
-        # Log failure
+        # Telemetry: error span
         ended_at = int(time.time() * 1000)
+        finish_routing_span(
+            span, token, status="error", error=str(e), latency_ms=ended_at - started_at
+        )
+        record_error(
+            ingress=request.ingress_protocol, provider="unknown", error_type="routing_error"
+        )
+
+        # Log failure
         get_request_log_queue().enqueue(
             {
                 "request_id": request.request_id,
