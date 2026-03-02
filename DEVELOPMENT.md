@@ -25,16 +25,16 @@ make setup            # uv sync + create .env
 ## Running the Server
 
 ```bash
-make dev              # dev mode with hot reload (port 5001)
+make dev              # dev mode with hot reload (port 6001)
 ```
 
 For production:
 
 ```bash
-uv run uvicorn app.main:app --host 0.0.0.0 --port 5001 --workers 2
+uv run uvicorn app.main:app --host 0.0.0.0 --port 6001 --workers 2
 ```
 
-Admin console: **http://localhost:5001/admin**
+Admin console: **http://localhost:6001/admin**
 
 ## Testing
 

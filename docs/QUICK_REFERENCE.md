@@ -113,7 +113,7 @@ make dev
 make test
 
 # 5. Open admin
-open http://localhost:5001/admin
+open http://localhost:6001/admin
 ```
 
 ---
@@ -125,7 +125,7 @@ open http://localhost:5001/admin
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 # Test API endpoint
-curl -X POST http://localhost:5001/v1/chat/completions \
+curl -X POST http://localhost:6001/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"auto","messages":[{"role":"user","content":"hi"}]}'
 

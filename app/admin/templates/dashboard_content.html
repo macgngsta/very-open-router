@@ -20,117 +20,6 @@
     </div>
 </div>
 
-<!-- v0.2 Routing Metrics -->
-<h2 class="text-xl font-semibold mb-3">Routing Modes (v0.2)</h2>
-<div class="stats stats-vertical md:stats-horizontal shadow w-full mb-6">
-    <div class="stat">
-        <div class="stat-title">Smart Routing</div>
-        <div class="stat-value">{{ routing_stats.smart_count }}</div>
-        <div class="stat-desc">{{ routing_stats.smart_pct }}%</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Failover</div>
-        <div class="stat-value">{{ routing_stats.failover_count }}</div>
-        <div class="stat-desc">{{ routing_stats.failover_pct }}%</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Pass-through</div>
-        <div class="stat-value">{{ routing_stats.passthrough_count }}</div>
-        <div class="stat-desc">{{ routing_stats.passthrough_pct }}%</div>
-    </div>
-</div>
-
-<!-- Smart Routing Details -->
-{% if smart_stats and (smart_stats.low_count or smart_stats.mid_count or smart_stats.high_count) %}
-<h2 class="text-xl font-semibold mb-3">Smart Routing Tier Distribution</h2>
-<div class="stats stats-vertical lg:stats-horizontal shadow w-full mb-6">
-    <div class="stat">
-        <div class="stat-title">Low Tier</div>
-        <div class="stat-value text-info">{{ smart_stats.low_count }}</div>
-        <div class="stat-desc">{{ smart_stats.low_pct }}% of smart requests</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Mid Tier</div>
-        <div class="stat-value text-warning">{{ smart_stats.mid_count }}</div>
-        <div class="stat-desc">{{ smart_stats.mid_pct }}% of smart requests</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">High Tier</div>
-        <div class="stat-value text-error">{{ smart_stats.high_count }}</div>
-        <div class="stat-desc">{{ smart_stats.high_pct }}% of smart requests</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Classifier Usage</div>
-        <div class="stat-value">{{ smart_stats.classifier_used_count }}</div>
-        <div class="stat-desc">{{ smart_stats.classifier_used_pct }}% classified</div>
-    </div>
-</div>
-{% endif %}
-
-<!-- Failover Statistics -->
-{% if failover_stats and failover_stats.multi_attempt_count %}
-<h2 class="text-xl font-semibold mb-3">Failover Statistics</h2>
-<div class="stats stats-vertical md:stats-horizontal shadow w-full mb-6">
-    <div class="stat">
-        <div class="stat-title">Multi-Attempt Requests</div>
-        <div class="stat-value">{{ failover_stats.multi_attempt_count }}</div>
-        <div class="stat-desc">{{ failover_stats.multi_attempt_pct }}% had retries</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Avg Attempts</div>
-        <div class="stat-value">{{ failover_stats.avg_attempts }}</div>
-        <div class="stat-desc">Max: {{ failover_stats.max_attempts }}</div>
-    </div>
-</div>
-
-{% if failover_stats.top_reasons %}
-<h3 class="text-lg font-semibold mb-2">Top Failover Reasons</h3>
-<div class="card bg-base-100 shadow mb-6">
-    <div class="card-body p-0">
-        <div class="overflow-x-auto">
-            <table class="table table-sm">
-                <thead>
-                    <tr>
-                        <th>Reason</th>
-                        <th>Count</th>
-                        <th>Percentage</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for reason in failover_stats.top_reasons %}
-                    <tr>
-                        <td><kbd class="kbd kbd-sm">{{ reason.reason }}</kbd></td>
-                        <td>{{ reason.count }}</td>
-                        <td>{{ reason.pct }}%</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-{% endif %}
-{% endif %}
-
-<!-- Cache & Rate Limiting -->
-<h2 class="text-xl font-semibold mb-3">Cache & Rate Limits</h2>
-<div class="stats stats-vertical md:stats-horizontal shadow w-full mb-6">
-    <div class="stat">
-        <div class="stat-title">Cache Hit Rate</div>
-        <div class="stat-value text-lg">{{ cache_stats.hit_rate | default(0) | round(2) }}%</div>
-        <div class="stat-desc">{{ cache_stats.hits | default(0) }} hits / {{ cache_stats.misses | default(0) }} misses</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Cached Entries</div>
-        <div class="stat-value text-lg">{{ cache_stats.entries | default(0) }}</div>
-        <div class="stat-desc">{{ cache_stats.evictions | default(0) }} evictions</div>
-    </div>
-    <div class="stat">
-        <div class="stat-title">Cache Bypasses</div>
-        <div class="stat-value text-lg">{{ cache_stats.bypasses | default(0) }}</div>
-    </div>
-</div>
-
 <!-- Provider Health Table -->
 <h2 class="text-xl font-semibold mb-3">Provider Health</h2>
 <div class="card bg-base-100 shadow mb-6">
@@ -154,12 +43,18 @@
                     <tr class="hover:bg-base-300">
                         <td class="font-medium">{{ provider.provider_id }}</td>
                         <td>
-                            {% if provider.current_health == 'ok' %}
-                            <span class="badge badge-success badge-sm">{{ provider.current_health }}</span>
+                            {% if provider.current_health == 'available' or provider.current_health == 'ok' %}
+                            <span class="badge badge-success badge-sm">active</span>
+                            {% elif provider.current_health == 'missing_key' %}
+                            <span class="badge badge-outline badge-warning badge-sm">missing key</span>
+                            {% elif provider.current_health == 'expired_creds' %}
+                            <span class="badge badge-outline badge-warning badge-sm">expired creds</span>
+                            {% elif provider.current_health == 'inactive' %}
+                            <span class="badge badge-outline badge-sm">inactive</span>
                             {% elif provider.current_health == 'error' %}
-                            <span class="badge badge-error badge-sm">{{ provider.current_health }}</span>
+                            <span class="badge badge-outline badge-error badge-sm">error</span>
                             {% else %}
-                            <span class="badge badge-ghost badge-sm">{{ provider.current_health }}</span>
+                            <span class="badge badge-outline badge-sm">{{ provider.current_health }}</span>
                             {% endif %}
                         </td>
                         <td>
@@ -235,6 +130,85 @@
         </div>
     </div>
 </div>
+
+<!-- Routing & Cache Details (collapsible) -->
+{% if summary.total_calls > 0 %}
+<div class="collapse collapse-arrow bg-base-100 shadow mb-6">
+    <input type="checkbox" />
+    <div class="collapse-title font-semibold">Routing & Cache Details</div>
+    <div class="collapse-content space-y-4">
+        <h3 class="text-lg font-semibold">Routing Modes</h3>
+        <div class="stats stats-vertical md:stats-horizontal shadow w-full">
+            <div class="stat">
+                <div class="stat-title">Smart</div>
+                <div class="stat-value text-lg">{{ routing_stats.smart_count }}</div>
+                <div class="stat-desc">{{ routing_stats.smart_pct }}%</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Failover</div>
+                <div class="stat-value text-lg">{{ routing_stats.failover_count }}</div>
+                <div class="stat-desc">{{ routing_stats.failover_pct }}%</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Pass-through</div>
+                <div class="stat-value text-lg">{{ routing_stats.passthrough_count }}</div>
+                <div class="stat-desc">{{ routing_stats.passthrough_pct }}%</div>
+            </div>
+        </div>
+
+        {% if smart_stats and (smart_stats.low_count or smart_stats.mid_count or smart_stats.high_count) %}
+        <h3 class="text-lg font-semibold">Smart Tier Distribution</h3>
+        <div class="stats stats-vertical lg:stats-horizontal shadow w-full">
+            <div class="stat">
+                <div class="stat-title">Low</div>
+                <div class="stat-value text-lg text-info">{{ smart_stats.low_count }}</div>
+                <div class="stat-desc">{{ smart_stats.low_pct }}%</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Mid</div>
+                <div class="stat-value text-lg text-warning">{{ smart_stats.mid_count }}</div>
+                <div class="stat-desc">{{ smart_stats.mid_pct }}%</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">High</div>
+                <div class="stat-value text-lg text-error">{{ smart_stats.high_count }}</div>
+                <div class="stat-desc">{{ smart_stats.high_pct }}%</div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if failover_stats and failover_stats.multi_attempt_count %}
+        <h3 class="text-lg font-semibold">Failover</h3>
+        <div class="stats stats-vertical md:stats-horizontal shadow w-full">
+            <div class="stat">
+                <div class="stat-title">Multi-Attempt</div>
+                <div class="stat-value text-lg">{{ failover_stats.multi_attempt_count }}</div>
+                <div class="stat-desc">{{ failover_stats.multi_attempt_pct }}% had retries</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Avg Attempts</div>
+                <div class="stat-value text-lg">{{ failover_stats.avg_attempts }}</div>
+                <div class="stat-desc">Max: {{ failover_stats.max_attempts }}</div>
+            </div>
+        </div>
+        {% endif %}
+
+        <h3 class="text-lg font-semibold">Cache</h3>
+        <div class="stats stats-vertical md:stats-horizontal shadow w-full">
+            <div class="stat">
+                <div class="stat-title">Hit Rate</div>
+                <div class="stat-value text-lg">{{ cache_stats.hit_rate | default(0) | round(2) }}%</div>
+                <div class="stat-desc">{{ cache_stats.hits | default(0) }} hits / {{ cache_stats.misses | default(0) }} misses</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Entries</div>
+                <div class="stat-value text-lg">{{ cache_stats.entries | default(0) }}</div>
+                <div class="stat-desc">{{ cache_stats.evictions | default(0) }} evictions</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- Recent Errors -->
 {% if recent_errors %}

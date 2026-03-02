@@ -2,7 +2,7 @@
 # smoke_test.sh — Quick health check against a running Very Open Router.
 #
 # Usage:
-#   bash scripts/smoke_test.sh                  # defaults: localhost:5001
+#   bash scripts/smoke_test.sh                  # defaults: localhost:6001
 #   ROUTER_URL=http://host:9000 bash scripts/smoke_test.sh
 #   API_KEY=vor_xxx ADMIN_TOKEN=yyy bash scripts/smoke_test.sh
 #
@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-ROUTER_URL="${ROUTER_URL:-http://localhost:5001}"
+ROUTER_URL="${ROUTER_URL:-http://localhost:6001}"
 API_KEY="${API_KEY:-}"
 ADMIN_TOKEN="${ADMIN_TOKEN:-}"
 

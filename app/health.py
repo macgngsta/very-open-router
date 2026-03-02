@@ -55,6 +55,33 @@ async def check_provider(
         if not provider_type:
             return False, None, "Provider type not specified"
 
+        if provider_type == "bedrock":
+            try:
+                import boto3
+                from botocore.exceptions import (
+                    ClientError,
+                    NoCredentialsError,
+                    TokenRetrievalError,
+                )
+
+                sts = boto3.client("sts")
+                sts.get_caller_identity()
+            except NoCredentialsError:
+                return False, None, "Missing AWS credentials"
+            except (ClientError, TokenRetrievalError) as cred_err:
+                return False, None, f"AWS credentials expired: {cred_err}"
+            except Exception as cred_err:
+                return False, None, f"AWS credentials invalid: {cred_err}"
+        else:
+            needs_key = provider_type not in ("ollama",)
+            api_key = provider_config.get("api_key")
+            api_key_env = provider_config.get("api_key_env")
+            if needs_key and not api_key and api_key_env:
+                import os
+
+                if not os.getenv(api_key_env):
+                    return False, None, f"Missing API key: {api_key_env}"
+
         adapter = await _get_or_create_adapter(provider_id, provider_config, config_version)
 
         result = await adapter.test_connection()
@@ -89,6 +116,10 @@ async def check_all(config_manager: ConfigManager) -> dict[str, dict[str, Any]]:
 
     results = {}
     for provider_id, provider_config in providers.items():
+        if not provider_config.enabled:
+            _adapter_cache.pop(provider_id, None)
+            continue
+
         ok, latency_ms, error_message = await check_provider(
             provider_id=provider_id,
             provider_config=provider_config.model_dump(),
