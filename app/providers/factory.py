@@ -67,9 +67,11 @@ async def create_adapter(
 
     pooled_key = key_pool.next_key(provider_id)
     if pooled_key:
-        provider_config = dict(provider_config)
+        # Mark the caller's dict so the executor can report errors for this key
+        if provider_config is not None:
+            provider_config["_pooled_key"] = pooled_key
+        provider_config = dict(provider_config or {})
         provider_config["api_key"] = pooled_key
-        provider_config["_pooled_key"] = pooled_key  # stash for error reporting
 
     # Build adapter kwargs
     try:
