@@ -12,7 +12,7 @@ This tests real-world scenarios like:
 - Observing config-reload propagation delay
 
 Prerequisites:
-    1. Router running:  uvicorn app.main:app --port 5001
+    1. Router running:  uvicorn app.main:app --port 6001
     2. API key created: python scripts/create_test_api_key.py
     3. Admin token set:  ROUTER_ADMIN_TOKEN in .env
     4. Bedrock configured with valid AWS creds
@@ -25,7 +25,7 @@ Usage:
     # Custom
     python scripts/provider_switch_test.py \\
         --total 30 --switch-at 15 --delay 0.5 \\
-        --router-url http://localhost:5001 \\
+        --router-url http://localhost:6001 \\
         --api-key "your-api-key"
 
     # Only Bedrock (no switch)
@@ -43,7 +43,7 @@ import requests
 
 # ── Defaults ────────────────────────────────────────────────────────────────
 
-ROUTER_URL = "http://localhost:5001"
+ROUTER_URL = "http://localhost:6001"
 ADMIN_TOKEN = None  # Read from args or .env
 
 PHASE_A_PROVIDER = "bedrock"

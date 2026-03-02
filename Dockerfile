@@ -14,11 +14,11 @@ RUN mkdir -p /data
 ENV DATABASE_PATH=/data/router.sqlite \
     METRICS_DATABASE_PATH=/data/metrics.sqlite \
     LOG_LEVEL=INFO \
-    PORT=5001
+    PORT=6001
 
-EXPOSE 5001
+EXPOSE 6001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/healthz')"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:6001/healthz')"]
 
-CMD ["uv", "run", "--no-dev", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5001"]
+CMD ["uv", "run", "--no-dev", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "6001"]

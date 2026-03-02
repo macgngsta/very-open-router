@@ -60,9 +60,18 @@
                         <option value="">Select provider type...</option>
                         <option value="openai" {% if provider and provider.get('provider_type') == 'openai' %}selected{% endif %}>OpenAI</option>
                         <option value="anthropic" {% if provider and provider.get('provider_type') == 'anthropic' %}selected{% endif %}>Anthropic</option>
+                        <option value="gemini" {% if provider and provider.get('provider_type') == 'gemini' %}selected{% endif %}>Google Gemini</option>
                         <option value="bedrock" {% if provider and provider.get('provider_type') == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
                         <option value="ollama" {% if provider and provider.get('provider_type') == 'ollama' %}selected{% endif %}>Ollama</option>
-                        <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal OpenAI-compatible</option>
+                        <option value="groq" {% if provider and provider.get('provider_type') == 'groq' %}selected{% endif %}>Groq</option>
+                        <option value="together" {% if provider and provider.get('provider_type') == 'together' %}selected{% endif %}>Together AI</option>
+                        <option value="fireworks" {% if provider and provider.get('provider_type') == 'fireworks' %}selected{% endif %}>Fireworks AI</option>
+                        <option value="mistral" {% if provider and provider.get('provider_type') == 'mistral' %}selected{% endif %}>Mistral AI</option>
+                        <option value="deepseek" {% if provider and provider.get('provider_type') == 'deepseek' %}selected{% endif %}>DeepSeek</option>
+                        <option value="xai" {% if provider and provider.get('provider_type') == 'xai' %}selected{% endif %}>xAI (Grok)</option>
+                        <option value="openrouter" {% if provider and provider.get('provider_type') == 'openrouter' %}selected{% endif %}>OpenRouter</option>
+                        <option value="azure_openai" {% if provider and provider.get('provider_type') == 'azure_openai' %}selected{% endif %}>Azure OpenAI</option>
+                        <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal/Custom</option>
                     </select>
                 </fieldset>
 

@@ -30,7 +30,12 @@ async def validate_model(candidate_id: int) -> dict[str, Any]:
     # Call provider-specific validation
     provider_type = provider["provider_type"]
 
-    if provider_type == "openai":
+    OPENAI_COMPATIBLE = {
+        "openai", "internal", "groq", "together", "fireworks",
+        "mistral", "deepseek", "xai", "openrouter",
+    }
+
+    if provider_type in OPENAI_COMPATIBLE:
         return await validate_openai_model(provider, candidate)
     elif provider_type == "anthropic":
         return await validate_anthropic_model(provider, candidate)
@@ -38,10 +43,12 @@ async def validate_model(candidate_id: int) -> dict[str, Any]:
         return await validate_ollama_model(provider, candidate)
     elif provider_type == "bedrock":
         return await validate_bedrock_model(provider, candidate)
-    elif provider_type == "internal":
-        return await validate_openai_model(provider, candidate)  # Same as OpenAI
+    elif provider_type == "gemini":
+        return await validate_gemini_model(provider, candidate)
+    elif provider_type == "azure_openai":
+        return await validate_azure_openai_model(provider, candidate)
     else:
-        return {"ok": False, "message": f"Unknown provider type: {provider_type}", "latency_ms": 0}
+        return {"ok": False, "message": f"Unsupported provider type: {provider_type}", "latency_ms": 0}
 
 
 async def validate_openai_model(provider: dict, candidate: dict) -> dict[str, Any]:
@@ -221,4 +228,84 @@ async def validate_bedrock_model(provider: dict, candidate: dict) -> dict[str, A
         }
     except Exception as e:
         logger.error(f"Error validating Bedrock model: {e}")
+        return {"ok": False, "message": str(e), "latency_ms": 0}
+
+
+async def validate_gemini_model(provider: dict, candidate: dict) -> dict[str, Any]:
+    """Validate Google Gemini model exists."""
+    start = time.time()
+
+    try:
+        api_key_env = provider.get("api_key_env", "GEMINI_API_KEY")
+        api_key = os.getenv(api_key_env)
+
+        if not api_key:
+            return {"ok": False, "message": f"Missing API key: {api_key_env}", "latency_ms": 0}
+
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+            )
+
+            if response.status_code != 200:
+                return {
+                    "ok": False,
+                    "message": f"API error: {response.status_code}",
+                    "latency_ms": (time.time() - start) * 1000,
+                }
+
+            models = response.json().get("models", [])
+            model_ids = [m.get("name", "").removeprefix("models/") for m in models]
+
+            model_exists = candidate["provider_model_id"] in model_ids
+            latency = (time.time() - start) * 1000
+
+            if model_exists:
+                return {"ok": True, "message": "Model found", "latency_ms": latency}
+            return {
+                "ok": False,
+                "message": f"Model not found. Available: {len(model_ids)} models",
+                "latency_ms": latency,
+            }
+    except Exception as e:
+        logger.error(f"Error validating Gemini model: {e}")
+        return {"ok": False, "message": str(e), "latency_ms": 0}
+
+
+async def validate_azure_openai_model(provider: dict, candidate: dict) -> dict[str, Any]:
+    """Validate Azure OpenAI deployment exists."""
+    start = time.time()
+
+    try:
+        endpoint = provider.get("base_url", "")
+        api_key_env = provider.get("api_key_env", "AZURE_OPENAI_API_KEY")
+        api_key = os.getenv(api_key_env)
+
+        if not api_key:
+            return {"ok": False, "message": f"Missing API key: {api_key_env}", "latency_ms": 0}
+        if not endpoint:
+            return {"ok": False, "message": "Azure endpoint not configured", "latency_ms": 0}
+
+        api_version = provider.get("api_version", "2024-10-21")
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                f"{endpoint}/openai/models?api-version={api_version}",
+                headers={"api-key": api_key},
+            )
+
+            latency = (time.time() - start) * 1000
+            if response.status_code != 200:
+                return {"ok": False, "message": f"API error: {response.status_code}", "latency_ms": latency}
+
+            models = response.json().get("data", [])
+            model_ids = [m["id"] for m in models]
+            if candidate["provider_model_id"] in model_ids:
+                return {"ok": True, "message": "Model found", "latency_ms": latency}
+            return {
+                "ok": False,
+                "message": f"Model not found. Available: {len(model_ids)} models",
+                "latency_ms": latency,
+            }
+    except Exception as e:
+        logger.error(f"Error validating Azure OpenAI model: {e}")
         return {"ok": False, "message": str(e), "latency_ms": 0}

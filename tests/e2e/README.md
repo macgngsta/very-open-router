@@ -148,8 +148,8 @@ Generated via `scripts/create_test_api_key.py`. Update the `TEST_API_KEY` variab
 ## Troubleshooting
 
 ### Tests Fail with "Connection Refused"
-- Ensure server is running: `curl http://localhost:5001/healthz`
-- Check port 5001 is not blocked by firewall
+- Ensure server is running: `curl http://localhost:6001/healthz`
+- Check port 6001 is not blocked by firewall
 
 ### Provider Tests Skipped
 - Provider disabled via environment variable (`{PROVIDER}_ENABLED=false`)

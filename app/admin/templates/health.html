@@ -3,7 +3,18 @@
 {% block title %}Provider Health{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">Provider Health History</h1>
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">Provider Health History</h1>
+    {% if selected_provider %}
+    <button class="btn btn-ghost btn-sm"
+            hx-get="/admin/health?provider_id={{ selected_provider }}&window_ms={{ window_ms }}"
+            hx-target="#health-content" hx-swap="innerHTML"
+            hx-indicator="#health-refresh-spinner">
+        <span id="health-refresh-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+        Refresh
+    </button>
+    {% endif %}
+</div>
 
 <!-- Provider Selector -->
 {% if providers %}
@@ -53,7 +64,7 @@
 </div>
 {% endif %}
 
-<div id="health-content" hx-get="/admin/health?provider={{ selected_provider }}&window_ms={{ window_ms }}" hx-trigger="every 30s" hx-swap="innerHTML">
+<div id="health-content">
     {% if selected_provider %}
     <!-- Current Status -->
     <div class="card bg-base-100 shadow mb-6">
@@ -64,11 +75,11 @@
                     <div class="stat-title">Health Status</div>
                     <div class="stat-value text-lg">
                         {% if current_health.status == 'ok' %}
-                        <span class="badge badge-success badge-lg">{{ current_health.status }}</span>
+                        <span class="badge badge-success badge-lg">active</span>
                         {% elif current_health.status == 'error' %}
-                        <span class="badge badge-error badge-lg">{{ current_health.status }}</span>
+                        <span class="badge badge-outline badge-error badge-lg">error</span>
                         {% else %}
-                        <span class="badge badge-ghost badge-lg">{{ current_health.status or 'unknown' }}</span>
+                        <span class="badge badge-outline badge-lg">{{ current_health.status or 'unknown' }}</span>
                         {% endif %}
                     </div>
                 </div>
@@ -134,7 +145,7 @@
                                 {% if check.ok %}
                                 <span class="badge badge-success badge-sm">ok</span>
                                 {% else %}
-                                <span class="badge badge-error badge-sm">error</span>
+                                <span class="badge badge-outline badge-error badge-sm">error</span>
                                 {% endif %}
                             </td>
                             <td>

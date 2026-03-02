@@ -62,7 +62,7 @@ make dev
 Verify it's up:
 
 ```bash
-curl http://localhost:5001/healthz
+curl http://localhost:6001/healthz
 # {"status": "ok"}
 ```
 
@@ -74,7 +74,7 @@ Use the standard OpenAI SDK — just point it at the router:
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://localhost:5001/v1",
+    base_url="http://localhost:6001/v1",
     api_key="your-api-key"
 )
 
@@ -88,7 +88,7 @@ print(response.choices[0].message.content)
 Or with curl:
 
 ```bash
-curl http://localhost:5001/v1/chat/completions \
+curl http://localhost:6001/v1/chat/completions \
   -H "Authorization: Bearer your-api-key" \
   -H "Content-Type: application/json" \
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Say hello"}]}'
@@ -112,7 +112,7 @@ for chunk in client.chat.completions.create(
 import anthropic
 
 client = anthropic.Anthropic(
-    base_url="http://localhost:5001",
+    base_url="http://localhost:6001",
     api_key="your-api-key"
 )
 
@@ -126,7 +126,7 @@ print(response.content[0].text)
 
 ## 5. Admin dashboard
 
-Open **http://localhost:5001/admin** and log in with the `ROUTER_ADMIN_TOKEN` from your `.env`.
+Open **http://localhost:6001/admin** and log in with the `ROUTER_ADMIN_TOKEN` from your `.env`.
 
 From here you can:
 

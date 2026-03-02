@@ -22,12 +22,17 @@
         {% endif %}
     </td>
     <td>
+        {% if candidate.get('provider_enabled', true) %}
         <span class="badge badge-success badge-sm">active</span>
+        {% else %}
+        <span class="badge badge-outline badge-sm">inactive</span>
+        {% endif %}
     </td>
     <td class="opacity-50">-</td>
     <td class="opacity-50">-</td>
     <td>
         <div class="flex gap-1 items-center flex-wrap">
+            {% if candidate.get('provider_enabled', true) %}
             <button class="btn btn-xs btn-outline"
                     hx-post="/admin/api/candidates/{{ candidate.id }}/test"
                     hx-target="#test-result-{{ candidate.id }}"
@@ -36,6 +41,7 @@
                 <span id="test-spinner-{{ candidate.id }}" class="htmx-indicator loading loading-spinner loading-xs"></span>
                 Test
             </button>
+            {% endif %}
             <button class="btn btn-xs btn-outline btn-error"
                     hx-delete="/admin/api/candidates/{{ candidate.id }}"
                     hx-confirm="Delete {{ candidate.provider_model_id }} from {{ candidate.logical_model }}?"

@@ -1,9 +1,11 @@
 {% if result.ok %}
-<span class="badge badge-success badge-sm gap-1">
-    &#10003; Verified ({{ "%.0f"|format(result.latency_ms) }}ms)
+<span class="badge badge-success badge-sm gap-1 whitespace-nowrap">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+    Verified ({{ "%.0f"|format(result.latency_ms) }}ms)
 </span>
 {% else %}
-<span class="badge badge-error badge-sm gap-1">
-    &#10007; {{ result.message }}
+<span class="badge badge-outline badge-error text-xs gap-1 max-w-xs whitespace-normal text-left py-1 h-auto">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+    {{ result.message }}
 </span>
 {% endif %}

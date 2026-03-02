@@ -12,6 +12,7 @@ All routes use Jinja2 templates for server-side rendering and require
 authentication via session cookies (except /admin/login).
 """
 
+import contextlib
 import logging
 from pathlib import Path
 
@@ -238,7 +239,9 @@ async def setup_wizard(
     if not await check_auth(request, admin_session):
         return RedirectResponse(url="/admin/login", status_code=303)
 
-    csrf_token = generate_csrf_token()
+    csrf_token = None
+    with contextlib.suppress(Exception):
+        csrf_token = generate_csrf_token(admin_session)
     return templates.TemplateResponse(
         "setup.html",
         {"request": request, "csrf_token": csrf_token, "success": success},
@@ -317,6 +320,48 @@ async def setup_wizard_submit(
 # ============================================================================
 
 
+def _resolve_provider_health(provider: dict) -> str:
+    """Determine health status label for a provider based on its config."""
+    import os
+
+    if not provider.get("enabled", True):
+        return "inactive"
+    provider_type = provider.get("provider_type", "")
+
+    if provider_type == "bedrock":
+        return _check_bedrock_credentials()
+
+    needs_key = provider_type not in ("ollama",)
+    api_key_env = provider.get("api_key_env")
+    if needs_key and api_key_env and not os.getenv(api_key_env):
+        return "missing_key"
+    return "available"
+
+
+def _check_bedrock_credentials() -> str:
+    """Check if AWS credentials are present and not expired via STS."""
+    try:
+        import boto3
+        from botocore.exceptions import (
+            ClientError,
+            NoCredentialsError,
+            TokenRetrievalError,
+        )
+    except ImportError:
+        return "missing_key"
+
+    try:
+        sts = boto3.client("sts")
+        sts.get_caller_identity()
+        return "available"
+    except NoCredentialsError:
+        return "missing_key"
+    except (ClientError, TokenRetrievalError):
+        return "expired_creds"
+    except Exception:
+        return "expired_creds"
+
+
 @router.get("/admin", response_class=HTMLResponse)
 async def dashboard(
     request: Request,
@@ -358,6 +403,39 @@ async def dashboard(
         cache_stats["hit_rate"] = round(cache_stats.get("hit_rate", 0) * 100, 2)
         latency_all = latency_tracker.get_all_stats()
         ratelimit_all = rate_limiter.get_all_stats()
+
+        # Merge configured providers with metrics so the dashboard
+        # shows ALL providers even when they have no request traffic yet.
+        all_providers = await get_providers()
+        metrics_by_id = {p["provider_id"]: p for p in provider_metrics}
+        merged_providers = []
+        for p in all_providers:
+            pid = p["provider_id"]
+            enabled = p.get("enabled", True)
+            health = _resolve_provider_health(p)
+
+            if pid in metrics_by_id:
+                entry = metrics_by_id[pid]
+                entry["enabled"] = enabled
+                if not enabled:
+                    entry["current_health"] = "inactive"
+                elif health != "available":
+                    entry["current_health"] = health
+            else:
+                entry = {
+                    "provider_id": pid,
+                    "total_calls": 0,
+                    "success_count": 0,
+                    "error_count": 0,
+                    "success_rate": 0.0,
+                    "avg_latency_ms": 0,
+                    "current_health": health,
+                    "last_checked_at": None,
+                    "last_error_message": None,
+                    "enabled": enabled,
+                }
+            merged_providers.append(entry)
+        provider_metrics = merged_providers
 
         # Check if this is an HTMX request (returns partial, not full page)
         is_htmx = request.headers.get("HX-Request") == "true"
@@ -576,11 +654,8 @@ async def routing_config(
 
         # Build chain preview
         chain_preview = {}
-        for logical_model, providers_dict in config.model_registry.items():
-            candidates = []
-            for _provider_id, model_config in providers_dict.items():
-                if model_config.enabled:
-                    candidates.append(model_config)
+        for logical_model, model_configs in config.model_registry.items():
+            candidates = [m for m in model_configs if m.enabled]
             candidates.sort(key=lambda c: c.priority)
             chain_preview[logical_model] = candidates
 
@@ -629,8 +704,10 @@ async def providers_list(
         return RedirectResponse(url="/admin/login", status_code=303)
 
     try:
-        # Fetch all providers
+        # Fetch all providers and resolve health status
         providers = await get_providers()
+        for p in providers:
+            p["health_status"] = _resolve_provider_health(p)
 
         return templates.TemplateResponse(
             "providers.html",
@@ -779,11 +856,19 @@ async def models_list(
         # Fetch ALL candidates for initial display
         candidates = await get_candidates()
 
+        # Build provider health lookup (only "available" is truly active)
+        provider_health = {p["provider_id"]: _resolve_provider_health(p) for p in providers}
+        for c in candidates:
+            c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
+
         # Calculate counts for logical models
         models_with_counts = []
         for model in logical_models:
             model_candidates = await get_candidates(logical_model=model["model_name"])
-            active_count = sum(1 for c in model_candidates if c.get("enabled", True))
+            active_count = sum(
+                1 for c in model_candidates
+                if c.get("enabled", True) and provider_health.get(c["provider_id"]) == "available"
+            )
             models_with_counts.append(
                 {
                     "name": model["model_name"],
@@ -1155,7 +1240,9 @@ async def shadow_page(
         stats[exp["id"]] = await get_experiment_stats(exp["id"])
 
     recent_results = await get_results(limit=20)
-    csrf_token = generate_csrf_token()
+    csrf_token = None
+    with contextlib.suppress(Exception):
+        csrf_token = generate_csrf_token(admin_session)
 
     return templates.TemplateResponse(
         "shadow.html",
@@ -1223,7 +1310,9 @@ async def shadow_experiment_results(
 
     results = await get_results(experiment_id=experiment_id, limit=limit, offset=offset)
     stats = await get_experiment_stats(experiment_id)
-    csrf_token = generate_csrf_token()
+    csrf_token = None
+    with contextlib.suppress(Exception):
+        csrf_token = generate_csrf_token(admin_session)
 
     return templates.TemplateResponse(
         "shadow.html",

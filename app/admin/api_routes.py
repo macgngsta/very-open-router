@@ -813,7 +813,13 @@ async def get_candidates_table_rows(
         logical_model=logical_model, provider_id=provider_id, tier=tier, enabled_only=enabled_only
     )
 
-    # Return just the table rows HTML
+    providers = await db.get_providers()
+    from app.admin.web_routes import _resolve_provider_health
+
+    provider_health = {p["provider_id"]: _resolve_provider_health(p) for p in providers}
+    for c in candidates:
+        c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
+
     return templates.TemplateResponse(
         "candidates_table_rows.html", {"request": request, "candidates": candidates}
     )
@@ -1090,10 +1096,8 @@ async def get_current_routing_mode(
         snapshot = services.config.get_snapshot()
 
         if not snapshot:
-            html = """<div class="flex items-center gap-2">
-                <span class="text-xs opacity-60">Mode:</span>
-                <span class="badge badge-error badge-sm" title="Config unavailable">Error</span>
-                <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
+            html = """<div class="hidden sm:flex items-center gap-2 ml-1">
+                <a href="/admin/routing" class="badge badge-error badge-sm" title="Config unavailable">Error</a>
             </div>"""
             return Response(content=html, media_type="text/html")
 
@@ -1122,23 +1126,18 @@ async def get_current_routing_mode(
             "smart": "badge-success",
         }.get(display_mode, "badge-ghost")
 
-        html = f"""<div class="flex items-center gap-2"
+        html = f"""<div class="hidden sm:flex items-center gap-2 ml-1"
              hx-get="/admin/api/routing/current-mode"
-             hx-trigger="every 10s"
+             hx-trigger="load"
              hx-swap="outerHTML">
-        <span class="text-xs opacity-60">Mode:</span>
-        <span class="badge {mode_badge_class} badge-sm">{mode_label}</span>
-        <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
+        <a href="/admin/routing" class="badge {mode_badge_class} badge-sm hover:opacity-80" title="Routing: {mode_label}">{mode_label}</a>
     </div>"""
 
         return Response(content=html, media_type="text/html")
 
     except Exception as e:
-        # Return error state on any exception
-        html = f"""<div class="flex items-center gap-2">
-            <span class="text-xs opacity-60">Mode:</span>
-            <span class="badge badge-error badge-sm" title="Error: {e!s}">Error</span>
-            <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
+        html = f"""<div class="hidden sm:flex items-center gap-2 ml-1">
+            <a href="/admin/routing" class="badge badge-error badge-sm" title="Error: {e!s}">Error</a>
         </div>"""
         return Response(content=html, media_type="text/html")
 

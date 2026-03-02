@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # Server
-    port: int = 5001
+    port: int = 6001
     host: str = "0.0.0.0"
 
     # Admin authentication

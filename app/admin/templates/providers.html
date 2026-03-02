@@ -16,9 +16,8 @@
                     <tr>
                         <th>ID</th>
                         <th>Type</th>
+                        <th>Enabled</th>
                         <th>Status</th>
-                        <th>Models</th>
-                        <th>Health</th>
                         <th>Last Error</th>
                         <th>Actions</th>
                     </tr>
@@ -39,14 +38,18 @@
                                    hx-swap="none">
                         </td>
                         <td>
-                            {% if provider.get('metadata') and provider.get('metadata', {}).get('candidate_count') %}
-                            {{ provider.get('metadata', {}).get('candidate_count') }} models
-                            {% else %}
-                            <span class="opacity-50">-</span>
-                            {% endif %}
-                        </td>
-                        <td>
+                            {% set hs = provider.get('health_status', 'available') %}
+                            {% if hs == 'available' %}
                             <span class="badge badge-success badge-sm">active</span>
+                            {% elif hs == 'missing_key' %}
+                            <span class="badge badge-outline badge-warning badge-sm">missing key</span>
+                            {% elif hs == 'expired_creds' %}
+                            <span class="badge badge-outline badge-warning badge-sm">expired creds</span>
+                            {% elif hs == 'inactive' %}
+                            <span class="badge badge-outline badge-sm">inactive</span>
+                            {% else %}
+                            <span class="badge badge-outline badge-error badge-sm">{{ hs }}</span>
+                            {% endif %}
                         </td>
                         <td class="text-sm opacity-50">-</td>
                         <td>

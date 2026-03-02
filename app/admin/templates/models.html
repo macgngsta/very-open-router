@@ -9,7 +9,7 @@
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
         <h2 class="card-title">Logical Models</h2>
-        <p class="text-sm opacity-70 mb-4">Logical models are the model names your applications use. Each logical model maps to one or more provider-specific models.</p>
+        <p class="text-sm opacity-70 mb-4">Model names your apps use, mapped to one or more provider models.</p>
 
         <div class="overflow-x-auto">
             <table class="table table-sm">
@@ -41,7 +41,7 @@
                             {% if model.active_candidates > 0 %}
                             <span class="badge badge-success badge-sm">{{ model.active_candidates }} active</span>
                             {% else %}
-                            <span class="badge badge-error badge-sm">No active candidates</span>
+                            <span class="badge badge-outline badge-sm">inactive</span>
                             {% endif %}
                         </td>
                     </tr>
@@ -58,7 +58,7 @@
         {% include "discover_models_section.html" %}
 
         <h2 class="card-title mt-4">Provider Model Candidates</h2>
-        <p class="text-sm opacity-70 mb-4">These are the actual provider-specific models that can be used to fulfill requests for logical models.</p>
+        <p class="text-sm opacity-70 mb-4">Provider-specific models that fulfill logical model requests.</p>
 
         <div class="flex items-center gap-4 mb-4">
             <button class="btn btn-primary btn-sm"
@@ -95,7 +95,7 @@
                         <th>Actions</th>
                     </tr>
                 </thead>
-                <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">
+                <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load" hx-swap="innerHTML">
                     {% for candidate in candidates %}
                     <tr class="hover:bg-base-300">
                         <td>{{ candidate.logical_model }}</td>
@@ -119,7 +119,13 @@
                             <span class="opacity-50">N/A</span>
                             {% endif %}
                         </td>
-                        <td><span class="badge badge-success badge-sm">active</span></td>
+                        <td>
+                            {% if candidate.get('provider_enabled', true) %}
+                            <span class="badge badge-success badge-sm">active</span>
+                            {% else %}
+                            <span class="badge badge-outline badge-sm">inactive</span>
+                            {% endif %}
+                        </td>
                         <td class="opacity-50">-</td>
                         <td class="opacity-50">-</td>
                     </tr>
@@ -130,37 +136,6 @@
     </div>
 </div>
 
-<!-- How model mapping works -->
-<div class="collapse collapse-arrow bg-base-100 shadow mb-6">
-    <input type="checkbox" />
-    <div class="collapse-title font-medium">How model mapping works</div>
-    <div class="collapse-content">
-        <div class="space-y-3 text-sm">
-            <div>
-                <h4 class="font-semibold">Logical Models</h4>
-                <p class="opacity-70">Your application requests a logical model like "gpt-4" or "claude-3-opus".</p>
-            </div>
-            <div>
-                <h4 class="font-semibold">Routing</h4>
-                <p class="opacity-70">The gateway classifies the request complexity (low/mid/high) and finds all provider models that match both the logical name and tier.</p>
-            </div>
-            <div>
-                <h4 class="font-semibold">Selection</h4>
-                <p class="opacity-70">The router scores each candidate based on cost, latency, error rate, and health status, then selects the best option.</p>
-            </div>
-            <div>
-                <h4 class="font-semibold">Example</h4>
-                <div class="mockup-code text-xs">
-                    <pre><code>Request: model="gpt-4", complexity="high"
-Candidates:
-  - openai-prod: gpt-4 (high tier)
-  - openai-backup: gpt-4 (high tier)
-Selected: openai-prod (lower cost, better health)</code></pre>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 
 <div id="candidate-modal"></div>
 {% endblock %}
