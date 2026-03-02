@@ -1,9 +1,7 @@
 """API routes for LLM Gateway."""
 
-from typing import Optional
 
-
-def routing_headers(metadata: Optional[dict]) -> dict:
+def routing_headers(metadata: dict | None) -> dict:
     """Convert routing metadata to X-Router-* response headers."""
     if not metadata:
         return {}

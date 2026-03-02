@@ -122,6 +122,39 @@
     </div>
 </form>
 
+<!-- Cache TTL Overrides (separate form, saved via API) -->
+<div class="card bg-base-100 shadow mt-6">
+    <div class="card-body">
+        <h2 class="card-title">Cache TTL Overrides</h2>
+        <p class="text-sm text-base-content/60 mb-4">
+            Set per-model or per-provider cache TTL (in seconds). Default is 300s (5 min).
+            Use <code>model:gpt-4o</code> or <code>provider:openai</code> as keys.
+        </p>
+        <div id="ttl-overrides">
+            <div class="overflow-x-auto">
+                <table class="table table-sm" id="ttl-table">
+                    <thead>
+                        <tr>
+                            <th>Key (model:name or provider:id)</th>
+                            <th>TTL (seconds)</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="ttl-rows">
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex gap-2 mt-3">
+                <input type="text" id="ttl-new-key" class="input input-sm w-64" placeholder="e.g. model:gpt-4o">
+                <input type="number" id="ttl-new-value" class="input input-sm w-32" placeholder="600" min="0">
+                <button type="button" class="btn btn-sm btn-ghost" onclick="addTtlRow()">Add</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm mt-3" onclick="saveTtlOverrides()">Save TTL Overrides</button>
+            <span id="ttl-status" class="text-sm ml-3"></span>
+        </div>
+    </div>
+</div>
+
 <div id="settings-status" class="mt-4"></div>
 {% endblock %}
 
@@ -139,5 +172,61 @@ document.body.addEventListener('htmx:responseError', function(event) {
     const statusDiv = document.getElementById('settings-status');
     statusDiv.innerHTML = '<div role="alert" class="alert alert-error"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Failed to save settings. Please try again.</span></div>';
 });
+
+// Cache TTL overrides
+var ttlOverrides = {};
+
+function renderTtlRows() {
+    var tbody = document.getElementById('ttl-rows');
+    tbody.innerHTML = '';
+    Object.keys(ttlOverrides).sort().forEach(function(key) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td class="font-mono text-sm">' + key + '</td>' +
+            '<td>' + ttlOverrides[key] + 's</td>' +
+            '<td><button type="button" class="btn btn-xs btn-error btn-outline" onclick="removeTtl(\'' + key + '\')">Remove</button></td>';
+        tbody.appendChild(tr);
+    });
+    if (Object.keys(ttlOverrides).length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-base-content/50">No overrides — all models use the default 300s TTL</td></tr>';
+    }
+}
+
+function addTtlRow() {
+    var key = document.getElementById('ttl-new-key').value.trim();
+    var val = parseInt(document.getElementById('ttl-new-value').value);
+    if (!key || isNaN(val) || val < 0) return;
+    ttlOverrides[key] = val;
+    document.getElementById('ttl-new-key').value = '';
+    document.getElementById('ttl-new-value').value = '';
+    renderTtlRows();
+}
+
+function removeTtl(key) {
+    delete ttlOverrides[key];
+    renderTtlRows();
+}
+
+function saveTtlOverrides() {
+    fetch('/admin/api/cache/ttl-overrides', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(ttlOverrides)
+    }).then(function(r) {
+        var el = document.getElementById('ttl-status');
+        if (r.ok) {
+            el.textContent = 'Saved!';
+            el.className = 'text-sm ml-3 text-success';
+        } else {
+            el.textContent = 'Failed to save';
+            el.className = 'text-sm ml-3 text-error';
+        }
+        setTimeout(function() { el.textContent = ''; }, 3000);
+    });
+}
+
+// Load on page load
+fetch('/admin/api/cache/ttl-overrides')
+    .then(function(r) { return r.json(); })
+    .then(function(data) { ttlOverrides = data || {}; renderTtlRows(); });
 </script>
 {% endblock %}

@@ -1,7 +1,7 @@
 """Anthropic provider adapter."""
 
 import json
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 import httpx
 
@@ -99,22 +99,24 @@ class AnthropicAdapter(ProviderAdapter):
             raise RuntimeError("Adapter not initialized. Call initialize() first.")
 
         try:
+            headers = {
+                "x-api-key": self.api_key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            }
+            headers.update(self._trace_headers())
             response = await self._client.post(
                 f"{self.base_url}/v1/messages",
-                headers={
-                    "x-api-key": self.api_key,
-                    "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json",
-                },
+                headers=headers,
                 json=anthropic_request.model_dump(exclude_none=True),
                 timeout=self.timeout,
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
-                message=f"Failed to connect to Anthropic API: {str(e)}",
+                message=f"Failed to connect to Anthropic API: {e!s}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
-            )
+            ) from None
 
         if response.status_code != 200:
             # Parse error response
@@ -169,14 +171,16 @@ class AnthropicAdapter(ProviderAdapter):
             raise RuntimeError("Adapter not initialized. Call initialize() first.")
 
         try:
+            stream_headers = {
+                "x-api-key": self.api_key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            }
+            stream_headers.update(self._trace_headers())
             async with self._client.stream(
                 "POST",
                 f"{self.base_url}/v1/messages",
-                headers={
-                    "x-api-key": self.api_key,
-                    "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json",
-                },
+                headers=stream_headers,
                 json=anthropic_request.model_dump(exclude_none=True),
                 timeout=self.timeout,
             ) as response:
@@ -247,7 +251,7 @@ class AnthropicAdapter(ProviderAdapter):
                             continue  # Skip invalid JSON
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
-                message=f"Failed to connect to Anthropic API: {str(e)}",
+                message=f"Failed to connect to Anthropic API: {e!s}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
-            )
+            ) from None

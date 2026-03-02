@@ -23,7 +23,7 @@
                 </thead>
                 <tbody>
                     {% for model in logical_models %}
-                    <tr class="hover">
+                    <tr class="hover:bg-base-300">
                         <td class="font-semibold">{{ model.name }}</td>
                         <td>
                             {% if model.tier == 'low' %}
@@ -97,7 +97,7 @@
                 </thead>
                 <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">
                     {% for candidate in candidates %}
-                    <tr class="hover">
+                    <tr class="hover:bg-base-300">
                         <td>{{ candidate.logical_model }}</td>
                         <td>{{ candidate.provider_id }}</td>
                         <td><kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd></td>

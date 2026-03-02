@@ -4,7 +4,6 @@ import importlib.util
 import logging
 import sys
 from pathlib import Path
-from typing import List
 
 import aiosqlite
 
@@ -30,7 +29,7 @@ class Migration:
 class MigrationManager:
     """Manages database migrations."""
 
-    def __init__(self, db_path: str, migrations_dir: str = None):
+    def __init__(self, db_path: str, migrations_dir: str | None = None):
         self.db_path = db_path
         if migrations_dir is None:
             migrations_dir = str(Path(__file__).parent)
@@ -50,7 +49,7 @@ class MigrationManager:
             """)
             await db.commit()
 
-    async def get_applied_migrations(self) -> List[int]:
+    async def get_applied_migrations(self) -> list[int]:
         """Get list of applied migration versions."""
         from app.db import get_db_connection
 
@@ -61,7 +60,7 @@ class MigrationManager:
             rows = await cursor.fetchall()
             return [row[0] for row in rows]
 
-    async def get_pending_migrations(self) -> List[Migration]:
+    async def get_pending_migrations(self) -> list[Migration]:
         """Get list of migrations that haven't been applied."""
         applied = await self.get_applied_migrations()
         all_migrations = await self.discover_migrations()
@@ -70,7 +69,7 @@ class MigrationManager:
         pending.sort(key=lambda m: m.version)
         return pending
 
-    async def discover_migrations(self) -> List[Migration]:
+    async def discover_migrations(self) -> list[Migration]:
         """Discover all migration files in the migrations directory."""
         migrations = []
 
@@ -86,6 +85,9 @@ class MigrationManager:
 
                 # Import the module
                 spec = importlib.util.spec_from_file_location(path.stem, path)
+                if spec is None or spec.loader is None:
+                    logger.warning(f"Could not load migration spec for {path}")
+                    continue
                 module = importlib.util.module_from_spec(spec)
                 sys.modules[path.stem] = module
                 spec.loader.exec_module(module)

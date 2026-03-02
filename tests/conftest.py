@@ -1,7 +1,7 @@
 """Shared pytest fixtures and configuration for admin console tests."""
 
 import asyncio
-from typing import Any, Dict, List
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -135,7 +135,7 @@ def authenticated_client(test_client):
 
 
 @pytest.fixture
-async def seed_providers(test_db) -> List[Dict[str, Any]]:
+async def seed_providers(test_db) -> list[dict[str, Any]]:
     """Seed test database with sample providers."""
     import json
 
@@ -155,8 +155,8 @@ async def seed_providers(test_db) -> List[Dict[str, Any]]:
             "max_retries": 3,
             "timeout_seconds": 30,
             "metadata": json.dumps({"test": True}),
-            "created_at": int(1000000000 * 1000),
-            "updated_at": int(1000000000 * 1000),
+            "created_at": (1000000000 * 1000),
+            "updated_at": (1000000000 * 1000),
         },
         {
             "provider_id": "anthropic-test",
@@ -168,8 +168,8 @@ async def seed_providers(test_db) -> List[Dict[str, Any]]:
             "max_retries": 3,
             "timeout_seconds": 30,
             "metadata": json.dumps({"test": True}),
-            "created_at": int(1000000000 * 1000),
-            "updated_at": int(1000000000 * 1000),
+            "created_at": (1000000000 * 1000),
+            "updated_at": (1000000000 * 1000),
         },
     ]
 
@@ -204,7 +204,7 @@ async def seed_providers(test_db) -> List[Dict[str, Any]]:
 
 
 @pytest.fixture
-async def seed_logical_models(test_db) -> List[Dict[str, Any]]:
+async def seed_logical_models(test_db) -> list[dict[str, Any]]:
     """Seed test database with logical models."""
     import time
 
@@ -262,7 +262,7 @@ async def seed_logical_models(test_db) -> List[Dict[str, Any]]:
 
 
 @pytest.fixture
-async def seed_candidates(test_db, seed_providers, seed_logical_models) -> List[Dict[str, Any]]:
+async def seed_candidates(test_db, seed_providers, seed_logical_models) -> list[dict[str, Any]]:
     """Seed test database with model candidates."""
     import time
 
@@ -351,7 +351,7 @@ async def seed_candidates(test_db, seed_providers, seed_logical_models) -> List[
 
 
 @pytest.fixture
-async def seed_settings(test_db) -> Dict[str, Any]:
+async def seed_settings(test_db) -> dict[str, Any]:
     """Seed test database with default settings."""
     import json
     import time
@@ -410,7 +410,7 @@ async def seed_settings(test_db) -> Dict[str, Any]:
 
 
 @pytest.fixture
-async def seed_v02_settings(test_db) -> Dict[str, Any]:
+async def seed_v02_settings(test_db) -> dict[str, Any]:
     """Seed test database with v0.2 routing settings."""
     import json
     import time
@@ -482,7 +482,7 @@ async def seed_v02_settings(test_db) -> Dict[str, Any]:
 
 
 @pytest.fixture
-async def seed_v02_logical_models(test_db) -> List[Dict[str, Any]]:
+async def seed_v02_logical_models(test_db) -> list[dict[str, Any]]:
     """Seed test database with v0.2 logical models (low, mid, high)."""
     import time
 
@@ -542,7 +542,7 @@ async def seed_v02_logical_models(test_db) -> List[Dict[str, Any]]:
 @pytest.fixture
 async def seed_v02_candidates(
     test_db, seed_providers, seed_v02_logical_models
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Seed test database with v0.2 model candidates for all tiers."""
     import time
 

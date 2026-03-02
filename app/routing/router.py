@@ -11,9 +11,11 @@ The actual routing logic is decomposed into separate modules:
 - scoring.py: Candidate scoring algorithms
 """
 
+import asyncio
 import logging
 import time
-from typing import Any, AsyncGenerator, Dict, Optional
+from collections.abc import AsyncGenerator
+from typing import Any
 
 from app.db import get_latest_states, get_request_log_queue
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
@@ -51,7 +53,7 @@ def _build_routing_metadata(
 async def create_adapter(
     provider_id: str,
     model_id: str,
-    provider_config: Optional[Dict[str, Any]] = None,
+    provider_config: dict[str, Any] | None = None,
     config_manager=None,
 ) -> ProviderAdapter:
     """
@@ -157,7 +159,7 @@ async def execute_with_v02_routing(
 
         elif routing_mode == RoutingMode.FAILOVER:
             # Failover mode
-            logical_model, first_provider, chain = await route_failover(
+            logical_model, _first_provider, chain = await route_failover(
                 request, settings_snapshot, config, health_states
             )
             execution_result = await execute_failover(
@@ -281,6 +283,29 @@ async def execute_with_v02_routing(
             }
         )
 
+        # Shadow mode: check for active experiments and fire background task
+        if not response.error:
+            try:
+                from app.shadow import get_active_experiments, match_experiment, run_shadow
+
+                experiments = await get_active_experiments()
+                if experiments:
+                    matched = match_experiment(experiments, request)
+                    if matched:
+                        primary_latency = ended_at_ms - started_at
+                        asyncio.create_task(
+                            run_shadow(
+                                matched,
+                                request,
+                                response,
+                                primary_latency,
+                                config,
+                                settings_snapshot,
+                            )
+                        )
+            except Exception as e:
+                logger.debug(f"Shadow mode check failed (non-fatal): {e}")
+
         return response
 
     except Exception as e:
@@ -318,7 +343,7 @@ async def execute_with_v02_routing(
             model="unknown",
             provider_id="unknown",
             tier="unknown",
-            error=f"Routing failed: {str(e)}",
+            error=f"Routing failed: {e!s}",
         )
 
 
@@ -380,7 +405,7 @@ async def execute_stream_with_v02_routing(
         )
 
     elif routing_mode == RoutingMode.FAILOVER:
-        logical_model, first_provider, chain = await route_failover(
+        logical_model, _first_provider, chain = await route_failover(
             request, settings_snapshot, config, health_states
         )
         stream, execution_result = await execute_failover_stream(

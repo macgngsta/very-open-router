@@ -9,7 +9,7 @@ HTTP clients on every health-check cycle.
 
 import logging
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from app.config_manager import ConfigManager
 from app.providers.factory import create_adapter
@@ -17,12 +17,12 @@ from app.providers.factory import create_adapter
 logger = logging.getLogger(__name__)
 
 # Cached adapters: key = provider_id, value = (config_version, adapter)
-_adapter_cache: Dict[str, Tuple[int, Any]] = {}
+_adapter_cache: dict[str, tuple[int, Any]] = {}
 
 
 async def _get_or_create_adapter(
     provider_id: str,
-    provider_config: Dict[str, Any],
+    provider_config: dict[str, Any],
     config_version: int,
 ):
     """Return a cached adapter or create a new one if config changed."""
@@ -41,9 +41,9 @@ async def _get_or_create_adapter(
 
 async def check_provider(
     provider_id: str,
-    provider_config: Dict[str, Any],
+    provider_config: dict[str, Any],
     config_version: int = 0,
-) -> tuple[bool, Optional[float], Optional[str]]:
+) -> tuple[bool, float | None, str | None]:
     """Check health of a specific provider using a lightweight connectivity probe."""
     start = time.time()
 
@@ -69,14 +69,14 @@ async def check_provider(
 
     except Exception as e:
         latency_ms = (time.time() - start) * 1000
-        error_msg = f"{type(e).__name__}: {str(e)}"
+        error_msg = f"{type(e).__name__}: {e!s}"
         logger.error(f"Health check failed for {provider_id}: {error_msg}")
         # Evict bad cache entry so next cycle retries from scratch
         _adapter_cache.pop(provider_id, None)
         return False, latency_ms, error_msg
 
 
-async def check_all(config_manager: ConfigManager) -> Dict[str, Dict[str, Any]]:
+async def check_all(config_manager: ConfigManager) -> dict[str, dict[str, Any]]:
     """Check health of all configured providers."""
     config = config_manager.get_snapshot()
     providers = config.providers

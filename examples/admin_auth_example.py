@@ -5,8 +5,6 @@ This example demonstrates how to use the admin authentication system
 in a FastAPI application.
 """
 
-from typing import Optional
-
 from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 
 from app.admin import (
@@ -35,7 +33,7 @@ async def startup_event():
 
 
 # Dependency for protected routes
-async def require_auth(admin_session: Optional[str] = Cookie(None, alias=SESSION_COOKIE_NAME)):
+async def require_auth(admin_session: str | None = Cookie(None, alias=SESSION_COOKIE_NAME)):
     """Dependency that requires valid admin authentication."""
     if not admin_session:
         raise HTTPException(
@@ -57,7 +55,7 @@ async def require_auth(admin_session: Optional[str] = Cookie(None, alias=SESSION
 
 # Login endpoint
 @app.post("/admin/login")
-async def login(authorization: Optional[str] = Header(None)):
+async def login(authorization: str | None = Header(None)):
     """
     Login to admin interface with bearer token.
 
@@ -105,7 +103,7 @@ async def login(authorization: Optional[str] = Header(None)):
         return response
 
     except MissingConfigError as e:
-        raise HTTPException(status_code=500, detail=f"Configuration error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Configuration error: {e!s}") from e
 
 
 # Logout endpoint

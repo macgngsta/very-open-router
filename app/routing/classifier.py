@@ -1,7 +1,6 @@
 """Complexity classifier for routing decisions."""
 
 import logging
-from typing import Tuple
 
 import httpx
 
@@ -49,7 +48,7 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 4
 
 
-async def classify_with_heuristics(request: CanonicalRequest) -> Tuple[str, float]:
+async def classify_with_heuristics(request: CanonicalRequest) -> tuple[str, float]:
     """
     Stage A: Use heuristics to classify request complexity.
 
@@ -136,7 +135,7 @@ async def classify_with_heuristics(request: CanonicalRequest) -> Tuple[str, floa
     return tier, confidence
 
 
-async def classify_with_ollama(request: CanonicalRequest) -> Tuple[str, float]:
+async def classify_with_ollama(request: CanonicalRequest) -> tuple[str, float]:
     """
     Stage B: Use Ollama to classify request complexity for uncertain cases.
 
@@ -192,7 +191,7 @@ Classification:"""
         return "mid", 0.0
 
 
-async def classify_request(request: CanonicalRequest) -> Tuple[str, float]:
+async def classify_request(request: CanonicalRequest) -> tuple[str, float]:
     """
     Classify request complexity to determine routing tier.
 

@@ -44,6 +44,7 @@
                     <li {% if request.url.path == '/admin/requests' %}class="menu-active"{% endif %}><a href="/admin/requests">Logs</a></li>
                     <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
                     <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maintenance</a></li>
+                    <li {% if request.url.path.startswith('/admin/shadow') %}class="menu-active"{% endif %}><a href="/admin/shadow">Shadow</a></li>
                 </ul>
             </div>
             <a class="btn btn-ghost text-lg text-primary" href="/admin">Very Open Router</a>
@@ -65,6 +66,7 @@
                 <li {% if request.url.path == '/admin/requests' %}class="menu-active"{% endif %}><a href="/admin/requests">Logs</a></li>
                 <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
                 <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maint.</a></li>
+                <li {% if request.url.path.startswith('/admin/shadow') %}class="menu-active"{% endif %}><a href="/admin/shadow">Shadow</a></li>
             </ul>
         </div>
         <div class="navbar-end gap-2">
@@ -107,7 +109,7 @@
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="footer footer-center p-4 text-base-content/60">
+    <footer class="footer footer-horizontal footer-center p-4 text-base-content/60">
         <p class="text-sm">Very Open Router Admin &copy; 2026</p>
     </footer>
 

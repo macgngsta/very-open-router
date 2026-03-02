@@ -62,12 +62,14 @@ class TestRequestLogQueue:
         await queue.flush()
 
         # Verify entries were written
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'test-flush-%'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 5, "Should have written 5 entries"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 5, "Should have written 5 entries"
 
     async def test_batch_write_request_logs(self, test_db):
         """Test batch_write_request_logs() function directly."""
@@ -89,12 +91,14 @@ class TestRequestLogQueue:
         await batch_write_request_logs(log_entries)
 
         # Verify all entries were written in a single transaction
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'batch-test-%'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 10, "Should have written 10 entries"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 10, "Should have written 10 entries"
 
     async def test_start_and_stop_writer(self, test_db):
         """Test starting and stopping the background writer."""
@@ -129,12 +133,14 @@ class TestRequestLogQueue:
         assert not queue._running
 
         # Verify entry was written
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id = 'writer-test-1'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 1, "Entry should have been written"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 1, "Entry should have been written"
 
     async def test_batch_size_trigger(self, test_db):
         """Test that reaching batch_size triggers a write."""
@@ -164,12 +170,14 @@ class TestRequestLogQueue:
         await queue.stop_writer()
 
         # Verify all entries were written
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'batch-size-test-%'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 3, "All 3 entries should have been written"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 3, "All 3 entries should have been written"
 
     async def test_flush_interval_trigger(self, test_db):
         """Test that flush_interval triggers a write."""
@@ -199,12 +207,14 @@ class TestRequestLogQueue:
         await queue.stop_writer()
 
         # Verify entry was written due to interval
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id = 'interval-test-1'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 1, "Entry should have been written after flush interval"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 1, "Entry should have been written after flush interval"
 
     async def test_stop_flushes_remaining_entries(self, test_db):
         """Test that stop_writer() flushes any remaining entries."""
@@ -232,12 +242,14 @@ class TestRequestLogQueue:
         await queue.stop_writer()
 
         # Verify all entries were written
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'stop-flush-test-%'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 3, "All entries should have been flushed on stop"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 3, "All entries should have been flushed on stop"
 
     async def test_empty_batch_write(self):
         """Test that batch_write_request_logs() handles empty list gracefully."""
@@ -328,9 +340,11 @@ class TestBatchWritePerformance:
         await batch_write_request_logs(entries)
 
         # Verify all entries were written
-        async with aiosqlite.connect(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            aiosqlite.connect(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT COUNT(*) as count FROM request_log WHERE request_id LIKE 'large-batch-%'"
-            ) as cursor:
-                row = await cursor.fetchone()
-                assert row[0] == 150, "Should have written all 150 entries"
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
+            assert row[0] == 150, "Should have written all 150 entries"

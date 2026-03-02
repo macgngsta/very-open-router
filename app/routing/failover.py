@@ -1,7 +1,7 @@
 """Failover routing mode implementation."""
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from app.models.canonical import CanonicalRequest
 from app.routing.modes import get_default_logical_model
@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 async def determine_logical_model(
-    request: CanonicalRequest, settings_snapshot: Dict[str, Any], config_snapshot: Any
+    request: CanonicalRequest, settings_snapshot: dict[str, Any], config_snapshot: Any
 ) -> str:
     """
     Determine logical model for failover/smart routing.
@@ -30,10 +30,9 @@ async def determine_logical_model(
     requested_model = request.model
 
     # Check if requested model is a known logical model
-    if config_snapshot and requested_model:
-        if requested_model in config_snapshot.model_registry:
-            logger.debug(f"Request model '{requested_model}' matches logical model")
-            return requested_model
+    if config_snapshot and requested_model and requested_model in config_snapshot.model_registry:
+        logger.debug(f"Request model '{requested_model}' matches logical model")
+        return requested_model
 
     # Use default logical model for this ingress
     logical_model = await get_default_logical_model(request.ingress_protocol, settings_snapshot)
@@ -45,9 +44,9 @@ async def determine_logical_model(
 async def build_failover_chain(
     logical_model: str,
     config_snapshot: Any,
-    health_states: Dict[str, Any],
-    settings_snapshot: Dict[str, Any],
-) -> List[Tuple[str, str]]:
+    health_states: dict[str, Any],
+    settings_snapshot: dict[str, Any],
+) -> list[tuple[str, str]]:
     """
     Build ordered failover chain for a logical model.
 
@@ -120,10 +119,10 @@ async def build_failover_chain(
 
 async def route_failover(
     request: CanonicalRequest,
-    settings_snapshot: Dict[str, Any],
+    settings_snapshot: dict[str, Any],
     config_snapshot: Any,
-    health_states: Dict[str, Any],
-) -> Tuple[str, str, List[Tuple[str, str]]]:
+    health_states: dict[str, Any],
+) -> tuple[str, str, list[tuple[str, str]]]:
     """
     Route request in failover mode.
 
@@ -169,7 +168,7 @@ async def route_failover(
 
 
 def is_retryable_error(
-    status_code: Optional[int], error_type: Optional[str], settings_snapshot: Dict[str, Any]
+    status_code: int | None, error_type: str | None, settings_snapshot: dict[str, Any]
 ) -> bool:
     """
     Check if an error is retryable for failover.

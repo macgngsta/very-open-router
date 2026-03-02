@@ -389,12 +389,14 @@ class TestConsolidatedSQL:
         await write_request_log(log_entry)
 
         # Read back from the metrics database.
-        async with get_db_connection(get_metrics_db_path()) as db:
-            async with db.execute(
+        async with (
+            get_db_connection(get_metrics_db_path()) as db,
+            db.execute(
                 "SELECT request_id, status FROM request_log WHERE request_id = ?",
                 ("sql-test-1",),
-            ) as cursor:
-                row = await cursor.fetchone()
+            ) as cursor,
+        ):
+            row = await cursor.fetchone()
 
         assert row is not None
         assert row[0] == "sql-test-1"

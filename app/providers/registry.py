@@ -4,7 +4,7 @@ This module provides the decorator-based registration system that allows
 providers to self-register and declare their configuration schemas.
 """
 
-from typing import Any, Dict, List, Literal, Optional, Type
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,12 +20,12 @@ class ConfigField(BaseModel):
     description: str = Field(default="", description="Help text for the field")
     required: bool = Field(default=True, description="Whether field is required")
     sensitive: bool = Field(default=False, description="Whether to mask value (passwords, keys)")
-    default: Optional[Any] = Field(default=None, description="Default value if not provided")
-    placeholder: Optional[str] = Field(default=None, description="Placeholder text for input")
-    env_var_name: Optional[str] = Field(default=None, description="Environment variable name")
-    options: Optional[List[str]] = Field(default=None, description="Options for select fields")
-    min_value: Optional[int] = Field(default=None, description="Minimum value for integer fields")
-    max_value: Optional[int] = Field(default=None, description="Maximum value for integer fields")
+    default: Any | None = Field(default=None, description="Default value if not provided")
+    placeholder: str | None = Field(default=None, description="Placeholder text for input")
+    env_var_name: str | None = Field(default=None, description="Environment variable name")
+    options: list[str] | None = Field(default=None, description="Options for select fields")
+    min_value: int | None = Field(default=None, description="Minimum value for integer fields")
+    max_value: int | None = Field(default=None, description="Maximum value for integer fields")
 
 
 class ProviderConfigSchema(BaseModel):
@@ -40,13 +40,13 @@ class ProviderConfigSchema(BaseModel):
     supports_streaming: bool = Field(default=False, description="Supports streaming responses")
     supports_tools: bool = Field(default=False, description="Supports function calling")
     supports_vision: bool = Field(default=False, description="Supports image inputs")
-    config_fields: List[ConfigField] = Field(
+    config_fields: list[ConfigField] = Field(
         default_factory=list, description="Configuration fields"
     )
 
 
 # Global registry mapping provider_type -> adapter class
-_PROVIDER_REGISTRY: Dict[str, Type] = {}
+_PROVIDER_REGISTRY: dict[str, type] = {}
 
 
 def register_provider(provider_type: str):
@@ -71,7 +71,7 @@ def register_provider(provider_type: str):
     return decorator
 
 
-def get_provider_class(provider_type: str) -> Optional[Type]:
+def get_provider_class(provider_type: str) -> type | None:
     """Get the adapter class for a provider type.
 
     Args:
@@ -83,7 +83,7 @@ def get_provider_class(provider_type: str) -> Optional[Type]:
     return _PROVIDER_REGISTRY.get(provider_type)
 
 
-def get_provider_schema(provider_type: str) -> Optional[ProviderConfigSchema]:
+def get_provider_schema(provider_type: str) -> ProviderConfigSchema | None:
     """Get the configuration schema for a provider type.
 
     Args:
@@ -103,7 +103,7 @@ def get_provider_schema(provider_type: str) -> Optional[ProviderConfigSchema]:
     return None
 
 
-def get_all_provider_types() -> List[str]:
+def get_all_provider_types() -> list[str]:
     """Get all registered provider types.
 
     Returns:
@@ -112,7 +112,7 @@ def get_all_provider_types() -> List[str]:
     return sorted(_PROVIDER_REGISTRY.keys())
 
 
-def get_all_provider_schemas() -> Dict[str, ProviderConfigSchema]:
+def get_all_provider_schemas() -> dict[str, ProviderConfigSchema]:
     """Get all provider schemas.
 
     Returns:
@@ -138,7 +138,7 @@ def is_provider_registered(provider_type: str) -> bool:
     return provider_type in _PROVIDER_REGISTRY
 
 
-def get_registry_info() -> Dict[str, Any]:
+def get_registry_info() -> dict[str, Any]:
     """Get information about the current registry state.
 
     Returns:

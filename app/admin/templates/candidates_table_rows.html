@@ -1,5 +1,5 @@
 {% for candidate in candidates %}
-<tr id="candidate-row-{{ candidate.id }}" class="hover">
+<tr id="candidate-row-{{ candidate.id }}" class="hover:bg-base-300">
     <td>{{ candidate.logical_model }}</td>
     <td>{{ candidate.provider_id }}</td>
     <td><kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd></td>

@@ -5,7 +5,7 @@ Generates HTML form fields from provider configuration schemas.
 
 import logging
 from html import escape
-from typing import Any, Dict, Optional
+from typing import Any
 
 from app.providers.registry import ConfigField, get_provider_schema
 
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 def generate_provider_form_html(
-    provider_type: str, current_values: Optional[Dict[str, Any]] = None
+    provider_type: str, current_values: dict[str, Any] | None = None
 ) -> str:
     """Generate HTML form fields for a provider type.
 
@@ -46,7 +46,7 @@ def generate_provider_form_html(
     return "\n".join(html_parts)
 
 
-def _generate_field_html(field: ConfigField, current_values: Dict[str, Any]) -> str:
+def _generate_field_html(field: ConfigField, current_values: dict[str, Any]) -> str:
     """Generate HTML for a single configuration field.
 
     Args:

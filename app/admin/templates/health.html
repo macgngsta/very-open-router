@@ -124,7 +124,7 @@
                     </thead>
                     <tbody>
                         {% for check in health_checks %}
-                        <tr class="hover">
+                        <tr class="hover:bg-base-300">
                             <td>
                                 <time class="timeago text-xs" datetime="{{ check.checked_at }}">
                                     {{ check.checked_at | format_timestamp }}

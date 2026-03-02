@@ -22,24 +22,31 @@ A self-hosted LLM gateway that routes requests across multiple providers with in
 - **14 providers**: OpenAI, Anthropic, Google Gemini, AWS Bedrock, Ollama, Azure OpenAI, Groq, Together, Fireworks, Mistral, DeepSeek, xAI, OpenRouter, and any OpenAI-compatible endpoint
 - **Dual ingress**: Drop-in replacement for both the OpenAI and Anthropic SDKs
 - **3 routing modes**: Passthrough, failover with automatic retry, and smart tier-based routing
-- **Response caching**: LRU cache with TTL, bypass header, and hit/miss metrics
-- **Admin console**: Web UI for providers, models, routing, health, and request logs
+- **Response caching**: LRU cache with TTL and per-model/provider TTL overrides, bypass header, streaming replay
+- **Latency-aware failover**: Rolling p50/p95 latency tracking, auto-deprioritize slow providers
+- **Rate limiting**: Per-provider RPM/TPM sliding-window counters with automatic 429 + Retry-After
+- **API key pool**: Round-robin multiple API keys per provider with weighted selection, 429 cooldowns, and auto-disable on auth errors
+- **Shadow mode / A/B testing**: Run experiments comparing models side-by-side without affecting production traffic
+- **Admin console**: Web UI for providers, models, routing, settings, health, shadow experiments, and request logs
+- **First-run setup wizard**: Guided onboarding when no providers are configured
 - **Hot-reload config**: Change settings in the admin UI — no restarts needed
 - **Health monitoring**: Continuous provider health checks with latency tracking
+- **Observability**: Optional OpenTelemetry traces (OTLP export) and Prometheus metrics endpoint; built-in internal metrics always active
 - **Request logging**: Every request logged with routing metadata, latency, and token counts
 - **Multi-tenant**: API key management with per-key quotas
-- **Streaming**: Full SSE streaming for both OpenAI and Anthropic formats
+- **Streaming**: Full SSE streaming for both OpenAI and Anthropic formats, cached stream replay
 - **X-Router headers**: Every response includes `X-Router-Provider`, `X-Router-Cache`, `X-Router-Latency-Ms`, etc.
-- **340+ tests**: Unit, integration, and smoke tests — CI-friendly, no API keys needed
+- **490+ tests**: Unit, integration, and smoke tests — CI-friendly, no API keys needed
 
 ## Quick Start
 
 ```bash
 git clone https://github.com/macgngsta/very-open-router.git
 cd very-open-router
-make setup       # install deps, generate .env
+uv sync            # install all deps (lockfile-pinned)
+cp .env.example .env
 # Edit .env — add at least one provider API key
-make run         # start on http://localhost:5001
+make dev           # start on http://localhost:5001 with hot-reload
 ```
 
 Then point any OpenAI SDK at the router:
@@ -125,7 +132,9 @@ Set the mode globally in the admin console, or per-ingress, or per-request.
 
 ### Response Caching
 
-Non-streaming responses are cached in-memory (LRU, default 5-minute TTL). Identical requests return instantly from cache.
+Both streaming and non-streaming responses are cached in-memory (LRU, default 5-minute TTL). Identical requests return instantly from cache; streamed responses are reassembled and replayed as SSE.
+
+Per-model or per-provider TTL overrides can be configured in the admin Settings page (e.g., `model:gpt-4o` = 60s, `provider:openai` = 120s).
 
 ```bash
 # Bypass cache for a specific request
@@ -147,6 +156,12 @@ curl -b "admin_session=..." http://localhost:5001/admin/api/cache/stats
 
 # Clear cache
 curl -X POST -b "admin_session=..." http://localhost:5001/admin/api/cache/clear
+
+# Get/set TTL overrides
+curl -b "admin_session=..." http://localhost:5001/admin/api/cache/ttl-overrides
+curl -X PUT -b "admin_session=..." http://localhost:5001/admin/api/cache/ttl-overrides \
+  -H "Content-Type: application/json" \
+  -d '{"model:gpt-4o": 60, "provider:openai": 120}'
 ```
 
 ## Client Compatibility
@@ -201,19 +216,19 @@ curl http://localhost:5001/v1/chat/completions \
 
 ### Setup
 
+Requires [uv](https://docs.astral.sh/uv/) (the project's package manager):
+
 ```bash
-make setup          # install deps + generate .env
-make run            # start dev server with hot reload
+uv sync             # install all deps from lockfile
+make dev            # start dev server with hot-reload
 ```
 
 ### Testing
 
 ```bash
-make test           # run all tests (340+, no API keys needed)
-make test-unit      # unit tests only
-make test-integration  # integration tests (mocked HTTP)
+make test           # run all tests (490+, no API keys needed)
+make test-parallel  # run tests in parallel (pytest-xdist)
 make test-cov       # tests with coverage report
-make smoke          # smoke test against a running router
 ```
 
 The integration tests use `respx` to mock provider HTTP calls, so they run entirely offline. CI runs on every PR via GitHub Actions.
@@ -221,29 +236,28 @@ The integration tests use `respx` to mock provider HTTP calls, so they run entir
 ### Code Quality
 
 ```bash
-make lint           # ruff linter
-make format         # auto-format with ruff
-make check          # lint + format check (CI mode)
+make lint           # ruff linter (E, F, I, UP, B, SIM, RUF rules)
+make fmt            # auto-format with ruff
+make typecheck      # pyright type checking
+make check          # lint + typecheck + tests
 ```
 
 ### All Make Targets
 
 ```
 make help           # show all commands
-make setup          # full dev setup
-make install        # install dependencies
-make lint           # run linter
-make format         # auto-format code
-make check          # lint + format check
+make install        # uv sync (install deps)
+make sync           # uv lock + sync
+make lock           # regenerate lockfile
+make dev            # dev server (with reload)
 make test           # all tests
-make test-unit      # unit tests
-make test-integration  # integration tests
+make test-parallel  # parallel tests (pytest-xdist)
 make test-cov       # tests with coverage
-make smoke          # smoke test (live router)
-make run            # dev server (with reload)
-make run-prod       # production server (2 workers)
-make clean          # remove caches
-make reset-db       # delete databases
+make lint           # run linter
+make fmt            # auto-format code
+make typecheck      # pyright type checking
+make check          # lint + typecheck + tests
+make docker         # build Docker image
 ```
 
 ### Smoke Testing a Live Router
@@ -274,8 +288,8 @@ The `docker-compose.yml` mounts a persistent volume for the SQLite databases. Co
 ### Without Docker
 
 ```bash
-pip install -e .
-make run-prod       # uvicorn with 2 workers
+uv sync --no-dev
+uv run uvicorn app.main:app --host 0.0.0.0 --port 5001 --workers 2
 ```
 
 For higher concurrency, adjust workers:
@@ -318,9 +332,12 @@ curl http://localhost:5001/health/strategies
 
 ### Monitoring
 
-- **Admin dashboard**: `http://localhost:5001/admin` — real-time metrics, request logs, provider health
+- **Admin dashboard**: `http://localhost:5001/admin` — real-time metrics, request logs, provider health, latency tracking
 - **Request logs**: Stored in SQLite with full routing metadata
 - **Cache stats**: `GET /admin/api/cache/stats` — hit rate, entry count, evictions
+- **Prometheus** (optional): Set `PROMETHEUS_ENABLED=true` to expose `/metrics` with standard counters, histograms, and gauges
+- **OpenTelemetry** (optional): Set `OTEL_EXPORTER_OTLP_ENDPOINT` to export per-request traces via OTLP; `traceparent` headers propagated to upstream providers
+- **Internal metrics**: Always-on SQLite counters with Prometheus-compatible naming, viewable in admin dashboard
 
 ## API Endpoints
 
@@ -333,11 +350,22 @@ curl http://localhost:5001/health/strategies
 | `POST /v1/messages` | Anthropic messages |
 | `POST /v1/messages/count_tokens` | Anthropic token counting |
 | `GET /admin` | Admin dashboard |
+| `GET /admin/shadow` | Shadow mode experiments and results |
+| `GET /admin/setup` | First-run setup wizard |
 | `GET /admin/api/cache/stats` | Cache statistics |
 | `POST /admin/api/cache/clear` | Clear response cache |
+| `GET/PUT /admin/api/cache/ttl-overrides` | Per-model/provider cache TTL |
 | `GET /admin/api/providers` | List providers |
 | `GET /admin/api/settings` | List settings |
 | `GET /admin/api/metrics/dashboard` | Dashboard metrics |
+| `GET /admin/api/latency/stats` | Per-provider latency (p50/p95/avg) |
+| `GET /admin/api/ratelimit/stats` | Rate limit usage per provider |
+| `GET/POST/PUT/DELETE /admin/api/shadow/experiments` | Shadow experiment CRUD |
+| `GET /admin/api/shadow/results` | Shadow comparison results |
+| `GET /admin/api/shadow/export` | Export results (JSON/CSV) |
+| `GET/POST/DELETE /admin/api/keypool` | API key pool management |
+| `GET /admin/api/keypool/stats` | Key pool status |
+| `GET /metrics` | Prometheus metrics (when enabled) |
 
 See [docs/API_REFERENCE.md](docs/API_REFERENCE.md) for the complete API.
 
@@ -351,11 +379,16 @@ app/
 ├── providers/         # Provider adapters (14 providers, plugin architecture)
 ├── models/            # Pydantic models (canonical, OpenAI, Anthropic)
 ├── migrations/        # Database schema migrations
-├── cache.py           # Response cache (LRU + TTL)
+├── cache.py           # Response cache (LRU + TTL + per-model overrides)
 ├── config.py          # Environment settings
 ├── config_manager.py  # Hot-reload config from DB
 ├── db.py              # SQLite setup and queries
 ├── health.py          # Provider health probes
+├── key_pool.py        # API key pool (round-robin, weighted, cooldowns)
+├── latency_tracker.py # Rolling p50/p95/avg latency per provider
+├── shadow.py          # Shadow mode / A/B testing engine
+├── logging_config.py  # Structured logging (structlog)
+├── telemetry.py       # OpenTelemetry + Prometheus (optional)
 └── main.py            # FastAPI application
 
 tests/

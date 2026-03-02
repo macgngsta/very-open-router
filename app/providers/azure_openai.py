@@ -92,7 +92,9 @@ class AzureOpenAIAdapter(OpenAIAdapter):
         )
 
     def _auth_headers(self) -> dict:
-        return {
+        headers = {
             "api-key": self.api_key,
             "Content-Type": "application/json",
         }
+        headers.update(self._trace_headers())
+        return headers

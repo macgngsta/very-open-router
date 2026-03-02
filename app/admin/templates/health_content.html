@@ -37,7 +37,7 @@
                 </thead>
                 <tbody>
                     {% for check in health_checks %}
-                    <tr class="hover">
+                    <tr class="hover:bg-base-300">
                         <td class="text-sm">{{ check.checked_at }}</td>
                         <td>
                             {% if check.ok %}

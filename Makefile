@@ -1,83 +1,41 @@
-.PHONY: help setup install lint format test test-unit test-integration smoke run clean reset-db
+.DEFAULT_GOAL := help
+
+.PHONY: help dev test test-parallel test-cov lint fmt typecheck check install sync lock docker
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-# ---------------------------------------------------------------------------
-# Setup
-# ---------------------------------------------------------------------------
+dev: ## Run dev server with hot-reload
+	uv run uvicorn app.main:app --reload --port 5001
 
-setup: install ## Full dev setup (install deps, create .env if missing)
-	@if [ ! -f .env ]; then \
-		echo "Creating .env from .env.example..."; \
-		cp .env.example .env 2>/dev/null || python -c " \
-import secrets; \
-print(f'ROUTER_ADMIN_TOKEN={secrets.token_urlsafe(32)}'); \
-print(f'ROUTER_COOKIE_SECRET={secrets.token_hex(32)}'); \
-print('DATABASE_PATH=./data/router.sqlite'); \
-print('OLLAMA_BASE_URL=http://localhost:11434'); \
-print('LOG_LEVEL=INFO'); \
-" > .env; \
-		echo "Created .env — add your provider API keys to it."; \
-	fi
-	@mkdir -p data
+test: ## Run tests (stop on first failure)
+	uv run pytest tests/ -x -q
 
-install: ## Install project + dev dependencies
-	pip install -e ".[dev]"
-
-# ---------------------------------------------------------------------------
-# Quality
-# ---------------------------------------------------------------------------
-
-lint: ## Run ruff linter
-	ruff check .
-
-format: ## Auto-format code with ruff
-	ruff format .
-	ruff check --fix .
-
-check: lint ## Lint + format check (CI mode)
-	ruff format --check .
-
-# ---------------------------------------------------------------------------
-# Testing
-# ---------------------------------------------------------------------------
-
-test: ## Run all tests (unit + integration, excludes e2e)
-	pytest tests/ --ignore=tests/e2e --ignore=tests/test_daisyui5_migration.py -x -q
-
-test-unit: ## Run unit tests only
-	pytest tests/ --ignore=tests/e2e --ignore=tests/integration --ignore=tests/test_daisyui5_migration.py -x -q
-
-test-integration: ## Run integration tests (mocked HTTP, no API keys needed)
-	pytest tests/integration/ -x -q
+test-parallel: ## Run tests in parallel
+	uv run pytest tests/ -x -q -n auto
 
 test-cov: ## Run tests with coverage report
-	pytest tests/ --ignore=tests/e2e --ignore=tests/test_daisyui5_migration.py --cov=app --cov-report=term-missing -q
+	uv run pytest tests/ --cov=app --cov-report=term-missing -n auto
 
-smoke: ## Run smoke tests against a running router (requires router at localhost:5001)
-	@bash scripts/smoke_test.sh
+lint: ## Run linter
+	uv run ruff check app/ tests/
 
-# ---------------------------------------------------------------------------
-# Run
-# ---------------------------------------------------------------------------
+fmt: ## Format code
+	uv run ruff format app/ tests/
 
-run: ## Start the router (dev mode with reload)
-	uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
+typecheck: ## Run type checker
+	uv run pyright app/
 
-run-prod: ## Start the router (production mode)
-	uvicorn app.main:app --host 0.0.0.0 --port 5001 --workers 2
+check: lint typecheck test ## Run lint + typecheck + tests
 
-# ---------------------------------------------------------------------------
-# Maintenance
-# ---------------------------------------------------------------------------
+install: ## Install all dependencies
+	uv sync
 
-clean: ## Remove build artifacts and caches
-	rm -rf __pycache__ .pytest_cache .ruff_cache
-	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
-	find . -type d -name .pytest_cache -exec rm -rf {} + 2>/dev/null || true
+sync: ## Sync lockfile and install
+	uv lock && uv sync
 
-reset-db: ## Delete the SQLite databases (will be recreated on next run)
-	rm -f data/router.sqlite data/metrics.sqlite
-	@echo "Databases removed. They will be recreated on next 'make run'."
+lock: ## Regenerate lockfile
+	uv lock
+
+docker: ## Build Docker image
+	docker build -t very-open-router .

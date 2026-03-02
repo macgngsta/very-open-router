@@ -12,7 +12,6 @@ Security features:
 
 import logging
 import secrets
-from typing import Optional
 
 from fastapi import Cookie, HTTPException, Request
 from itsdangerous import BadSignature, SignatureExpired, TimestampSigner, URLSafeTimedSerializer
@@ -201,7 +200,7 @@ async def check_auth_configured() -> tuple[bool, list[str]]:
 # ============================================================================
 
 
-async def require_admin_auth(request: Request, admin_session: Optional[str] = Cookie(None)) -> bool:
+async def require_admin_auth(request: Request, admin_session: str | None = Cookie(None)) -> bool:
     """FastAPI dependency that requires admin authentication.
 
     This dependency automatically checks authentication and redirects to login
@@ -228,12 +227,14 @@ async def require_admin_auth(request: Request, admin_session: Optional[str] = Co
         return True
     except MissingConfigError:
         logger.error("Authentication not configured properly")
-        raise HTTPException(status_code=303, headers={"Location": "/admin/login?error=config"})
+        raise HTTPException(
+            status_code=303, headers={"Location": "/admin/login?error=config"}
+        ) from None
     except Exception as e:
         logger.error(f"Error checking authentication: {e}")
         raise HTTPException(
             status_code=303, headers={"Location": "/admin/login?error=server_error"}
-        )
+        ) from e
 
 
 # ============================================================================

@@ -248,9 +248,9 @@ def main():
     print(f"  Router:      {args.router_url}")
     print(f"  Total:       {args.total} requests, {args.delay}s apart")
     if not args.no_switch:
-        print(f"  Phase A:     {provider_a} / {model_a}  (requests 1–{args.switch_at})")
+        print(f"  Phase A:     {provider_a} / {model_a}  (requests 1-{args.switch_at})")
         print(
-            f"  Phase B:     {provider_b} / {model_b}  (requests {args.switch_at + 1}–{args.total})"
+            f"  Phase B:     {provider_b} / {model_b}  (requests {args.switch_at + 1}-{args.total})"
         )
     else:
         print(f"  Provider:    {provider_a} / {model_a}  (no switch)")
