@@ -20,6 +20,29 @@ _circuit_opened_at: Dict[str, float] = {}  # provider_id -> timestamp when circu
 CIRCUIT_BREAKER_TTL_SECONDS = 60
 
 
+def _report_key_pool_error(
+    provider_id: str,
+    provider_config: Optional[Dict],
+    exc: Exception,
+):
+    """If the request used a pooled key, report the error so the pool can
+    disable the key (401/403) or put it in cooldown (429)."""
+    if not provider_config:
+        return
+    pooled_key = provider_config.get("_pooled_key")
+    if not pooled_key:
+        return
+
+    status = getattr(exc, "status_code", None)
+    if status not in (401, 403, 429):
+        return
+
+    from app.key_pool import key_pool
+
+    retry_after = getattr(exc, "retry_after", None)
+    key_pool.report_key_error(provider_id, pooled_key, status, retry_after)
+
+
 class ExecutionAttempt:
     """Record of a single routing attempt."""
 
@@ -108,6 +131,7 @@ async def execute_single_attempt(
     from app.routing.router import create_adapter
 
     attempt = ExecutionAttempt(provider_id, model_id)
+    provider_config_dict: Optional[Dict] = None
 
     try:
         # Check rate limits before creating adapter
@@ -191,7 +215,11 @@ async def execute_single_attempt(
 
     except Exception as e:
         logger.error(f"Attempt failed for {provider_id}/{model_id}: {e}")
-        attempt.finish(ok=False, error_message=str(e))
+        status = getattr(e, "status_code", None)
+        attempt.finish(ok=False, status_code=status, error_message=str(e))
+
+        # Feed error back to key pool for 401/403/429 handling
+        _report_key_pool_error(provider_id, provider_config_dict, e)
         return None, attempt
 
 
@@ -210,6 +238,7 @@ async def execute_single_attempt_stream(
     from app.routing.router import create_adapter
 
     attempt = ExecutionAttempt(provider_id, model_id)
+    provider_config_dict: Optional[Dict] = None
 
     try:
         # Check rate limits
@@ -291,7 +320,10 @@ async def execute_single_attempt_stream(
 
     except Exception as e:
         logger.error(f"Streaming attempt failed for {provider_id}/{model_id}: {e}")
-        attempt.finish(ok=False, error_message=str(e))
+        status = getattr(e, "status_code", None)
+        attempt.finish(ok=False, status_code=status, error_message=str(e))
+
+        _report_key_pool_error(provider_id, provider_config_dict, e)
         return None, attempt
 
 

@@ -69,6 +69,7 @@ async def create_adapter(
     if pooled_key:
         provider_config = dict(provider_config)
         provider_config["api_key"] = pooled_key
+        provider_config["_pooled_key"] = pooled_key  # stash for error reporting
 
     # Build adapter kwargs
     try:

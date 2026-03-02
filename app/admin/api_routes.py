@@ -1608,7 +1608,21 @@ async def keypool_add(request: Request):
     data = await request.json()
     if "provider_id" not in data or "api_key" not in data:
         return JSONResponse(status_code=400, content={"error": "provider_id and api_key required"})
-    return await add_key(data["provider_id"], data["api_key"], data.get("label"))
+    return await add_key(
+        data["provider_id"], data["api_key"], data.get("label"), data.get("weight", 1)
+    )
+
+
+@api_router.put("/keypool/{key_id}", dependencies=[Depends(require_auth)])
+async def keypool_update(key_id: int, request: Request):
+    """Update a key's label, weight, or enabled status."""
+    from app.key_pool import update_key
+
+    data = await request.json()
+    result = await update_key(key_id, data)
+    if not result:
+        return JSONResponse(status_code=404, content={"error": "Key not found or no changes"})
+    return result
 
 
 @api_router.delete("/keypool/{key_id}", dependencies=[Depends(require_auth)])
