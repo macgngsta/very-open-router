@@ -19,21 +19,27 @@ Self-hosted LLM router. No markup on API calls, data stays in your VPC, works wi
 ### Integration Testing Foundation
 Before adding features, validate the core product works end-to-end with automated tests that don't require real API keys.
 
-- [ ] HTTP-level integration tests using mock provider backends (respx)
-- [ ] Test passthrough mode: non-streaming and streaming
-- [ ] Test failover chains: retry on 429/500, skip on 400/401
-- [ ] Test health check lifecycle
-- [ ] Test admin CRUD: providers, models, settings
-- [ ] CI-friendly (no secrets needed)
+- [x] HTTP-level integration tests using mock provider backends (respx)
+- [x] Test passthrough mode: non-streaming and streaming
+- [x] Test failover chains: retry on 429/500, skip on 400/401
+- [x] Test X-Router-* response headers
+- [x] Test admin CRUD: providers, models, settings
+- [x] CI-friendly (no secrets needed)
+- [x] Makefile for dev workflow (`make test`, `make lint`, `make smoke`, etc.)
+- [x] Smoke test script for live router (`scripts/smoke_test.sh`)
 
 ### Response Caching
 Cache identical requests to avoid redundant API calls. High impact for dev workflows where prompts are retried frequently.
 
-- [ ] Exact-match cache keyed on (model, messages, temperature, tools)
-- [ ] Configurable TTL per model/provider
-- [ ] Cache hit/miss metrics in admin dashboard
-- [ ] Bypass header (`X-Router-No-Cache: true`)
+- [x] Exact-match cache keyed on (model, messages, temperature, tools)
+- [x] Configurable TTL per entry (default 5 min)
+- [x] Cache hit/miss metrics via admin API (`/admin/api/cache/stats`)
+- [x] Bypass header (`X-Router-No-Cache: true`)
+- [x] `X-Router-Cache: hit|miss` response header
+- [x] LRU eviction with configurable max entries
+- [x] Admin cache clear endpoint (`/admin/api/cache/clear`)
 - [ ] Streaming-aware (cache assembled response, replay as stream)
+- [ ] Per-model/provider TTL configuration via admin UI
 
 ### Token-Aware Rate Limiting
 Pool multiple API keys per provider to multiply effective rate limits.
@@ -54,6 +60,7 @@ Polish existing failover with real-time latency signals from health checks.
 ### One-Command Setup
 Reduce time-to-running to under 60 seconds.
 
+- [x] `make setup` bootstraps env + deps in one command
 - [ ] `docker compose up` with sensible defaults
 - [ ] First-run setup wizard in admin UI (enter keys, pick default provider)
 - [ ] Pre-built Docker images on GHCR

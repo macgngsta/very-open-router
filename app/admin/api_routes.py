@@ -1520,5 +1520,27 @@ async def trigger_cleanup(request: Request, force: bool = False):
     return result
 
 
+# ============================================================================
+# Cache management
+# ============================================================================
+
+
+@api_router.get("/cache/stats", dependencies=[Depends(require_auth)])
+async def cache_stats():
+    """Return response cache hit/miss statistics."""
+    from app.cache import response_cache
+
+    return response_cache.get_stats()
+
+
+@api_router.post("/cache/clear", dependencies=[Depends(require_auth)])
+async def cache_clear():
+    """Flush all cached responses."""
+    from app.cache import response_cache
+
+    count = response_cache.clear()
+    return {"status": "ok", "entries_cleared": count}
+
+
 # Export router for compatibility with main.py imports
 router = api_router
