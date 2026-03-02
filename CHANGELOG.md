@@ -7,11 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Planned
-- Token counting improvements (tiktoken)
-- Rate limiting per client/API key
-- Streaming support for v0.2 routing modes
-- Cost tracking dashboard with historical analysis
+### Added
+- **Response Caching**
+  - LRU in-memory cache keyed on (model, messages, temperature, max_tokens, tools)
+  - Configurable TTL per entry (default 5 minutes) with LRU eviction (1024 max entries)
+  - `X-Router-No-Cache: true` header to bypass cache for a specific request
+  - `X-Router-Cache: hit|miss` response header on all non-streaming responses
+  - `X-Router-Cache-Hit` and `X-Router-Cache-Age-Ms` metadata headers
+  - Admin API: `GET /admin/api/cache/stats` and `POST /admin/api/cache/clear`
+  - Error responses are never cached; streaming requests bypass the cache
+- **Provider Expansion**
+  - 14 providers: OpenAI, Anthropic, Gemini, Bedrock, Ollama, Azure OpenAI, Groq, Together, Fireworks, Mistral, DeepSeek, xAI, OpenRouter, Internal
+  - AWS Bedrock now supports `AWS_PROFILE` for SSO credential chains
+  - All new providers extend OpenAI adapter for minimal code
+- **X-Router Response Headers**
+  - Every response includes routing metadata: provider, model, latency, attempt count, cache status
+- **Integration Testing**
+  - 340+ tests (up from 280+), all CI-friendly (no API keys needed)
+  - Failover tests: 400/401 not retried, streaming edge cases
+  - Cache tests: hit/miss/bypass at HTTP level, admin API
+  - Full lifecycle tests: passthrough, streaming, error propagation
+- **Developer Workflow**
+  - Makefile with `make setup`, `make test`, `make lint`, `make smoke`, etc.
+  - `scripts/smoke_test.sh` — curl-based live router validation
+  - `scripts/provider_switch_test.py` — provider hot-swap test harness
+- **Documentation Overhaul**
+  - README rewritten with comparison table vs OpenRouter and Portkey
+  - QUICKSTART simplified to 5-minute setup
+  - DEVELOPMENT guide updated with Make targets and test structure
+
+### Changed
+- Default routing mode changed from `smart` to `passthrough`
+- Database API key consolidation — keys stored in DB, not just env vars
+- Gemini and Azure OpenAI adapters now share code with OpenAI adapter base class
 
 ---
 

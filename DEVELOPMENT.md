@@ -1,370 +1,216 @@
 # Development Guide
 
-This guide covers the development workflow for Very Open Router using **mise** and **uv**.
+Developer workflow for Very Open Router.
 
 ## Prerequisites
 
-- [mise](https://mise.jdx.dev/) - Runtime version manager
-- [uv](https://github.com/astral-sh/uv) - Fast Python package installer
+- Python 3.9+ (3.12 recommended)
+- pip (or uv for faster installs)
 
-## Initial Setup
-
-### 1. Install Tools
+## Setup
 
 ```bash
-# Install mise (if not already installed)
-curl https://mise.run | sh
-
-# Install uv (if not already installed)
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-### 2. Set Up Project
-
-```bash
-# Clone the repository
-git clone <repo-url>
+git clone https://github.com/macgngsta/very-open-router.git
 cd very-open-router
-
-# mise will automatically install Python 3.11 from .mise.toml
-# and create a .venv virtual environment
-
-# Install dependencies with uv
-mise run install
-# or directly: uv sync
+make setup
 ```
 
-### 3. Configure Environment
+This runs `pip install -e ".[dev]"` and creates a `.env` file if one doesn't exist.
+
+If you prefer uv:
 
 ```bash
-# Copy example env file
-cp .env.example .env
-
-# Edit .env with your API keys
-# At minimum, configure one provider:
-vim .env
+uv venv && source .venv/bin/activate
+uv pip install -e ".[dev]"
 ```
 
-Required environment variables:
-```bash
-# Admin access
-ADMIN_TOKEN=your-secure-token-here
-
-# At least one provider (choose based on your needs)
-OPENAI_API_KEY=sk-...
-# or
-ANTHROPIC_API_KEY=sk-ant-...
-# or
-GEMINI_API_KEY=AIza...
-# or
-OLLAMA_BASE_URL=http://localhost:11434
-```
-
-## Development Workflow
-
-### Running the Server
+## Running the Server
 
 ```bash
-# Development server with hot reload
-mise run dev
-
-# Or manually:
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
+make run            # dev mode with hot reload (port 5001)
+make run-prod       # production mode (2 workers)
 ```
 
-The server will be available at:
-- API: http://localhost:8080
-- Admin UI: http://localhost:8080/admin
+Admin console: **http://localhost:5001/admin**
 
-### Running Tests
+## Testing
+
+All tests run offline using mocked HTTP responses — no API keys required.
 
 ```bash
-# All tests
-mise run test
-
-# E2E tests only (requires running server)
-mise run test-e2e
-
-# Specific test file
-uv run pytest tests/test_routing_smart.py
-
-# With verbose output
-uv run pytest -v -s
+make test              # all tests (340+)
+make test-unit         # unit tests only
+make test-integration  # integration tests (full HTTP flow with mocked providers)
+make test-cov          # tests with coverage report
 ```
 
-### Code Quality
+### Smoke Testing a Live Router
+
+After starting the server, run the smoke test to verify connectivity, provider health, chat completions, and the admin API:
 
 ```bash
-# Check linting
-mise run lint
+# Basic (connectivity + health only)
+make smoke
 
-# Auto-format code
-mise run format
+# Full (requires API key and admin token)
+API_KEY=vor_xxx ADMIN_TOKEN=yyy make smoke
+
+# Custom URL
+ROUTER_URL=http://myhost:9000 make smoke
 ```
 
-### Verify Plugin Architecture
+### Test Structure
+
+```
+tests/
+├── integration/                  # Full request lifecycle (HTTP → routing → adapter → response)
+│   ├── conftest.py              # Fixtures: seeded DB, mocked providers, test client
+│   ├── test_core_flows.py       # Passthrough, streaming, error handling, admin CRUD
+│   ├── test_failover_and_headers.py  # X-Router headers, failover behavior, streaming edge cases
+│   └── test_cache_integration.py     # Cache hit/miss/bypass at HTTP level
+├── unit/                        # Isolated component tests
+│   ├── test_client_manager.py   # Provider HTTP client pool
+│   ├── test_constants.py        # Configuration constants
+│   ├── test_exceptions.py       # Error handling
+│   └── ...
+├── test_cache.py                # Cache unit tests (LRU, TTL, eviction, stats)
+├── test_routing_*.py            # Routing mode tests (smart, failover, passthrough)
+├── test_admin_*.py              # Admin API and web route tests
+├── test_streaming_v02.py        # Streaming routing tests
+└── e2e/                         # Live E2E tests (require running server + API keys)
+```
+
+### Writing Integration Tests
+
+Integration tests use `respx` to mock upstream provider HTTP calls. The `integration_client` fixture provides a fully-configured FastAPI `TestClient` backed by a seeded SQLite database:
+
+```python
+import respx
+from tests.integration.conftest import OPENAI_BASE_URL, OPENAI_CHAT_RESPONSE
+
+class TestMyFeature:
+    @respx.mock
+    def test_something(self, integration_client, auth_header):
+        respx.post(f"{OPENAI_BASE_URL}/chat/completions").respond(
+            json=OPENAI_CHAT_RESPONSE
+        )
+
+        resp = integration_client.post(
+            "/v1/chat/completions",
+            json={"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Hi"}]},
+            headers=auth_header,
+        )
+
+        assert resp.status_code == 200
+```
+
+## Code Quality
 
 ```bash
-# Run plugin architecture verification
-mise run verify-plugins
+make lint       # run ruff linter
+make format     # auto-format with ruff
+make check      # lint + format check (same as CI)
 ```
 
-## Available mise Tasks
-
-View all available tasks:
-```bash
-mise tasks
-```
-
-| Task | Description |
-|------|-------------|
-| `mise run install` | Install/update dependencies |
-| `mise run dev` | Start development server |
-| `mise run test` | Run all tests |
-| `mise run test-e2e` | Run E2E tests |
-| `mise run verify-plugins` | Verify plugin architecture |
-| `mise run lint` | Check code style |
-| `mise run format` | Auto-format code |
-
-## Project Structure
-
-```
-very-open-router/
-├── app/
-│   ├── providers/          # Provider adapters (plugin architecture)
-│   │   ├── base.py        # Base provider class
-│   │   ├── registry.py    # Provider registry
-│   │   ├── factory.py     # Adapter factory
-│   │   ├── loader.py      # Auto-discovery
-│   │   ├── openai.py      # OpenAI provider
-│   │   ├── anthropic.py   # Anthropic provider
-│   │   ├── bedrock.py     # AWS Bedrock provider
-│   │   ├── gemini.py      # Google Gemini provider
-│   │   ├── ollama.py      # Ollama provider
-│   │   └── internal.py    # Custom/internal provider
-│   ├── routing/           # Request routing logic
-│   ├── admin/             # Admin UI and API
-│   ├── api/               # API endpoints
-│   ├── models/            # Pydantic models
-│   └── main.py            # FastAPI application
-├── tests/
-│   ├── e2e/               # End-to-end tests
-│   └── ...                # Unit and integration tests
-├── scripts/               # Utility scripts
-├── data/                  # SQLite database (created on first run)
-├── .mise.toml            # mise configuration
-├── pyproject.toml        # Python project config (uv)
-├── uv.lock              # Locked dependencies
-└── .env                 # Environment variables (not in git)
-```
+CI runs `make check` and `make test` on every PR via GitHub Actions.
 
 ## Adding a New Provider
 
-Thanks to the plugin architecture, adding a new provider is simple:
+The provider system is plugin-based. Create a new file in `app/providers/` and it's auto-discovered on startup.
 
-### 1. Create Provider File
-
-Create `app/providers/your_provider.py`:
+For OpenAI-compatible providers, it's a few lines:
 
 ```python
-from app.providers.base import ProviderAdapter
+# app/providers/my_provider.py
+from app.providers.openai import OpenAIAdapter
 from app.providers.registry import register_provider, ProviderConfigSchema, ConfigField
 
-@register_provider("your_provider")
-class YourProviderAdapter(ProviderAdapter):
-    def __init__(self, provider_id: str, model_id: str, api_key: str, base_url: str):
-        super().__init__(provider_id, model_id)
-        self.api_key = api_key
-        self.base_url = base_url
-
+@register_provider("my_provider")
+class MyProviderAdapter(OpenAIAdapter):
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
         return ProviderConfigSchema(
-            provider_type="your_provider",
-            display_name="Your Provider",
-            description="Description of your provider",
+            provider_type="my_provider",
+            display_name="My Provider",
+            description="My custom provider",
             auth_method="bearer",
-            supports_streaming=True,
-            supports_tools=True,
             config_fields=[
                 ConfigField(
-                    name="api_key",
-                    type="password",
-                    label="API Key",
-                    required=True,
-                    env_var_name="YOUR_PROVIDER_API_KEY",
-                    sensitive=True
+                    name="api_key", type="password", label="API Key",
+                    required=True, env_var_name="MY_PROVIDER_API_KEY", sensitive=True,
                 ),
                 ConfigField(
-                    name="base_url",
-                    type="url",
-                    label="Base URL",
-                    default="https://api.yourprovider.com/v1",
-                    env_var_name="YOUR_PROVIDER_BASE_URL"
-                )
-            ]
+                    name="base_url", type="url", label="Base URL",
+                    default="https://api.myprovider.com/v1",
+                ),
+            ],
         )
 
-    async def execute(self, request):
-        # Implement your provider logic
-        pass
+    def _build_url(self, model_id: str) -> str:
+        return f"{self.base_url}/chat/completions"
 
-    async def execute_stream(self, request):
-        # Implement streaming
-        pass
+    def _auth_headers(self) -> dict:
+        return {"Authorization": f"Bearer {self.api_key}"}
 ```
 
-### 2. Restart Server
+Restart the server and the provider appears in the admin console automatically.
+
+See [docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md) for a detailed walkthrough.
+
+## Database
+
+SQLite databases are created on first run in `data/`:
+
+- `router.sqlite` — config, providers, models, settings, audit log
+- `metrics.sqlite` — request logs, health checks
 
 ```bash
-# The provider is automatically discovered on startup
-mise run dev
+make reset-db       # delete both databases (recreated on next run)
 ```
 
-### 3. Configure in Admin UI
-
-1. Visit http://localhost:8080/admin
-2. Navigate to Providers
-3. Your new provider appears automatically
-4. Click Edit → fill in API key → Enable
-
-**That's it!** No other files need modification.
-
-See [docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md) for a complete example.
-
-## Database Management
-
-The SQLite database is created automatically on first run at `data/router.sqlite`.
-
-### View Database
+Browse the database:
 
 ```bash
-sqlite3 data/router.sqlite
-
-# Common queries
-sqlite> SELECT * FROM providers;
-sqlite> SELECT * FROM models;
-sqlite> SELECT * FROM candidates;
-sqlite> SELECT * FROM request_log ORDER BY started_at DESC LIMIT 10;
-```
-
-### Reset Database
-
-```bash
-# Backup first
-cp data/router.sqlite data/router.sqlite.backup
-
-# Delete to reset (will be recreated on next startup)
-rm data/router.sqlite
-
-# Restart server
-mise run dev
-```
-
-## Common Issues
-
-### Port Already in Use
-
-```bash
-# Find process using port 8080
-lsof -i :8080
-
-# Kill it
-kill -9 <PID>
-```
-
-### Module Not Found
-
-```bash
-# Reinstall dependencies
-mise run install
-
-# Verify virtual environment
-which python  # Should show .venv path
-```
-
-### Provider Not Discovered
-
-```bash
-# Check logs for discovery
-grep "Discovered.*provider types" logs/server.log
-
-# Verify registry
-uv run python -c "from app.providers.loader import discover_and_load_providers; \
-from app.providers.registry import get_all_provider_types; \
-discover_and_load_providers(); \
-print(get_all_provider_types())"
-```
-
-## Using uv Directly
-
-While `mise run` is recommended, you can use `uv` commands directly:
-
-```bash
-# Install dependencies
-uv sync
-
-# Add a new dependency
-uv add package-name
-
-# Add a dev dependency
-uv add --dev package-name
-
-# Run a script
-uv run python script.py
-
-# Run the server
-uv run uvicorn app.main:app --reload
-
-# Run tests
-uv run pytest
+sqlite3 data/router.sqlite ".tables"
+sqlite3 data/router.sqlite "SELECT * FROM providers;"
 ```
 
 ## Environment Variables
 
-Key environment variables (add to `.env`):
+All configuration is in `.env`. Key variables:
 
-```bash
-# Admin
-ADMIN_TOKEN=your-secure-token
+| Variable | Default | Description |
+|---|---|---|
+| `ROUTER_ADMIN_TOKEN` | — | Admin console login token |
+| `ROUTER_COOKIE_SECRET` | — | Session cookie signing secret |
+| `DATABASE_PATH` | `./data/router.sqlite` | Config database path |
+| `LOG_LEVEL` | `INFO` | Logging level |
+| `HEALTH_CHECK_INTERVAL` | `5.0` | Seconds between health probes |
+| `OPENAI_API_KEY` | — | OpenAI API key |
+| `ANTHROPIC_API_KEY` | — | Anthropic API key |
+| `GEMINI_API_KEY` | — | Google Gemini API key |
+| `AWS_PROFILE` | — | AWS SSO profile for Bedrock |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
+| `OPENAI_ENABLED` | `true` | Enable/disable provider |
 
-# Providers (enable at least one)
-OPENAI_API_KEY=sk-...
-OPENAI_ENABLED=true
+See `app/config.py` for the full list.
 
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_ENABLED=true
+## Make Targets Reference
 
-GEMINI_API_KEY=AIza...
-GEMINI_ENABLED=true
-
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_ENABLED=true
-
-# AWS Bedrock
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_REGION=us-east-1
-BEDROCK_ENABLED=true
-
-# Routing
-DEFAULT_ROUTING_MODE=smart  # smart, failover, or passthrough
-HEALTH_CHECK_INTERVAL=30
-
-# Testing
-TEST_API_KEY=test-...  # Created via scripts/create_test_api_key.py
 ```
-
-## Tips
-
-1. **Use mise tasks**: They ensure consistent Python version and virtual environment
-2. **Keep .venv local**: Don't commit to git (already in .gitignore)
-3. **Lock dependencies**: Run `uv lock` after adding packages
-4. **Test locally**: Run E2E tests before committing: `mise run test-e2e`
-5. **Check logs**: Server logs go to stdout, also check `data/router.sqlite` for request logs
-
-## Next Steps
-
-- Read [docs/PLUGIN_ARCHITECTURE.md](docs/PLUGIN_ARCHITECTURE.md) for architecture details
-- See [docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md) for adding providers
-- Check [README.md](README.md) for API usage examples
+make help             Show all commands
+make setup            Install deps + create .env
+make install          Install dependencies
+make lint             Run ruff linter
+make format           Auto-format code
+make check            Lint + format check (CI mode)
+make test             All tests (340+)
+make test-unit        Unit tests only
+make test-integration Integration tests
+make test-cov         Tests with coverage
+make smoke            Smoke test (live router)
+make run              Dev server (hot reload)
+make run-prod         Production server
+make clean            Remove caches
+make reset-db         Delete databases
+```
