@@ -208,6 +208,11 @@ def integration_client(test_env, test_db, monkeypatch):
 
     from fastapi.testclient import TestClient
 
+    # Clear response cache so tests don't leak state
+    from app.cache import response_cache
+
+    response_cache.clear()
+
     client = TestClient(fastapi_app)
 
     yield client

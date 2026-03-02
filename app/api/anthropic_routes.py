@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api import routing_headers
 from app.api.auth import get_tenant as _get_tenant
+from app.cache import response_cache
 from app.models.anthropic import (
     ContentBlock,
     CountTokensRequest,
@@ -105,7 +106,9 @@ async def create_message(
         canonical_req = anthropic_to_canonical(anthropic_req)
         canonical_req.api_key_id = tenant["id"]
 
-        # Handle streaming
+        no_cache = request.headers.get("x-router-no-cache", "").lower() == "true"
+
+        # Handle streaming (cache bypass — streams are not cached)
         if canonical_req.stream:
             metadata, chunk_stream = await execute_stream_with_v02_routing(
                 canonical_req, config_manager=services.config
@@ -184,8 +187,33 @@ async def create_message(
 
         # Non-streaming request
         else:
+            # Check cache (unless bypass requested)
+            if not no_cache:
+                cached = response_cache.get(canonical_req)
+                if cached:
+                    headers = routing_headers(cached.routing_metadata)
+                    headers["X-Router-Cache"] = "hit"
+                    anthropic_response = MessageResponse(
+                        id=cached.request_id,
+                        role="assistant",
+                        content=[ContentBlock(type="text", text=cached.content)],
+                        model=anthropic_req.model,
+                        stop_reason=cached.finish_reason or "end_turn",
+                        usage=Usage(
+                            input_tokens=cached.usage.prompt_tokens if cached.usage else 0,
+                            output_tokens=cached.usage.completion_tokens if cached.usage else 0,
+                        ),
+                    )
+                    return JSONResponse(
+                        content=anthropic_response.model_dump(exclude_none=True),
+                        headers=headers,
+                    )
+            else:
+                response_cache.record_bypass()
+
             response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
             headers = routing_headers(response.routing_metadata)
+            headers["X-Router-Cache"] = "miss"
 
             if response.error:
                 return JSONResponse(
@@ -208,6 +236,10 @@ async def create_message(
                     output_tokens=response.usage.completion_tokens if response.usage else 0,
                 ),
             )
+
+            # Store in cache for future hits
+            if not response.error:
+                response_cache.put(canonical_req, response)
 
             return JSONResponse(
                 content=anthropic_response.model_dump(exclude_none=True),
