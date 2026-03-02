@@ -25,7 +25,10 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Optional
 
-from app.models.canonical import CanonicalRequest, CanonicalResponse
+from app.models.canonical import (
+    CanonicalRequest,
+    CanonicalResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +173,24 @@ class ResponseCache:
             self._store.clear()
             self.stats.entries = 0
             return count
+
+    def get_entry(self, request: CanonicalRequest) -> Optional[CacheEntry]:
+        """Get a raw cache entry (used by streaming replay)."""
+        key = _cache_key(request)
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                self.stats.misses += 1
+                return None
+            if entry.expired:
+                del self._store[key]
+                self.stats.entries = len(self._store)
+                self.stats.misses += 1
+                return None
+            self._store.move_to_end(key)
+            entry.hit_count += 1
+            self.stats.hits += 1
+            return entry
 
     def record_bypass(self):
         with self._lock:

@@ -223,6 +223,17 @@ async def dashboard(
         smart_stats = await get_smart_routing_stats(window)
         failover_stats = await get_failover_stats(window)
 
+        # Cache + latency + rate-limit stats for dashboard
+        from app.cache import response_cache
+        from app.latency_tracker import latency_tracker
+        from app.rate_limiter import rate_limiter
+
+        cache_stats = response_cache.get_stats()
+        # Convert hit_rate 0..1 → 0..100 for display
+        cache_stats["hit_rate"] = round(cache_stats.get("hit_rate", 0) * 100, 2)
+        latency_all = latency_tracker.get_all_stats()
+        ratelimit_all = rate_limiter.get_all_stats()
+
         # Check if this is an HTMX request (returns partial, not full page)
         is_htmx = request.headers.get("HX-Request") == "true"
         template_name = "dashboard_content.html" if is_htmx else "dashboard.html"
@@ -239,6 +250,9 @@ async def dashboard(
                 "routing_stats": routing_stats,
                 "smart_stats": smart_stats,
                 "failover_stats": failover_stats,
+                "cache_stats": cache_stats,
+                "latency_stats": latency_all,
+                "ratelimit_stats": ratelimit_all,
             },
         )
     except Exception as e:
