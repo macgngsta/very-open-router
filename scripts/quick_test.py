@@ -211,7 +211,7 @@ def check_dependencies():
 
     if checks_passed < len(required_packages):
         print_info("\nTo install missing dependencies:")
-        print("  pip install -r requirements.txt")
+        print("  uv sync")
 
     return checks_passed == len(required_packages)
 
@@ -338,7 +338,7 @@ if __name__ == "__main__":
             raise ImportError
     except ImportError:
         print_warning("python-dotenv not installed")
-        print_info("Install it with: pip install python-dotenv")
+        print_info("Install it with: uv add python-dotenv")
         print_info("(Optional, but recommended for easier setup)\n")
 
     main()

@@ -58,7 +58,7 @@ tail -f <log-file>  # or check console output
 | `Port already in use` | Another process on port 8080 | Use different port or kill process |
 | `Admin console disabled` | Missing `ROUTER_ADMIN_TOKEN` | Set token in `.env` |
 | `Database locked` | Multiple processes accessing DB | Check for duplicate processes |
-| `Module not found` | Missing dependency | Run `uv pip install -r requirements.txt` (or `pip install -r requirements.txt`) |
+| `Module not found` | Missing dependency | Run `uv sync` |
 | `Invalid token` | Wrong admin token | Check token in `.env` matches input |
 | `No healthy providers` | All providers failing | Check credentials and network |
 
@@ -98,14 +98,11 @@ uvicorn app.main:app --port 8081
 
 **2. Missing dependencies:**
 ```bash
-# Install dependencies (using uv - faster)
-uv pip install -r requirements.txt
-# Or: pip install -r requirements.txt
+# Install dependencies
+uv sync
 
 # Verify installation
-uv pip list | grep fastapi
-uv pip list | grep uvicorn
-# Or: pip list | grep fastapi
+uv run python -c "import fastapi; print(fastapi.__version__)"
 ```
 
 **3. Python version:**
@@ -192,8 +189,7 @@ python3 -c "from dotenv import load_dotenv; load_dotenv(); import os; print(os.g
 
 **1. Install python-dotenv:**
 ```bash
-uv pip install python-dotenv
-# Or: pip install python-dotenv
+uv add python-dotenv
 ```
 
 **2. Check .env file location:**
@@ -930,8 +926,7 @@ curl -v http://localhost:8080/v1/chat/completions
 
 ```bash
 # Install py-spy
-uv pip install py-spy
-# Or: pip install py-spy
+uv run pip install py-spy
 
 # Profile running process
 py-spy top --pid $(pgrep -f "uvicorn app.main:app")

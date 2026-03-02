@@ -6,40 +6,21 @@ This is the official quick start guide for Very Open Router. Follow these steps 
 
 ## Prerequisites
 
-- Python 3.9+
-- SQLite3
+- [mise](https://mise.jdx.dev/) (recommended — manages Python + uv automatically)
+- Or manually: Python 3.11+ and [uv](https://docs.astral.sh/uv/)
 - Active provider API keys (OpenAI, Anthropic, etc.)
 
 ---
 
 ## Step 1: Install Dependencies
 
-**Option A: Using uv (faster, recommended)**
-
-[uv](https://github.com/astral-sh/uv) is a fast Python package installer and resolver that's 10-100x faster than pip.
-
 ```bash
-# Install uv if you haven't already
-curl -LsSf https://astral.sh/uv/install.sh | sh
-# Or on Windows: pip install uv
-
-# Create virtual environment and install dependencies
-cd /Users/gregtam/Documents/personal/very-open-router
-uv venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-uv pip install -r requirements.txt
+cd very-open-router
+mise install          # installs Python 3.12 + uv (skip if already installed)
+make setup            # uv sync + create .env
 ```
 
-**Option B: Using pip (traditional)**
-
-```bash
-cd /Users/gregtam/Documents/personal/very-open-router
-pip install -r requirements.txt
-```
-
-**New dependencies added:**
-- `jinja2>=3.1.0` - Template rendering
-- `itsdangerous>=2.1.0` - Cookie signing (already present)
+This installs all dependencies from the lockfile (`uv.lock`) into a managed `.venv`.
 
 ---
 

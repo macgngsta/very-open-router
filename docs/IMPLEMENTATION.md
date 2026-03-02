@@ -310,12 +310,12 @@ export ANTHROPIC_API_KEY="sk-ant-..."
 
 **Using uv (faster, recommended):**
 ```bash
-uv pip install -r requirements.txt
+uv sync
 ```
 
 **Using pip (traditional):**
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
 ### 3. Start the Application

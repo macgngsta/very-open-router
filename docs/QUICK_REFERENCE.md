@@ -99,27 +99,20 @@ score = (cost × 0.4) + (latency × 0.3) + (error_rate × 0.2) + (health × 0.1)
 ## 🚀 Quick Start
 
 ```bash
-# 1. Setup
-cp .env.example .env
-python3 -c "import secrets; print('ROUTER_ADMIN_TOKEN='+secrets.token_urlsafe(32))" >> .env
-echo "OPENAI_API_KEY=sk-your-key" >> .env
+# 1. Setup (mise manages Python + uv automatically)
+mise install          # or install Python 3.11+ and uv manually
+make setup            # uv sync + create .env
 
-# 2. Install dependencies (using uv - faster)
-curl -LsSf https://astral.sh/uv/install.sh | sh  # Install uv if needed
-uv venv && source .venv/bin/activate
-uv pip install -r requirements.txt
-# Or: pip install -r requirements.txt  # Traditional method
+# 2. Configure
+# Edit .env — add at least one provider API key
 
-# 3. Test setup
-python3 quick_test.py
+# 3. Start server
+make dev
 
-# 4. Start server
-uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
+# 4. Run tests (new terminal)
+make test
 
-# 5. Run tests (new terminal)
-./run_tests.sh
-
-# 6. Open admin
+# 5. Open admin
 open http://localhost:5001/admin
 ```
 
