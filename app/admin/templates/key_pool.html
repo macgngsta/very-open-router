@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Key Pool{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">Provider Key Pool</h1>
+        <p class="text-sm opacity-70 mt-1">Manage multiple API keys per provider for load balancing and redundancy.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="document.getElementById('add-key-modal').showModal()">Add Key</button>
+</div>
+
+<!-- Pool Stats -->
+{% if pool_stats %}
+<div class="stats stats-vertical lg:stats-horizontal shadow w-full mb-6">
+    {% for provider_id, stats in pool_stats.items() %}
+    <div class="stat">
+        <div class="stat-title">{{ provider_id }}</div>
+        <div class="stat-value text-lg">{{ stats.get('pool_size', 0) }}</div>
+        <div class="stat-desc">{{ stats.get('active_keys', 0) }} active</div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Filter by provider -->
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body p-4">
+        <div class="flex items-center gap-3">
+            <label class="label py-0">Filter by provider:</label>
+            <select id="pool-provider-filter" class="select select-sm"
+                    hx-get="/admin/key-pool" hx-target="#pool-content" hx-swap="innerHTML"
+                    hx-push-url="true" hx-indicator="#pool-spinner" name="provider_id">
+                <option value="">All Providers</option>
+                {% for p in providers %}
+                <option value="{{ p.provider_id }}" {% if selected_provider == p.provider_id %}selected{% endif %}>{{ p.display_name or p.provider_id }}</option>
+                {% endfor %}
+            </select>
+            <span id="pool-spinner" class="htmx-indicator loading loading-spinner loading-sm"></span>
+        </div>
+    </div>
+</div>
+
+<!-- Keys Table -->
+<div id="pool-content">
+    <p class="text-sm opacity-70 mb-3">Showing {{ keys | length }} keys</p>
+
+    <div class="card bg-base-100 shadow">
+        <div class="card-body p-0">
+            <div class="overflow-x-auto">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Provider</th>
+                            <th>Label</th>
+                            <th>Weight</th>
+                            <th>Enabled</th>
+                            <th>Created</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for key in keys %}
+                        <tr id="pool-key-row-{{ key.id }}" class="hover:bg-base-300">
+                            <td class="font-mono text-sm">{{ key.id }}</td>
+                            <td class="font-medium">{{ key.provider_id }}</td>
+                            <td>{{ key.label or '-' }}</td>
+                            <td>
+                                <span class="badge badge-ghost badge-sm">{{ key.weight }}</span>
+                            </td>
+                            <td>
+                                <input type="checkbox"
+                                       class="toggle toggle-success toggle-sm"
+                                       {% if key.enabled %}checked{% endif %}
+                                       hx-put="/admin/api/keypool/{{ key.id }}"
+                                       hx-vals='{"enabled": {{ "false" if key.enabled else "true" }}}'
+                                       hx-swap="none"
+                                       hx-headers='{"Content-Type": "application/json"}'>
+                            </td>
+                            <td>
+                                <time class="timeago text-xs" datetime="{{ key.created_at }}">
+                                    {{ key.created_at | format_timestamp }}
+                                </time>
+                            </td>
+                            <td>
+                                <button hx-delete="/admin/api/keypool/{{ key.id }}"
+                                        hx-confirm="Remove this key from the pool?"
+                                        hx-target="#pool-key-row-{{ key.id }}"
+                                        hx-swap="outerHTML swap:1s"
+                                        class="btn btn-outline btn-error btn-xs">Remove</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% if not keys %}
+                        <tr>
+                            <td colspan="7" class="text-center opacity-50 py-8">No keys in pool. Add one to get started.</td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Key Modal -->
+<dialog id="add-key-modal" class="modal">
+    <div class="modal-box">
+        <form method="dialog">
+            <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">&#10005;</button>
+        </form>
+        <h3 class="text-lg font-bold mb-4">Add Key to Pool</h3>
+        <form id="add-pool-key-form" onsubmit="addPoolKey(event)">
+            <fieldset class="fieldset mb-4">
+                <label class="label">Provider</label>
+                <select name="provider_id" required class="select w-full">
+                    <option value="">Select provider...</option>
+                    {% for p in providers %}
+                    <option value="{{ p.provider_id }}">{{ p.display_name or p.provider_id }}</option>
+                    {% endfor %}
+                </select>
+            </fieldset>
+            <fieldset class="fieldset mb-4">
+                <label class="label">API Key</label>
+                <input type="password" name="api_key" required placeholder="sk-..." class="input w-full">
+            </fieldset>
+            <fieldset class="fieldset mb-4">
+                <label class="label">Label (optional)</label>
+                <input type="text" name="label" placeholder="e.g. key-team-a" class="input w-full">
+            </fieldset>
+            <fieldset class="fieldset mb-4">
+                <label class="label">Weight</label>
+                <input type="number" name="weight" value="1" min="1" max="100" class="input w-full">
+            </fieldset>
+            <button type="submit" class="btn btn-primary btn-sm" id="add-pool-key-btn">
+                <span id="add-pool-key-spinner" class="hidden loading loading-spinner loading-xs"></span>
+                Add Key
+            </button>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function addPoolKey(e) {
+    e.preventDefault();
+    var form = document.getElementById('add-pool-key-form');
+    var btn = document.getElementById('add-pool-key-btn');
+    var spinner = document.getElementById('add-pool-key-spinner');
+
+    btn.disabled = true;
+    spinner.classList.remove('hidden');
+
+    try {
+        var body = {
+            provider_id: form.querySelector('[name="provider_id"]').value,
+            api_key: form.querySelector('[name="api_key"]').value,
+            label: form.querySelector('[name="label"]').value || null,
+            weight: parseInt(form.querySelector('[name="weight"]').value) || 1
+        };
+
+        var resp = await fetch('/admin/api/keypool', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+
+        if (!resp.ok) {
+            var data = await resp.json();
+            showToast(data.error || 'Failed to add key', 'error');
+            return;
+        }
+
+        document.getElementById('add-key-modal').close();
+        form.reset();
+        showToast('Key added to pool');
+        setTimeout(function() { location.reload(); }, 1000);
+    } catch(err) {
+        showToast('Failed to add key', 'error');
+    } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+    }
+}
+</script>
+{% endblock %}

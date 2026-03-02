@@ -671,8 +671,7 @@ async def test_provider_connection(provider_id: str):
     from app.routing.router import create_adapter
 
     try:
-        # Use a generic test model - the adapter will use the model_id from provider config if available
-        test_model = provider.get("metadata", {}).get("default_model", "test-model")
+        test_model = (provider.get("metadata") or {}).get("default_model", "test-model")
         adapter = await create_adapter(provider_id, test_model, provider)
 
         # Run connection test
@@ -819,6 +818,10 @@ async def get_candidates_table_rows(
     provider_health = {p["provider_id"]: _resolve_provider_health(p) for p in providers}
     for c in candidates:
         c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
+
+    candidates.sort(
+        key=lambda c: (not (c.get("enabled", True) and c["provider_enabled"]), c.get("logical_model", "")),
+    )
 
     return templates.TemplateResponse(
         "candidates_table_rows.html", {"request": request, "candidates": candidates}

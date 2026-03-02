@@ -11,7 +11,7 @@
     <div class="card-body">
         <h2 class="card-title">Routing Mode</h2>
 
-        <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML">
+        <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML" hx-indicator="#mode-spinner">
             {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
 
             <fieldset class="fieldset mb-4">
@@ -24,7 +24,10 @@
             </fieldset>
 
             <div id="mode-status" class="mb-2"></div>
-            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            <button type="submit" class="btn btn-primary btn-sm">
+                <span id="mode-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                Save
+            </button>
         </form>
     </div>
 </div>
@@ -35,7 +38,7 @@
         <h2 class="card-title">Pass-through Provider</h2>
         <p class="text-sm opacity-70 mb-4">Which provider should receive requests in pass-through mode.</p>
 
-        <form id="passthrough-form" hx-post="/admin/api/routing/passthrough" hx-target="#passthrough-status" hx-swap="innerHTML">
+        <form id="passthrough-form" hx-post="/admin/api/routing/passthrough" hx-target="#passthrough-status" hx-swap="innerHTML" hx-indicator="#passthrough-spinner">
             {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <fieldset class="fieldset">
@@ -64,7 +67,10 @@
             </div>
 
             <div id="passthrough-status" class="mb-2"></div>
-            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            <button type="submit" class="btn btn-primary btn-sm">
+                <span id="passthrough-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                Save
+            </button>
         </form>
     </div>
 </div>

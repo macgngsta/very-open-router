@@ -5,12 +5,19 @@
 {% block content %}
 <div class="flex items-center justify-between mb-4">
     <h1 class="text-2xl font-bold">Dashboard</h1>
-    <button class="btn btn-ghost btn-sm"
-            hx-get="/admin?window={{ window_ms }}" hx-target="#dashboard-content" hx-swap="innerHTML"
-            hx-indicator="#refresh-spinner">
-        <span id="refresh-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
-        Refresh
-    </button>
+    <div class="flex items-center gap-2">
+        <label class="label cursor-pointer gap-2 text-sm">
+            <span class="opacity-60">Auto-refresh</span>
+            <input type="checkbox" id="auto-refresh-toggle" class="toggle toggle-sm toggle-primary" checked
+                   onchange="toggleAutoRefresh(this.checked)">
+        </label>
+        <button class="btn btn-ghost btn-sm"
+                hx-get="/admin?window={{ window_ms }}" hx-target="#dashboard-content" hx-swap="innerHTML"
+                hx-indicator="#refresh-spinner">
+            <span id="refresh-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+            Refresh
+        </button>
+    </div>
 </div>
 
 <!-- Time Window Selector -->
@@ -29,7 +36,30 @@
     </fieldset>
 </div>
 
-<div id="dashboard-content">
+<div id="dashboard-content"
+     hx-get="/admin?window={{ window_ms }}"
+     hx-trigger="every 30s"
+     hx-target="#dashboard-content"
+     hx-swap="innerHTML">
     {% include "dashboard_content.html" %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleAutoRefresh(enabled) {
+    var el = document.getElementById('dashboard-content');
+    if (enabled) {
+        var windowSelect = document.getElementById('window');
+        var windowMs = windowSelect ? windowSelect.value : '{{ window_ms }}';
+        el.setAttribute('hx-trigger', 'every 30s');
+        el.setAttribute('hx-get', '/admin?window=' + windowMs);
+        htmx.process(el);
+    } else {
+        el.removeAttribute('hx-trigger');
+        el.setAttribute('hx-trigger', 'none');
+        htmx.process(el);
+    }
+}
+</script>
 {% endblock %}

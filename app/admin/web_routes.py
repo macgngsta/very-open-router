@@ -706,8 +706,14 @@ async def providers_list(
     try:
         # Fetch all providers and resolve health status
         providers = await get_providers()
+        from app.db import get_latest_states
+
+        latest_states = await get_latest_states()
         for p in providers:
             p["health_status"] = _resolve_provider_health(p)
+            state = latest_states.get(p["provider_id"], {})
+            p["last_error"] = state.get("error_message")
+            p["last_checked_at"] = state.get("checked_at")
 
         return templates.TemplateResponse(
             "providers.html",
@@ -861,6 +867,11 @@ async def models_list(
         for c in candidates:
             c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
 
+        # Sort: active (enabled + provider healthy) first, then by logical_model
+        candidates.sort(
+            key=lambda c: (not (c.get("enabled", True) and c["provider_enabled"]), c.get("logical_model", "")),
+        )
+
         # Calculate counts for logical models
         models_with_counts = []
         for model in logical_models:
@@ -943,9 +954,14 @@ async def new_candidate_form(
     provider_id: str | None = None,
     model_id: str | None = None,
 ):
-    """Render form for adding a new model candidate (optionally pre-filled)."""
+    """Render form for adding a new model candidate (optionally pre-filled).
+
+    Returns the dialog fragment for HTMX requests or a full page for direct navigation.
+    """
     # Check authentication
     if not await check_auth(request, admin_session):
+        if request.headers.get("HX-Request") == "true":
+            return HTMLResponse("<p>Unauthorized</p>", status_code=401)
         return RedirectResponse(url="/admin/login", status_code=303)
 
     try:
@@ -953,8 +969,11 @@ async def new_candidate_form(
         logical_models = await get_logical_models()
         providers = await get_providers()
 
+        is_htmx = request.headers.get("HX-Request") == "true"
+        template_name = "candidate_form.html" if is_htmx else "candidate_form_page.html"
+
         return templates.TemplateResponse(
-            "candidate_form.html",
+            template_name,
             {
                 "request": request,
                 "logical_models": logical_models,
@@ -1215,6 +1234,135 @@ async def maintenance_page(request: Request, admin_session: str | None = Cookie(
                 "request": request,
                 "error_message": f"Failed to load maintenance page: {e!s}",
             },
+            status_code=500,
+        )
+
+
+# ============================================================================
+# Audit Log
+# ============================================================================
+
+
+@router.get("/admin/audit", response_class=HTMLResponse)
+async def audit_log_page(
+    request: Request,
+    admin_session: str | None = Cookie(None),
+    entity_type: str | None = None,
+    entity_id: str | None = None,
+    limit: int = 100,
+):
+    """Display audit log with optional filters."""
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
+
+    try:
+        from app.db import get_audit_log
+
+        entries = await get_audit_log(
+            entity_type=entity_type or None,
+            entity_id=entity_id or None,
+            limit=limit,
+        )
+
+        is_htmx = request.headers.get("HX-Request") == "true"
+
+        ctx = {
+            "request": request,
+            "entries": entries,
+            "filters": {
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "limit": limit,
+            },
+        }
+
+        if is_htmx:
+            # Return just the content portion
+            return templates.TemplateResponse("audit.html", ctx)
+
+        return templates.TemplateResponse("audit.html", ctx)
+
+    except Exception as e:
+        logger.error(f"Error loading audit log: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "error.html",
+            {"request": request, "error_message": f"Failed to load audit log: {e!s}"},
+            status_code=500,
+        )
+
+
+# ============================================================================
+# API Key Management
+# ============================================================================
+
+
+@router.get("/admin/api-keys", response_class=HTMLResponse)
+async def api_keys_page(
+    request: Request,
+    admin_session: str | None = Cookie(None),
+):
+    """Display API key management page."""
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
+
+    try:
+        from app.db import get_api_keys
+
+        api_keys = await get_api_keys()
+
+        return templates.TemplateResponse(
+            "api_keys.html",
+            {"request": request, "api_keys": api_keys},
+        )
+    except Exception as e:
+        logger.error(f"Error loading API keys: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "error.html",
+            {"request": request, "error_message": f"Failed to load API keys: {e!s}"},
+            status_code=500,
+        )
+
+
+# ============================================================================
+# Key Pool Management
+# ============================================================================
+
+
+@router.get("/admin/key-pool", response_class=HTMLResponse)
+async def key_pool_page(
+    request: Request,
+    admin_session: str | None = Cookie(None),
+    provider_id: str | None = None,
+):
+    """Display provider key pool management page."""
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
+
+    try:
+        from app.key_pool import key_pool, list_keys
+
+        keys = await list_keys(provider_id=provider_id or None)
+        providers = await get_providers()
+        pool_stats = key_pool.get_all_stats()
+
+        is_htmx = request.headers.get("HX-Request") == "true"
+        ctx = {
+            "request": request,
+            "keys": keys,
+            "providers": providers,
+            "pool_stats": pool_stats,
+            "selected_provider": provider_id,
+        }
+
+        if is_htmx:
+            return templates.TemplateResponse("key_pool.html", ctx)
+        return templates.TemplateResponse("key_pool.html", ctx)
+
+    except Exception as e:
+        logger.error(f"Error loading key pool: {e}", exc_info=True)
+        return templates.TemplateResponse(
+            "error.html",
+            {"request": request, "error_message": f"Failed to load key pool: {e!s}"},
             status_code=500,
         )
 

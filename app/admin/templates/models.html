@@ -27,13 +27,17 @@
                         <td class="font-semibold">{{ model.name }}</td>
                         <td>
                             {% if model.tier == 'low' %}
-                            <span class="badge badge-info badge-sm">{{ model.tier }}</span>
+                            <span class="badge badge-info badge-sm hidden md:inline-flex">low</span>
+                            <span class="badge badge-info badge-xs md:hidden">l</span>
                             {% elif model.tier == 'mid' %}
-                            <span class="badge badge-warning badge-sm">{{ model.tier }}</span>
+                            <span class="badge badge-warning badge-sm hidden md:inline-flex">mid</span>
+                            <span class="badge badge-warning badge-xs md:hidden">m</span>
                             {% elif model.tier == 'high' %}
-                            <span class="badge badge-error badge-sm">{{ model.tier }}</span>
+                            <span class="badge badge-error badge-sm hidden md:inline-flex">high</span>
+                            <span class="badge badge-error badge-xs md:hidden">h</span>
                             {% else %}
-                            <span class="badge badge-ghost badge-sm">{{ model.tier }}</span>
+                            <span class="badge badge-ghost badge-sm hidden md:inline-flex">{{ model.tier }}</span>
+                            <span class="badge badge-ghost badge-xs md:hidden">{{ model.tier[:1] }}</span>
                             {% endif %}
                         </td>
                         <td>{{ model.candidate_count }} providers</td>
@@ -84,35 +88,44 @@
             <table class="table table-sm">
                 <thead>
                     <tr>
-                        <th>Logical Model</th>
-                        <th>Provider</th>
-                        <th>Provider Model ID</th>
-                        <th>Tier</th>
-                        <th>Cost (per 1k)</th>
+                        <th>Model</th>
+                        <th class="hidden md:table-cell">Provider</th>
+                        <th>Provider Model</th>
+                        <th class="hidden md:table-cell">Cost (per 1k)</th>
                         <th>Health</th>
-                        <th>Avg Latency</th>
-                        <th>Success Rate</th>
+                        <th class="hidden lg:table-cell">Avg Latency</th>
+                        <th class="hidden lg:table-cell">Success Rate</th>
+                        <th>Enabled</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load" hx-swap="innerHTML">
                     {% for candidate in candidates %}
                     <tr class="hover:bg-base-300">
-                        <td>{{ candidate.logical_model }}</td>
-                        <td>{{ candidate.provider_id }}</td>
-                        <td><kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd></td>
                         <td>
-                            {% if candidate.tier == 'low' %}
-                            <span class="badge badge-info badge-sm">{{ candidate.tier }}</span>
-                            {% elif candidate.tier == 'mid' %}
-                            <span class="badge badge-warning badge-sm">{{ candidate.tier }}</span>
-                            {% elif candidate.tier == 'high' %}
-                            <span class="badge badge-error badge-sm">{{ candidate.tier }}</span>
-                            {% else %}
-                            <span class="badge badge-ghost badge-sm">{{ candidate.tier }}</span>
-                            {% endif %}
+                            <div class="flex items-center gap-1.5">
+                                {% if candidate.tier == 'low' %}
+                                <span class="badge badge-info badge-sm hidden md:inline-flex">low</span>
+                                <span class="badge badge-info badge-xs md:hidden">l</span>
+                                {% elif candidate.tier == 'mid' %}
+                                <span class="badge badge-warning badge-sm hidden md:inline-flex">mid</span>
+                                <span class="badge badge-warning badge-xs md:hidden">m</span>
+                                {% elif candidate.tier == 'high' %}
+                                <span class="badge badge-error badge-sm hidden md:inline-flex">high</span>
+                                <span class="badge badge-error badge-xs md:hidden">h</span>
+                                {% else %}
+                                <span class="badge badge-ghost badge-sm hidden md:inline-flex">{{ candidate.tier }}</span>
+                                <span class="badge badge-ghost badge-xs md:hidden">{{ candidate.tier[:1] }}</span>
+                                {% endif %}
+                                <span>{{ candidate.logical_model }}</span>
+                            </div>
                         </td>
+                        <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
                         <td>
+                            <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
+                            <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                        </td>
+                        <td class="hidden md:table-cell">
                             {% if candidate.cost_per_1k_prompt_tokens %}
                             ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
                             {% else %}
@@ -126,8 +139,8 @@
                             <span class="badge badge-outline badge-sm">inactive</span>
                             {% endif %}
                         </td>
-                        <td class="opacity-50">-</td>
-                        <td class="opacity-50">-</td>
+                        <td class="hidden lg:table-cell opacity-50">-</td>
+                        <td class="hidden lg:table-cell opacity-50">-</td>
                     </tr>
                     {% endfor %}
                 </tbody>
