@@ -20,10 +20,16 @@ from app.models.anthropic import (
     ModelListResponse,
     Usage,
 )
-from app.models.canonical import CanonicalMessage, CanonicalRequest, CanonicalToolDefinition
+from app.models.canonical import (
+    CanonicalMessage,
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalToolDefinition,
+)
 from app.routing.classifier import estimate_tokens
 from app.routing.router import execute_stream_with_v02_routing, execute_with_v02_routing
 from app.services import AppServices, get_services
+from app.telemetry import record_cache_op
 
 logger = logging.getLogger(__name__)
 
@@ -108,14 +114,86 @@ async def create_message(
 
         no_cache = request.headers.get("x-router-no-cache", "").lower() == "true"
 
-        # Handle streaming (cache bypass — streams are not cached)
+        # Handle streaming
         if canonical_req.stream:
+            # Check streaming cache
+            if not no_cache:
+                entry = response_cache.get_entry(canonical_req)
+                if entry is not None:
+                    record_cache_op("hit")
+                    cached = entry.response
+
+                    async def replay_generator():
+                        """Replay cached response as Anthropic SSE stream."""
+                        message_start = {
+                            "type": "message_start",
+                            "message": {
+                                "id": canonical_req.request_id,
+                                "type": "message",
+                                "role": "assistant",
+                                "content": [],
+                                "model": anthropic_req.model,
+                                "stop_reason": None,
+                                "stop_sequence": None,
+                                "usage": {"input_tokens": 0, "output_tokens": 0},
+                            },
+                        }
+                        yield f"event: message_start\ndata: {json.dumps(message_start)}\n\n"
+                        content_start = {
+                            "type": "content_block_start",
+                            "index": 0,
+                            "content_block": {"type": "text", "text": ""},
+                        }
+                        yield f"event: content_block_start\ndata: {json.dumps(content_start)}\n\n"
+
+                        content = cached.content or ""
+                        chunk_size = 20
+                        for i in range(0, max(len(content), 1), chunk_size):
+                            piece = content[i : i + chunk_size]
+                            delta_event = {
+                                "type": "content_block_delta",
+                                "index": 0,
+                                "delta": {"type": "text_delta", "text": piece},
+                            }
+                            yield f"event: content_block_delta\ndata: {json.dumps(delta_event)}\n\n"
+
+                        yield f"event: content_block_stop\ndata: {json.dumps({'type': 'content_block_stop', 'index': 0})}\n\n"
+                        message_delta = {
+                            "type": "message_delta",
+                            "delta": {"stop_reason": cached.finish_reason or "end_turn"},
+                            "usage": {
+                                "output_tokens": cached.usage.completion_tokens
+                                if cached.usage
+                                else 0
+                            },
+                        }
+                        yield f"event: message_delta\ndata: {json.dumps(message_delta)}\n\n"
+                        yield f"event: message_stop\ndata: {json.dumps({'type': 'message_stop'})}\n\n"
+
+                    replay_headers = {
+                        "Cache-Control": "no-cache",
+                        "Connection": "keep-alive",
+                        "X-Router-Cache": "hit",
+                        **routing_headers(cached.routing_metadata),
+                    }
+                    return StreamingResponse(
+                        replay_generator(),
+                        media_type="text/event-stream",
+                        headers=replay_headers,
+                    )
+
             metadata, chunk_stream = await execute_stream_with_v02_routing(
                 canonical_req, config_manager=services.config
             )
 
+            if not no_cache:
+                record_cache_op("miss")
+
             async def stream_generator():
-                """Generate SSE stream in Anthropic format."""
+                """Generate SSE stream in Anthropic format and assemble for cache."""
+                assembled_parts: list[str] = []
+                final_finish_reason = None
+                final_usage = None
                 try:
                     message_start = {
                         "type": "message_start",
@@ -141,12 +219,18 @@ async def create_message(
 
                     async for chunk in chunk_stream:
                         if chunk.delta:
+                            assembled_parts.append(chunk.delta)
                             delta_event = {
                                 "type": "content_block_delta",
                                 "index": 0,
                                 "delta": {"type": "text_delta", "text": chunk.delta},
                             }
                             yield f"event: content_block_delta\ndata: {json.dumps(delta_event)}\n\n"
+
+                        if chunk.finish_reason:
+                            final_finish_reason = chunk.finish_reason
+                        if chunk.usage:
+                            final_usage = chunk.usage
 
                         if chunk.finish_reason or chunk.usage:
                             block_stop = {"type": "content_block_stop", "index": 0}
@@ -166,6 +250,20 @@ async def create_message(
                     message_stop = {"type": "message_stop"}
                     yield f"event: message_stop\ndata: {json.dumps(message_stop)}\n\n"
 
+                    # Cache assembled response
+                    if not no_cache and assembled_parts:
+                        assembled = CanonicalResponse(
+                            request_id=canonical_req.request_id,
+                            content="".join(assembled_parts),
+                            model=anthropic_req.model,
+                            provider_id=metadata.get("provider_id", "unknown"),
+                            tier="",
+                            finish_reason=final_finish_reason or "end_turn",
+                            usage=final_usage,
+                            routing_metadata=metadata,
+                        )
+                        response_cache.put(canonical_req, assembled)
+
                 except Exception as e:
                     logger.error(f"Streaming error: {e}", exc_info=True)
                     error_event = {
@@ -177,6 +275,7 @@ async def create_message(
             stream_headers = {
                 "Cache-Control": "no-cache",
                 "Connection": "keep-alive",
+                "X-Router-Cache": "miss",
                 **routing_headers(metadata),
             }
             return StreamingResponse(
@@ -191,6 +290,7 @@ async def create_message(
             if not no_cache:
                 cached = response_cache.get(canonical_req)
                 if cached:
+                    record_cache_op("hit")
                     headers = routing_headers(cached.routing_metadata)
                     headers["X-Router-Cache"] = "hit"
                     anthropic_response = MessageResponse(
@@ -210,8 +310,10 @@ async def create_message(
                     )
             else:
                 response_cache.record_bypass()
+                record_cache_op("bypass")
 
             response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
+            record_cache_op("miss")
             headers = routing_headers(response.routing_metadata)
             headers["X-Router-Cache"] = "miss"
 

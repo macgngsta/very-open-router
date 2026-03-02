@@ -48,22 +48,25 @@ async def health_loop(config_manager: ConfigManager):
     logger.info("Starting health check loop")
 
     from app.latency_tracker import latency_tracker
+    from app.telemetry import record_provider_health_latency, set_healthy_providers
 
     while True:
         try:
             # Check all providers (config-driven)
             results = await check_all(config_manager)
 
-            # Feed latency samples into the rolling tracker
+            # Feed latency samples into the rolling tracker + Prometheus
             for pid, info in results.items():
                 if info.get("ok") and info.get("latency_ms") is not None:
                     latency_tracker.record(pid, info["latency_ms"])
+                    record_provider_health_latency(pid, info["latency_ms"] / 1000.0)
 
             # Batch write all results to database (single transaction)
             await batch_write_health(results)
 
-            # Log summary
+            # Log summary + update Prometheus gauge
             healthy = sum(1 for r in results.values() if r["ok"])
+            set_healthy_providers(healthy)
             logger.debug(f"Health check completed: {healthy}/{len(results)} providers healthy")
 
         except Exception as e:
@@ -165,6 +168,12 @@ async def lifespan(app: FastAPI):
 
     cleanup_task = asyncio.create_task(cleanup_loop())
     logger.info("Cleanup loop started")
+
+    # Initialize telemetry (OTel tracing + Prometheus /metrics)
+    from app.telemetry import init_telemetry
+
+    init_telemetry(app)
+    logger.info("Telemetry initialized")
 
     yield
 

@@ -1568,5 +1568,23 @@ async def ratelimit_stats():
     return rate_limiter.get_all_stats()
 
 
+# ============================================================================
+# Internal metrics (portable telemetry)
+# ============================================================================
+
+
+@api_router.get("/metrics", dependencies=[Depends(require_auth)])
+async def internal_metrics():
+    """Return internal metrics counters (same shape as Prometheus, stored in SQLite).
+
+    Always available regardless of PROMETHEUS_ENABLED. When migrating to an
+    external observability stack, the metric names and label keys are already
+    Prometheus-compatible.
+    """
+    from app.telemetry import get_internal_metrics
+
+    return await get_internal_metrics()
+
+
 # Export router for compatibility with main.py imports
 router = api_router
