@@ -47,10 +47,17 @@ async def health_loop(config_manager: ConfigManager):
     """
     logger.info("Starting health check loop")
 
+    from app.latency_tracker import latency_tracker
+
     while True:
         try:
             # Check all providers (config-driven)
             results = await check_all(config_manager)
+
+            # Feed latency samples into the rolling tracker
+            for pid, info in results.items():
+                if info.get("ok") and info.get("latency_ms") is not None:
+                    latency_tracker.record(pid, info["latency_ms"])
 
             # Batch write all results to database (single transaction)
             await batch_write_health(results)
@@ -126,6 +133,18 @@ async def lifespan(app: FastAPI):
     config_manager = ConfigManager(db_path=settings.database_path)
     await config_manager.load_config()
     logger.info("Configuration loaded")
+
+    # Sync rate limiter with provider-configured RPM/TPM limits
+    from app.rate_limiter import rate_limiter
+
+    snapshot = config_manager.get_snapshot()
+    for pid, pcfg in snapshot.providers.items():
+        if pcfg.rate_limit_rpm or pcfg.rate_limit_tpm:
+            rate_limiter.configure(pid, pcfg.rate_limit_rpm or 0, pcfg.rate_limit_tpm or 0)
+            logger.info(
+                f"Rate limits for {pid}: {pcfg.rate_limit_rpm or '∞'} RPM, "
+                f"{pcfg.rate_limit_tpm or '∞'} TPM"
+            )
 
     # Create services container and attach to app state
     app.state.services = AppServices(config_manager=config_manager)

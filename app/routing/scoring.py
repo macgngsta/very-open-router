@@ -51,15 +51,22 @@ async def score_candidate(
     cost_score = cost_per_1k_tokens * 100  # Normalize to 0-10 range
     score += cost_score * weights["cost"]
 
-    # 2. Latency component
-    if health_state and health_state.get("latency_ms"):
-        latency_ms = health_state["latency_ms"]
-        latency_score = min(latency_ms / 100, 10)  # Normalize: 0-1000ms -> 0-10
-    else:
-        latency_score = 5  # Default mid-range if unknown
+    # 2. Latency component — prefer rolling tracker data over point-in-time health check
+    from app.latency_tracker import latency_tracker
 
-    # Add historical latency if available
-    if provider_stats and provider_stats.get("avg_latency_ms"):
+    tracker_stats = latency_tracker.get_stats(provider_id)
+
+    if tracker_stats.get("p50") is not None:
+        latency_score = min(tracker_stats["p50"] / 100, 10)
+    elif health_state and health_state.get("latency_ms"):
+        latency_ms = health_state["latency_ms"]
+        latency_score = min(latency_ms / 100, 10)
+    else:
+        latency_score = 5
+
+    if tracker_stats.get("avg") is not None:
+        latency_score = (latency_score + min(tracker_stats["avg"] / 100, 10)) / 2
+    elif provider_stats and provider_stats.get("avg_latency_ms"):
         avg_latency = provider_stats["avg_latency_ms"]
         latency_score = (latency_score + min(avg_latency / 100, 10)) / 2
 

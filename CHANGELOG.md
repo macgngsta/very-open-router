@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Latency-Aware Failover**
+  - Rolling 5-minute sliding window tracking p50/p95/avg latency per provider
+  - Failover chains auto-deprioritize providers with degraded p95 latency (configurable threshold)
+  - Smart-mode candidate scoring now uses rolling latency data instead of point-in-time health checks
+  - Admin API: `GET /admin/api/latency/stats`
+- **Token-Aware Rate Limiting**
+  - Per-provider sliding-window RPM and TPM counters
+  - Configurable limits via provider config (`rate_limit_rpm`, `rate_limit_tpm`)
+  - Automatic 429 rejection with Retry-After when provider limits exceeded
+  - Token usage recorded on every request (streaming and non-streaming)
+  - Admin API: `GET /admin/api/ratelimit/stats`
+- **Docker Improvements**
+  - Docker healthcheck (30s interval, checks `/healthz`)
+  - `.dockerignore` for lean image builds
+  - `docker-compose.yml` with restart policy and proper volume mounts
+  - `.env.example` updated with all 14 providers documented
 - **Response Caching**
   - LRU in-memory cache keyed on (model, messages, temperature, max_tokens, tools)
   - Configurable TTL per entry (default 5 minutes) with LRU eviction (1024 max entries)

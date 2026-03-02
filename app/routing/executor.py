@@ -104,11 +104,23 @@ async def execute_single_attempt(
         Tuple of (response, attempt_record)
         Response is None if attempt failed
     """
+    from app.rate_limiter import rate_limiter
     from app.routing.router import create_adapter
 
     attempt = ExecutionAttempt(provider_id, model_id)
 
     try:
+        # Check rate limits before creating adapter
+        allowed, retry_after = rate_limiter.check(provider_id)
+        if not allowed:
+            logger.warning(f"Rate limit exceeded for {provider_id}, retry after {retry_after}s")
+            attempt.finish(
+                ok=False,
+                status_code=429,
+                error_message=f"Rate limit exceeded, retry after {retry_after}s",
+            )
+            return None, attempt
+
         # Get provider config
         provider_config_obj = config_snapshot.get_provider(provider_id) if config_snapshot else None
         provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
@@ -171,6 +183,10 @@ async def execute_single_attempt(
             return None, attempt
         else:
             attempt.finish(ok=True, status_code=200)
+            # Record request for rate limiting
+            pt = response.usage.prompt_tokens if response.usage else 0
+            ct = response.usage.completion_tokens if response.usage else 0
+            rate_limiter.record_request(provider_id, pt, ct)
             return response, attempt
 
     except Exception as e:
@@ -190,11 +206,23 @@ async def execute_single_attempt_stream(
     """
     Execute a single streaming routing attempt.
     """
+    from app.rate_limiter import rate_limiter
     from app.routing.router import create_adapter
 
     attempt = ExecutionAttempt(provider_id, model_id)
 
     try:
+        # Check rate limits
+        allowed, retry_after = rate_limiter.check(provider_id)
+        if not allowed:
+            logger.warning(f"Rate limit exceeded for {provider_id}, retry after {retry_after}s")
+            attempt.finish(
+                ok=False,
+                status_code=429,
+                error_message=f"Rate limit exceeded, retry after {retry_after}s",
+            )
+            return None, attempt
+
         # Get provider config
         provider_config_obj = config_snapshot.get_provider(provider_id) if config_snapshot else None
         provider_config_dict = provider_config_obj.model_dump() if provider_config_obj else None
@@ -255,9 +283,10 @@ async def execute_single_attempt_stream(
             )
             return None, attempt
 
-        # We mark the attempt as "OK" initially because the connection was established.
-        # If the stream fails during iteration, it will be caught by the caller.
+        # Mark attempt OK — stream was established. Record 1 request for RPM tracking.
+        # Token counts are tracked when the stream completes (in router._logged_stream).
         attempt.finish(ok=True, status_code=200)
+        rate_limiter.record_request(provider_id)
         return stream, attempt
 
     except Exception as e:

@@ -42,26 +42,33 @@ Cache identical requests to avoid redundant API calls. High impact for dev workf
 - [ ] Per-model/provider TTL configuration via admin UI
 
 ### Token-Aware Rate Limiting
-Pool multiple API keys per provider to multiply effective rate limits.
+Per-provider RPM/TPM tracking with backpressure.
 
-- [ ] Per-provider key pool (round-robin or least-loaded)
-- [ ] Track TPM/RPM per key from provider response headers
-- [ ] Backpressure: queue requests when all keys are near limit
-- [ ] Admin UI to manage key pools
+- [x] Sliding-window RPM and TPM counters per provider
+- [x] Configurable limits via provider config (`rate_limit_rpm`, `rate_limit_tpm`)
+- [x] Automatic 429 rejection with Retry-After when limits exceeded
+- [x] Token recording on every request (streaming + non-streaming)
+- [x] Admin API: `GET /admin/api/ratelimit/stats`
+- [ ] Per-provider key pool (round-robin multiple API keys)
+- [ ] Admin UI for key pool management
 
 ### Latency-Aware Failover
-Polish existing failover with real-time latency signals from health checks.
+Real-time latency signals from health checks feed into routing decisions.
 
-- [ ] Track rolling p50/p95 latency per provider
-- [ ] Auto-deprioritize providers with degraded latency
-- [ ] Configurable latency threshold for failover trigger
-- [ ] Expose latency stats in admin health dashboard
+- [x] Rolling 5-minute window with p50/p95/avg per provider
+- [x] Auto-deprioritize providers with degraded p95 latency in failover chains
+- [x] Configurable latency threshold (`routing.failover.latency_threshold_ms`, default 5000ms)
+- [x] Rolling latency feeds into smart-mode candidate scoring
+- [x] Admin API: `GET /admin/api/latency/stats`
+- [ ] Latency sparklines in admin health dashboard
 
 ### One-Command Setup
 Reduce time-to-running to under 60 seconds.
 
 - [x] `make setup` bootstraps env + deps in one command
-- [ ] `docker compose up` with sensible defaults
+- [x] `docker compose up` with healthcheck and sensible defaults
+- [x] `.dockerignore` for lean builds
+- [x] `.env.example` with all 14 providers documented
 - [ ] First-run setup wizard in admin UI (enter keys, pick default provider)
 - [ ] Pre-built Docker images on GHCR
 - [ ] Helm chart for Kubernetes
