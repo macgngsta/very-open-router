@@ -15,6 +15,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import db
@@ -1584,6 +1585,142 @@ async def internal_metrics():
     from app.telemetry import get_internal_metrics
 
     return await get_internal_metrics()
+
+
+# ============================================================================
+# API key pool management
+# ============================================================================
+
+
+@api_router.get("/keypool", dependencies=[Depends(require_auth)])
+async def keypool_list(provider_id: str = None):
+    """List API keys in the pool (keys are not returned, only metadata)."""
+    from app.key_pool import list_keys
+
+    return await list_keys(provider_id)
+
+
+@api_router.post("/keypool", dependencies=[Depends(require_auth)])
+async def keypool_add(request: Request):
+    """Add an API key to a provider's pool."""
+    from app.key_pool import add_key
+
+    data = await request.json()
+    if "provider_id" not in data or "api_key" not in data:
+        return JSONResponse(status_code=400, content={"error": "provider_id and api_key required"})
+    return await add_key(data["provider_id"], data["api_key"], data.get("label"))
+
+
+@api_router.delete("/keypool/{key_id}", dependencies=[Depends(require_auth)])
+async def keypool_remove(key_id: int):
+    """Remove an API key from the pool."""
+    from app.key_pool import remove_key
+
+    deleted = await remove_key(key_id)
+    if not deleted:
+        return JSONResponse(status_code=404, content={"error": "Key not found"})
+    return {"status": "ok"}
+
+
+@api_router.get("/keypool/stats", dependencies=[Depends(require_auth)])
+async def keypool_stats():
+    """Pool sizes per provider."""
+    from app.key_pool import key_pool
+
+    return key_pool.get_all_stats()
+
+
+# ============================================================================
+# Shadow mode / A/B testing
+# ============================================================================
+
+
+@api_router.get("/shadow/experiments", dependencies=[Depends(require_auth)])
+async def shadow_list_experiments():
+    """List all shadow experiments."""
+    from app.shadow import list_experiments
+
+    return await list_experiments()
+
+
+@api_router.get("/shadow/experiments/{experiment_id}", dependencies=[Depends(require_auth)])
+async def shadow_get_experiment(experiment_id: int):
+    """Get a single shadow experiment."""
+    from app.shadow import get_experiment
+
+    exp = await get_experiment(experiment_id)
+    if not exp:
+        return JSONResponse(status_code=404, content={"error": "Experiment not found"})
+    return exp
+
+
+@api_router.post("/shadow/experiments", dependencies=[Depends(require_auth)])
+async def shadow_create_experiment(request: Request):
+    """Create a new shadow experiment."""
+    from app.shadow import create_experiment
+
+    data = await request.json()
+    required = [
+        "name",
+        "primary_provider_id",
+        "primary_model_id",
+        "shadow_provider_id",
+        "shadow_model_id",
+    ]
+    missing = [f for f in required if f not in data]
+    if missing:
+        return JSONResponse(status_code=400, content={"error": f"Missing fields: {missing}"})
+    return await create_experiment(data)
+
+
+@api_router.put("/shadow/experiments/{experiment_id}", dependencies=[Depends(require_auth)])
+async def shadow_update_experiment(experiment_id: int, request: Request):
+    """Update a shadow experiment."""
+    from app.shadow import update_experiment
+
+    data = await request.json()
+    result = await update_experiment(experiment_id, data)
+    if not result:
+        return JSONResponse(status_code=404, content={"error": "Experiment not found"})
+    return result
+
+
+@api_router.delete("/shadow/experiments/{experiment_id}", dependencies=[Depends(require_auth)])
+async def shadow_delete_experiment(experiment_id: int):
+    """Delete a shadow experiment."""
+    from app.shadow import delete_experiment
+
+    deleted = await delete_experiment(experiment_id)
+    if not deleted:
+        return JSONResponse(status_code=404, content={"error": "Experiment not found"})
+    return {"status": "ok"}
+
+
+@api_router.get("/shadow/results", dependencies=[Depends(require_auth)])
+async def shadow_list_results(experiment_id: int = None, limit: int = 50, offset: int = 0):
+    """List shadow comparison results."""
+    from app.shadow import get_results
+
+    return await get_results(experiment_id=experiment_id, limit=limit, offset=offset)
+
+
+@api_router.get("/shadow/results/{result_id}", dependencies=[Depends(require_auth)])
+async def shadow_get_result(result_id: int):
+    """Get a single shadow result with full side-by-side data."""
+    from app.shadow import get_result
+
+    result = await get_result(result_id)
+    if not result:
+        return JSONResponse(status_code=404, content={"error": "Result not found"})
+    return result
+
+
+@api_router.get("/shadow/experiments/{experiment_id}/stats", dependencies=[Depends(require_auth)])
+async def shadow_experiment_stats(experiment_id: int):
+    """Aggregate stats for an experiment (latency, tokens, error rates)."""
+    from app.shadow import get_experiment_stats
+
+    return await get_experiment_stats(experiment_id)
 
 
 # Export router for compatibility with main.py imports

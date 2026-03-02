@@ -149,6 +149,13 @@ async def lifespan(app: FastAPI):
                 f"{pcfg.rate_limit_tpm or '∞'} TPM"
             )
 
+    # Initialize and sync API key pools
+    from app.key_pool import init_key_pool_table, sync_pools_from_db
+
+    await init_key_pool_table()
+    await sync_pools_from_db()
+    logger.info("API key pools initialized")
+
     # Create services container and attach to app state
     app.state.services = AppServices(config_manager=config_manager)
     logger.info("Services container initialized")

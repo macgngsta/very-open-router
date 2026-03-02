@@ -8,6 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Shadow Mode / A/B Testing**
+  - Dedicated `shadow_experiments` and `shadow_results` tables in the metrics DB
+  - One-row-per-comparison schema with full request context, primary and shadow response metadata (latency, tokens, content, errors) side by side
+  - Background shadow execution via `asyncio.create_task()` — never blocks the primary response
+  - Configurable experiments: sample rate, model filter, ingress filter
+  - Experiment CRUD API: `GET/POST/PUT/DELETE /admin/api/shadow/experiments`
+  - Results query API: `GET /admin/api/shadow/results`
+  - Aggregate stats API: `GET /admin/api/shadow/experiments/{id}/stats`
+  - Admin UI at `/admin/shadow` with experiment management, recent comparisons, and side-by-side result detail view
+  - PII redaction hook (`redact()`) — pass-through by default, drop-in scrubber ready
+- **API Key Pool**
+  - Per-provider round-robin key selection to spread rate limits across multiple API keys
+  - `provider_key_pool` table in the config DB
+  - Admin API: `GET/POST/DELETE /admin/api/keypool`, `GET /admin/api/keypool/stats`
+  - Automatic integration with adapter factory — pooled keys override the provider's default key
+  - Pools sync from DB on startup and on key add/remove
+- **First-Run Setup Wizard**
+  - Auto-detect when no providers are configured (DB + env vars)
+  - Dashboard redirects to `/admin/setup` on first visit
+  - Guided form: select provider, enter API key, optionally set as default
+  - Provider created in DB and config reloaded immediately
 - **OpenTelemetry Integration**
   - Per-request trace spans with routing decisions (mode, provider, model, attempts, latency)
   - OTLP export configured via `OTEL_EXPORTER_OTLP_ENDPOINT` env var

@@ -11,6 +11,7 @@ The actual routing logic is decomposed into separate modules:
 - scoring.py: Candidate scoring algorithms
 """
 
+import asyncio
 import logging
 import time
 from typing import Any, AsyncGenerator, Dict, Optional
@@ -280,6 +281,29 @@ async def execute_with_v02_routing(
                 "api_key_id": request.api_key_id,
             }
         )
+
+        # Shadow mode: check for active experiments and fire background task
+        if not response.error:
+            try:
+                from app.shadow import get_active_experiments, match_experiment, run_shadow
+
+                experiments = await get_active_experiments()
+                if experiments:
+                    matched = match_experiment(experiments, request)
+                    if matched:
+                        primary_latency = ended_at_ms - started_at
+                        asyncio.create_task(
+                            run_shadow(
+                                matched,
+                                request,
+                                response,
+                                primary_latency,
+                                config,
+                                settings_snapshot,
+                            )
+                        )
+            except Exception as e:
+                logger.debug(f"Shadow mode check failed (non-fatal): {e}")
 
         return response
 

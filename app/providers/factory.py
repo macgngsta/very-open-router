@@ -62,6 +62,14 @@ async def create_adapter(
             f"Available types: {', '.join(_get_available_types())}"
         )
 
+    # Check key pool for a round-robin key before building kwargs
+    from app.key_pool import key_pool
+
+    pooled_key = key_pool.next_key(provider_id)
+    if pooled_key:
+        provider_config = dict(provider_config)
+        provider_config["api_key"] = pooled_key
+
     # Build adapter kwargs
     try:
         kwargs = _build_adapter_kwargs(provider_type, provider_config)

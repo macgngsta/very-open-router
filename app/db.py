@@ -293,6 +293,11 @@ async def init_db():
 
         await db.commit()
 
+    # Initialize shadow mode tables
+    from app.shadow import init_shadow_tables
+
+    await init_shadow_tables()
+
     # Initialize seed data if tables are empty
     from app.admin.seed import init_seed_data
 

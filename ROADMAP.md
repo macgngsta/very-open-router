@@ -49,8 +49,8 @@ Per-provider RPM/TPM tracking with backpressure.
 - [x] Automatic 429 rejection with Retry-After when limits exceeded
 - [x] Token recording on every request (streaming + non-streaming)
 - [x] Admin API: `GET /admin/api/ratelimit/stats`
-- [ ] Per-provider key pool (round-robin multiple API keys)
-- [ ] Admin UI for key pool management
+- [x] Per-provider key pool (round-robin multiple API keys)
+- [x] Admin API for key pool management (`/admin/api/keypool`)
 
 ### Latency-Aware Failover
 Real-time latency signals from health checks feed into routing decisions.
@@ -69,7 +69,7 @@ Reduce time-to-running to under 60 seconds.
 - [x] `docker compose up` with healthcheck and sensible defaults
 - [x] `.dockerignore` for lean builds
 - [x] `.env.example` with all 14 providers documented
-- [ ] First-run setup wizard in admin UI (enter keys, pick default provider)
+- [x] First-run setup wizard in admin UI (enter keys, pick default provider)
 - [ ] Pre-built Docker images on GHCR
 - [ ] Helm chart for Kubernetes
 
@@ -90,7 +90,12 @@ Export traces and metrics for teams with existing observability stacks.
 ### Shadow Mode / A/B Testing
 Send requests to multiple models, compare outputs without affecting production traffic.
 
-- [ ] Shadow routing: primary response returned, shadow logged
-- [ ] Side-by-side comparison UI in admin console
-- [ ] Configurable sample rate
-- [ ] Export comparison data for offline evaluation
+- [x] Shadow routing: primary response returned, shadow logged in background
+- [x] Dedicated `shadow_experiments` and `shadow_results` tables with full metadata
+- [x] One-row-per-comparison schema (request context + primary + shadow side-by-side)
+- [x] Side-by-side comparison UI in admin console (`/admin/shadow`)
+- [x] Configurable sample rate, model filter, ingress filter
+- [x] Experiment CRUD API (`/admin/api/shadow/experiments`)
+- [x] Aggregate stats per experiment (latency, tokens, error rates)
+- [x] PII redaction hook (`redact()`) — pass-through by default, drop-in replacement ready
+- [ ] Export comparison data for offline evaluation (CSV/JSON download)
