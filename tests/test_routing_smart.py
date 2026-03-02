@@ -151,7 +151,7 @@ class TestSmartRouting:
 
         health_states = {"openai-test": {"ok": True}, "anthropic-test": {"ok": True}}
 
-        logical_model, candidates, classification = await route_smart(
+        logical_model, candidates, _classification = await route_smart(
             request, settings_snapshot, mock_config_snapshot, health_states
         )
 
@@ -183,7 +183,7 @@ class TestSmartRouting:
             "anthropic-test": {"ok": True},
         }
 
-        logical_model, candidates, classification = await route_smart(
+        logical_model, candidates, _classification = await route_smart(
             request, settings_snapshot, mock_config_snapshot, health_states
         )
 

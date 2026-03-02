@@ -247,7 +247,7 @@ async def update_env_template():
             # Add Gemini section after OpenAI
             lines = content.split("\n")
             new_lines = []
-            for i, line in enumerate(lines):
+            for _i, line in enumerate(lines):
                 new_lines.append(line)
                 if line.startswith("OPENAI_BASE_URL"):
                     new_lines.append("")

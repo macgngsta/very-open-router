@@ -1,7 +1,7 @@
 """Smart routing mode implementation (extracted from v0.1 router)."""
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from app.models.canonical import CanonicalRequest
 from app.routing.classifier import classify_request
@@ -12,10 +12,10 @@ logger = logging.getLogger(__name__)
 
 async def route_smart(
     request: CanonicalRequest,
-    settings_snapshot: Dict[str, Any],
+    settings_snapshot: dict[str, Any],
     config_snapshot: Any,
-    health_states: Dict[str, Any],
-) -> Tuple[str, List[Tuple[str, str, float]], Optional[Dict[str, Any]]]:
+    health_states: dict[str, Any],
+) -> tuple[str, list[tuple[str, str, float]], dict[str, Any] | None]:
     """
     Route request using smart routing mode.
 

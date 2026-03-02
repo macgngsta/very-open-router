@@ -10,7 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api import routing_headers
 from app.api.auth import get_tenant as _get_tenant
-from app.cache import response_cache
+from app.cache import get_ttl_for_request, response_cache
 from app.models.canonical import (
     CanonicalMessage,
     CanonicalRequest,
@@ -71,10 +71,7 @@ def openai_to_canonical(openai_req: ChatCompletionRequest) -> CanonicalRequest:
     # Parse stop sequences
     stop_sequences = None
     if openai_req.stop:
-        if isinstance(openai_req.stop, str):
-            stop_sequences = [openai_req.stop]
-        else:
-            stop_sequences = openai_req.stop
+        stop_sequences = [openai_req.stop] if isinstance(openai_req.stop, str) else openai_req.stop
 
     return CanonicalRequest(
         messages=messages,
@@ -213,7 +210,10 @@ async def chat_completions(
                             usage=final_usage,
                             routing_metadata=metadata,
                         )
-                        response_cache.put(canonical_req, assembled)
+                        ttl = get_ttl_for_request(
+                            canonical_req.model, metadata.get("provider_id", "")
+                        )
+                        response_cache.put(canonical_req, assembled, ttl=ttl)
 
                 except Exception as e:
                     logger.error(f"Streaming error: {e}", exc_info=True)
@@ -302,7 +302,8 @@ async def chat_completions(
 
             # Store in cache for future hits
             if not response.error:
-                response_cache.put(canonical_req, response)
+                ttl = get_ttl_for_request(canonical_req.model, response.provider_id)
+                response_cache.put(canonical_req, response, ttl=ttl)
 
             return JSONResponse(
                 content=openai_response.model_dump(exclude_none=True),

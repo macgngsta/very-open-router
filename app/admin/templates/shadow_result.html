@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Shadow Result #{{ result.id }}{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <div class="text-sm breadcrumbs">
+        <ul>
+            <li><a href="/admin/shadow">Shadow</a></li>
+            <li><a href="/admin/shadow/{{ result.experiment_id }}">{{ result.experiment_name }}</a></li>
+            <li>Result #{{ result.id }}</li>
+        </ul>
+    </div>
+    <h1 class="text-2xl font-bold mt-2">Comparison: {{ result.experiment_name }}</h1>
+</div>
+
+<!-- Request context -->
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body">
+        <h2 class="card-title text-lg">Request Context</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div>
+                <span class="text-base-content/50">Request ID</span>
+                <p class="font-mono text-xs">{{ result.request_id }}</p>
+            </div>
+            <div>
+                <span class="text-base-content/50">Requested Model</span>
+                <p>{{ result.requested_model }}</p>
+            </div>
+            <div>
+                <span class="text-base-content/50">Ingress</span>
+                <p>{{ result.ingress_protocol or '-' }}</p>
+            </div>
+            <div>
+                <span class="text-base-content/50">Temperature</span>
+                <p>{{ result.temperature if result.temperature is not none else '-' }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Side by side -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Primary -->
+    <div class="card bg-base-100 shadow border-l-4 border-primary">
+        <div class="card-body">
+            <div class="flex items-center justify-between">
+                <h2 class="card-title text-lg">Primary</h2>
+                {% if result.selected == 'primary' %}
+                <span class="badge badge-primary badge-sm">Returned to caller</span>
+                {% endif %}
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-sm my-3">
+                <div>
+                    <span class="text-base-content/50">Provider / Model</span>
+                    <p>{{ result.primary_provider_id }} / {{ result.primary_model_id }}</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Latency</span>
+                    <p class="font-semibold">{{ result.primary_latency_ms | round(0) if result.primary_latency_ms is not none else '-' }}ms</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Prompt Tokens</span>
+                    <p>{{ result.primary_prompt_tokens or '-' }}</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Completion Tokens</span>
+                    <p>{{ result.primary_completion_tokens or '-' }}</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Finish Reason</span>
+                    <p>{{ result.primary_finish_reason or '-' }}</p>
+                </div>
+            </div>
+            {% if result.primary_error %}
+            <div role="alert" class="alert alert-error alert-sm">
+                <span class="text-sm">{{ result.primary_error }}</span>
+            </div>
+            {% endif %}
+            <div class="divider text-xs">Response Content</div>
+            <div class="bg-base-200 rounded-lg p-3 text-sm whitespace-pre-wrap max-h-96 overflow-y-auto">{{ result.primary_content or '(empty)' }}</div>
+        </div>
+    </div>
+
+    <!-- Shadow -->
+    <div class="card bg-base-100 shadow border-l-4 border-secondary">
+        <div class="card-body">
+            <div class="flex items-center justify-between">
+                <h2 class="card-title text-lg">Shadow</h2>
+                {% if result.selected == 'shadow' %}
+                <span class="badge badge-secondary badge-sm">Returned to caller</span>
+                {% endif %}
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-sm my-3">
+                <div>
+                    <span class="text-base-content/50">Provider / Model</span>
+                    <p>{{ result.shadow_provider_id }} / {{ result.shadow_model_id }}</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Latency</span>
+                    <p class="font-semibold">{{ result.shadow_latency_ms | round(0) if result.shadow_latency_ms is not none else '-' }}ms</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Prompt Tokens</span>
+                    <p>{{ result.shadow_prompt_tokens or '-' }}</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Completion Tokens</span>
+                    <p>{{ result.shadow_completion_tokens or '-' }}</p>
+                </div>
+                <div>
+                    <span class="text-base-content/50">Finish Reason</span>
+                    <p>{{ result.shadow_finish_reason or '-' }}</p>
+                </div>
+            </div>
+            {% if result.shadow_error %}
+            <div role="alert" class="alert alert-warning alert-sm">
+                <span class="text-sm">{{ result.shadow_error }}</span>
+            </div>
+            {% endif %}
+            <div class="divider text-xs">Response Content</div>
+            <div class="bg-base-200 rounded-lg p-3 text-sm whitespace-pre-wrap max-h-96 overflow-y-auto">{{ result.shadow_content or '(empty)' }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Prompt -->
+{% if result.messages_json %}
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body">
+        <h2 class="card-title text-lg">Prompt Messages</h2>
+        <div class="bg-base-200 rounded-lg p-3 text-sm whitespace-pre-wrap max-h-96 overflow-y-auto font-mono">{{ result.messages_json }}</div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

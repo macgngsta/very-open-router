@@ -6,6 +6,7 @@ Tests the following roadmap items:
 - Streaming error propagation
 """
 
+import contextlib
 import json
 
 import httpx
@@ -207,10 +208,8 @@ class TestStreamingEdgeCases:
         chunks = []
         for line in resp.text.splitlines():
             if line.startswith("data: ") and line.strip() != "data: [DONE]":
-                try:
+                with contextlib.suppress(json.JSONDecodeError):
                     chunks.append(json.loads(line[6:]))
-                except json.JSONDecodeError:
-                    pass
 
         finish_reasons = [c["choices"][0].get("finish_reason") for c in chunks if c.get("choices")]
         assert "stop" in finish_reasons

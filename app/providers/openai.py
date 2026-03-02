@@ -1,7 +1,7 @@
 """OpenAI provider adapter."""
 
 import json
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 import httpx
 
@@ -32,10 +32,12 @@ class OpenAIAdapter(ProviderAdapter):
 
     def _auth_headers(self) -> dict:
         """Return auth + content-type headers. Override for custom auth."""
-        return {
+        headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
+        headers.update(self._trace_headers())
+        return headers
 
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
@@ -126,7 +128,7 @@ class OpenAIAdapter(ProviderAdapter):
                 message=f"Failed to connect to {self.provider_id} API: {e}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
-            )
+            ) from None
 
         if response.status_code != 200:
             # Parse error response
@@ -240,4 +242,4 @@ class OpenAIAdapter(ProviderAdapter):
                 message=f"Failed to connect to {self.provider_id} API: {e}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
-            )
+            ) from None

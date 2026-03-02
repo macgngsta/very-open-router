@@ -1,11 +1,15 @@
 """Base provider adapter interface."""
 
+import logging
 from abc import ABC, abstractmethod
-from typing import Any, AsyncGenerator, Dict, Optional
+from collections.abc import AsyncGenerator
+from typing import Any
 
 import httpx
 
 from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
+
+logger = logging.getLogger(__name__)
 
 
 class ProviderAdapter(ABC):
@@ -21,10 +25,10 @@ class ProviderAdapter(ABC):
         """
         self.provider_id = provider_id
         self.model_id = model_id
-        self._client: Optional[httpx.AsyncClient] = None
+        self._client: httpx.AsyncClient | None = None
         self.timeout: float = 60.0  # Default timeout in seconds
 
-    async def initialize(self, client_type: str = "default", timeout: Optional[float] = None):
+    async def initialize(self, client_type: str = "default", timeout: float | None = None):
         """
         Initialize the adapter with a shared HTTP client from the manager.
 
@@ -39,6 +43,29 @@ class ProviderAdapter(ABC):
 
         if timeout is not None:
             self.timeout = timeout
+
+    def _trace_headers(self) -> dict[str, str]:
+        """Return W3C trace context headers if OpenTelemetry is active.
+
+        Adapters should merge these into their outgoing request headers
+        so that upstream providers can correlate traces.
+        """
+        try:
+            from app.telemetry import get_tracer
+
+            if get_tracer() is None:
+                return {}
+
+            from opentelemetry import context
+            from opentelemetry.trace.propagation.tracecontext import (
+                TraceContextTextMapPropagator,
+            )
+
+            headers: dict[str, str] = {}
+            TraceContextTextMapPropagator().inject(headers, context.get_current())
+            return headers
+        except Exception:
+            return {}
 
     @abstractmethod
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:
@@ -72,17 +99,18 @@ class ProviderAdapter(ABC):
         Raises:
             Exception: If the request fails
         """
-        pass
+        ...  # abstract
 
     @classmethod
-    def get_config_schema(cls):
+    def get_config_schema(cls) -> Any:
         """Return configuration schema for this provider type.
 
         This method should be overridden by provider implementations to
         declare their configuration requirements.
 
         Returns:
-            ProviderConfigSchema with provider metadata and config fields
+            ProviderConfigSchema with provider metadata and config fields,
+            or None if no schema is declared.
 
         Note:
             This method is optional for backward compatibility.
@@ -91,7 +119,7 @@ class ProviderAdapter(ABC):
         return None
 
     @classmethod
-    def validate_config(cls, config: Dict[str, Any]) -> Dict[str, str]:
+    def validate_config(cls, config: dict[str, Any]) -> dict[str, str]:
         """Validate provider configuration.
 
         Default implementation validates against the config schema if available.
@@ -124,7 +152,7 @@ class ProviderAdapter(ABC):
 
         return errors
 
-    async def test_connection(self) -> Dict[str, Any]:
+    async def test_connection(self) -> dict[str, Any]:
         """Test provider connectivity with a lightweight HTTP probe.
 
         Default implementation hits the base URL with GET to verify

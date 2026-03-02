@@ -22,7 +22,6 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Dict, Tuple
 
 WINDOW_SECONDS = 60  # 1-minute sliding window
 
@@ -58,7 +57,7 @@ class _ProviderBucket:
         self._prune(time.time())
         return sum(t for _, t in self.tokens)
 
-    def check(self) -> Tuple[bool, int]:
+    def check(self) -> tuple[bool, int]:
         """Return (allowed, retry_after_seconds).
 
         Returns (True, 0) if the request is within limits.
@@ -94,7 +93,7 @@ class RateLimiter:
     """Thread-safe per-provider rate limiter."""
 
     def __init__(self):
-        self._buckets: Dict[str, _ProviderBucket] = {}
+        self._buckets: dict[str, _ProviderBucket] = {}
         self._lock = Lock()
 
     def configure(
@@ -112,7 +111,7 @@ class RateLimiter:
             bucket.rpm_limit = rpm_limit
             bucket.tpm_limit = tpm_limit
 
-    def check(self, provider_id: str) -> Tuple[bool, int]:
+    def check(self, provider_id: str) -> tuple[bool, int]:
         """Check whether a request to *provider_id* is allowed."""
         with self._lock:
             bucket = self._buckets.get(provider_id)
@@ -147,7 +146,7 @@ class RateLimiter:
                 }
             return bucket.stats()
 
-    def get_all_stats(self) -> Dict[str, dict]:
+    def get_all_stats(self) -> dict[str, dict]:
         with self._lock:
             return {pid: b.stats() for pid, b in self._buckets.items()}
 

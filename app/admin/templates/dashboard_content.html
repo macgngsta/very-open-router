@@ -98,7 +98,7 @@
                 </thead>
                 <tbody>
                     {% for reason in failover_stats.top_reasons %}
-                    <tr class="hover">
+                    <tr>
                         <td><kbd class="kbd kbd-sm">{{ reason.reason }}</kbd></td>
                         <td>{{ reason.count }}</td>
                         <td>{{ reason.pct }}%</td>
@@ -151,7 +151,7 @@
                 </thead>
                 <tbody>
                     {% for provider in providers %}
-                    <tr class="hover">
+                    <tr class="hover:bg-base-300">
                         <td class="font-medium">{{ provider.provider_id }}</td>
                         <td>
                             {% if provider.current_health == 'ok' %}
@@ -221,7 +221,7 @@
                 </thead>
                 <tbody>
                     {% for model in models %}
-                    <tr class="hover">
+                    <tr class="hover:bg-base-300">
                         <td class="font-medium">{{ model.model_id }}</td>
                         <td>{{ model.total_calls }}</td>
                         <td>{{ model.success_rate }}%</td>

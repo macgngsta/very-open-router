@@ -6,7 +6,7 @@ dynamic adapter creation based on the provider registry.
 
 import logging
 import os
-from typing import Any, Dict, Optional
+from typing import Any
 
 from app.config import settings
 from app.providers.registry import get_provider_class, get_provider_schema
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 async def create_adapter(
-    provider_id: str, model_id: str, provider_config: Optional[Dict[str, Any]] = None
+    provider_id: str, model_id: str, provider_config: dict[str, Any] | None = None
 ):
     """Create a provider adapter instance using the registry.
 
@@ -62,12 +62,23 @@ async def create_adapter(
             f"Available types: {', '.join(_get_available_types())}"
         )
 
+    # Check key pool for a round-robin key before building kwargs
+    from app.key_pool import key_pool
+
+    pooled_key = key_pool.next_key(provider_id)
+    if pooled_key:
+        # Mark the caller's dict so the executor can report errors for this key
+        if provider_config is not None:
+            provider_config["_pooled_key"] = pooled_key
+        provider_config = dict(provider_config or {})
+        provider_config["api_key"] = pooled_key
+
     # Build adapter kwargs
     try:
         kwargs = _build_adapter_kwargs(provider_type, provider_config)
     except Exception as e:
         logger.error(f"Failed to build kwargs for {provider_type}: {e}", exc_info=True)
-        raise RuntimeError(f"Configuration error for provider '{provider_type}': {e}")
+        raise RuntimeError(f"Configuration error for provider '{provider_type}': {e}") from e
 
     # Instantiate adapter
     try:
@@ -84,10 +95,10 @@ async def create_adapter(
         return adapter
     except Exception as e:
         logger.error(f"Failed to instantiate {provider_type} adapter: {e}", exc_info=True)
-        raise RuntimeError(f"Failed to create adapter for '{provider_type}': {e}")
+        raise RuntimeError(f"Failed to create adapter for '{provider_type}': {e}") from e
 
 
-def _build_adapter_kwargs(provider_type: str, provider_config: Dict[str, Any]) -> Dict[str, Any]:
+def _build_adapter_kwargs(provider_type: str, provider_config: dict[str, Any]) -> dict[str, Any]:
     """Build adapter constructor kwargs from config schema.
 
     Resolution order for each field (first non-None wins):

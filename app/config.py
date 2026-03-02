@@ -1,7 +1,5 @@
 """Configuration management for Very Open Router."""
 
-from typing import Optional
-
 from pydantic_settings import BaseSettings
 
 
@@ -18,45 +16,45 @@ class Settings(BaseSettings):
     health_check_timeout: float = 0.6
 
     # OpenAI
-    openai_api_key: Optional[str] = None
+    openai_api_key: str | None = None
     openai_base_url: str = "https://api.openai.com/v1"
 
     # Anthropic
-    anthropic_api_key: Optional[str] = None
+    anthropic_api_key: str | None = None
     anthropic_base_url: str = "https://api.anthropic.com"
 
     # AWS Bedrock
     aws_region: str = "us-east-1"
-    aws_profile: Optional[str] = None
-    aws_access_key_id: Optional[str] = None
-    aws_secret_access_key: Optional[str] = None
-    aws_session_token: Optional[str] = None
+    aws_profile: str | None = None
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: str | None = None
+    aws_session_token: str | None = None
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
 
     # Gemini
-    gemini_api_key: Optional[str] = None
+    gemini_api_key: str | None = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
 
     # Azure OpenAI
-    azure_openai_api_key: Optional[str] = None
-    azure_openai_endpoint: Optional[str] = None
-    azure_openai_deployment: Optional[str] = None
+    azure_openai_api_key: str | None = None
+    azure_openai_endpoint: str | None = None
+    azure_openai_deployment: str | None = None
     azure_openai_api_version: str = "2024-10-21"
 
     # OpenAI-compatible providers
-    groq_api_key: Optional[str] = None
-    together_api_key: Optional[str] = None
-    fireworks_api_key: Optional[str] = None
-    mistral_api_key: Optional[str] = None
-    deepseek_api_key: Optional[str] = None
-    xai_api_key: Optional[str] = None
-    openrouter_api_key: Optional[str] = None
+    groq_api_key: str | None = None
+    together_api_key: str | None = None
+    fireworks_api_key: str | None = None
+    mistral_api_key: str | None = None
+    deepseek_api_key: str | None = None
+    xai_api_key: str | None = None
+    openrouter_api_key: str | None = None
 
     # Internal endpoint
-    internal_base_url: Optional[str] = None
-    internal_api_key: Optional[str] = None
+    internal_base_url: str | None = None
+    internal_api_key: str | None = None
 
     # Provider enable/disable flags (environment-level master switches)
     openai_enabled: bool = True
@@ -86,11 +84,11 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
 
     # Admin authentication
-    router_admin_token: Optional[str] = None
-    router_cookie_secret: Optional[str] = None
+    router_admin_token: str | None = None
+    router_cookie_secret: str | None = None
 
     # Telemetry — external integrations (disabled by default)
-    otel_exporter_otlp_endpoint: Optional[str] = None
+    otel_exporter_otlp_endpoint: str | None = None
     otel_service_name: str = "very-open-router"
     prometheus_enabled: bool = False
 

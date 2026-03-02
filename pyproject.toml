@@ -3,7 +3,7 @@ name = "very-open-router"
 version = "0.2.1"
 description = "Intelligent HTTP gateway for routing LLM requests across multiple providers"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "Very Open Router Contributors" }
@@ -23,15 +23,32 @@ dependencies = [
     "jinja2>=3.1.0",
     "itsdangerous>=2.1.0",
     "requests>=2.32.5",
+    "opentelemetry-api>=1.30.0",
+    "opentelemetry-sdk>=1.30.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.30.0",
+    "opentelemetry-instrumentation-fastapi>=0.51b0",
+    "prometheus-client>=0.21.0",
+    "structlog>=25.5.0",
 ]
 
 [project.optional-dependencies]
+telemetry = [
+    "opentelemetry-api>=1.30.0",
+    "opentelemetry-sdk>=1.30.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.30.0",
+    "opentelemetry-instrumentation-fastapi>=0.51b0",
+    "prometheus-client>=0.21.0",
+]
+
+[dependency-groups]
 dev = [
-    "pytest>=7.4.0",
-    "pytest-asyncio>=0.21.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
     "pytest-cov>=4.1.0",
+    "pytest-xdist>=3.5.0",
     "respx>=0.21.0",
-    "ruff>=0.1.0",
+    "ruff>=0.9.0",
+    "pyright>=1.1.390",
 ]
 
 [build-system]
@@ -41,16 +58,47 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
 
-[tool.uv]
-dev-dependencies = [
-    "pytest>=7.4.0",
-    "pytest-asyncio>=0.21.0",
-]
-
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
-ignore = ["E501"]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = [
+    "E501",    # line length (handled by formatter)
+    "B008",    # function-call-in-default-argument (FastAPI Depends/Query/Body pattern)
+    "B011",    # assert-false (used intentionally in tests)
+    "RUF003",  # ambiguous-unicode-character-comment
+    "RUF006",  # asyncio-dangling-task (shadow mode uses create_task intentionally)
+    "RUF012",  # mutable-class-default (dataclass/pydantic patterns)
+    "SIM117",  # multiple-with-statements (async context managers less readable when combined)
+    "RUF001",  # ambiguous-unicode-character-string (intentional emoji in CLI scripts)
+]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"
+include = ["app"]
+exclude = ["tests"]
+reportOptionalSubscript = "warning"
+reportArgumentType = "warning"
+reportAttributeAccessIssue = "warning"
+reportReturnType = "warning"
+reportCallIssue = "warning"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short --strict-markers --disable-warnings"
+markers = [
+    "auth: Authentication tests",
+    "providers: Provider management tests",
+    "models: Model/candidate tests",
+    "settings: Settings management tests",
+    "metrics: Metrics and analytics tests",
+    "integration: End-to-end integration tests",
+    "regression: Regression tests for known issues",
+]

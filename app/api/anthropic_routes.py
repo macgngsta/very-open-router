@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api import routing_headers
 from app.api.auth import get_tenant as _get_tenant
-from app.cache import response_cache
+from app.cache import get_ttl_for_request, response_cache
 from app.models.anthropic import (
     ContentBlock,
     CountTokensRequest,
@@ -262,7 +262,10 @@ async def create_message(
                             usage=final_usage,
                             routing_metadata=metadata,
                         )
-                        response_cache.put(canonical_req, assembled)
+                        ttl = get_ttl_for_request(
+                            canonical_req.model, metadata.get("provider_id", "")
+                        )
+                        response_cache.put(canonical_req, assembled, ttl=ttl)
 
                 except Exception as e:
                     logger.error(f"Streaming error: {e}", exc_info=True)
@@ -341,7 +344,8 @@ async def create_message(
 
             # Store in cache for future hits
             if not response.error:
-                response_cache.put(canonical_req, response)
+                ttl = get_ttl_for_request(canonical_req.model, response.provider_id)
+                response_cache.put(canonical_req, response, ttl=ttl)
 
             return JSONResponse(
                 content=anthropic_response.model_dump(exclude_none=True),

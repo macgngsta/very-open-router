@@ -4,8 +4,6 @@ This module provides a centralized container for application-wide services,
 eliminating global state and circular imports.
 """
 
-from typing import Optional
-
 from fastapi import Request
 
 from app.config_manager import ConfigManager
@@ -64,7 +62,7 @@ class AppServices:
         return self._config_manager.get_snapshot()
 
 
-def get_services_from_app(app) -> Optional[AppServices]:
+def get_services_from_app(app) -> AppServices | None:
     """Get services from FastAPI app state.
 
     Helper function to safely retrieve services from app.state.

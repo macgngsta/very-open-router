@@ -18,7 +18,6 @@ import json
 import logging
 import os
 import time
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -256,7 +255,7 @@ def finish_routing_span(
     attempt_count: int = 0,
     latency_ms: float = 0,
     status: str = "ok",
-    error: Optional[str] = None,
+    error: str | None = None,
 ):
     if span is None:
         return
@@ -300,9 +299,10 @@ def record_request(
 
     if _prometheus_enabled and _prom_request_count is not None:
         _prom_request_count.labels(**labels).inc()
-        _prom_request_duration.labels(ingress=ingress, routing_mode=routing_mode).observe(
-            duration_s
-        )
+        if _prom_request_duration is not None:
+            _prom_request_duration.labels(ingress=ingress, routing_mode=routing_mode).observe(
+                duration_s
+            )
 
 
 def record_error(*, ingress: str, provider: str, error_type: str):

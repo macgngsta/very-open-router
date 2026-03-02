@@ -3,14 +3,14 @@
 import logging
 import os
 import time
-from typing import Any, Dict
+from typing import Any
 
 import httpx
 
 logger = logging.getLogger(__name__)
 
 
-async def validate_model(candidate_id: int) -> Dict[str, Any]:
+async def validate_model(candidate_id: int) -> dict[str, Any]:
     """
     Validate that a model exists on its provider.
     Returns: {"ok": bool, "message": str, "latency_ms": float}
@@ -44,7 +44,7 @@ async def validate_model(candidate_id: int) -> Dict[str, Any]:
         return {"ok": False, "message": f"Unknown provider type: {provider_type}", "latency_ms": 0}
 
 
-async def validate_openai_model(provider: dict, candidate: dict) -> Dict[str, Any]:
+async def validate_openai_model(provider: dict, candidate: dict) -> dict[str, Any]:
     """Validate OpenAI model exists."""
     start = time.time()
 
@@ -87,7 +87,7 @@ async def validate_openai_model(provider: dict, candidate: dict) -> Dict[str, An
         return {"ok": False, "message": str(e), "latency_ms": 0}
 
 
-async def validate_anthropic_model(provider: dict, candidate: dict) -> Dict[str, Any]:
+async def validate_anthropic_model(provider: dict, candidate: dict) -> dict[str, Any]:
     """Validate Anthropic model exists."""
     start = time.time()
 
@@ -131,7 +131,7 @@ async def validate_anthropic_model(provider: dict, candidate: dict) -> Dict[str,
         return {"ok": False, "message": str(e), "latency_ms": 0}
 
 
-async def validate_ollama_model(provider: dict, candidate: dict) -> Dict[str, Any]:
+async def validate_ollama_model(provider: dict, candidate: dict) -> dict[str, Any]:
     """Validate Ollama model exists."""
     start = time.time()
 
@@ -167,7 +167,7 @@ async def validate_ollama_model(provider: dict, candidate: dict) -> Dict[str, An
         return {"ok": False, "message": str(e), "latency_ms": 0}
 
 
-async def validate_bedrock_model(provider: dict, candidate: dict) -> Dict[str, Any]:
+async def validate_bedrock_model(provider: dict, candidate: dict) -> dict[str, Any]:
     """Validate Bedrock model exists."""
     import asyncio
 

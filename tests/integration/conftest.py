@@ -9,7 +9,6 @@ import asyncio
 import hashlib
 import json
 import time
-from typing import Dict
 
 import aiosqlite
 import pytest
@@ -224,6 +223,6 @@ def integration_client(test_env, test_db, monkeypatch):
 
 
 @pytest.fixture
-def auth_header() -> Dict[str, str]:
+def auth_header() -> dict[str, str]:
     """Authorization header using the test API key."""
     return {"Authorization": f"Bearer {TEST_API_KEY_RAW}"}

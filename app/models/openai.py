@@ -1,6 +1,6 @@
 """OpenAI API data models."""
 
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -9,18 +9,18 @@ class ChatMessage(BaseModel):
     """OpenAI chat message."""
 
     role: Literal["system", "user", "assistant", "function", "tool"]
-    content: Optional[str] = None
-    name: Optional[str] = None
-    function_call: Optional[Dict[str, Any]] = None
-    tool_calls: Optional[List[Dict[str, Any]]] = None
+    content: str | None = None
+    name: str | None = None
+    function_call: dict[str, Any] | None = None
+    tool_calls: list[dict[str, Any]] | None = None
 
 
 class FunctionDefinition(BaseModel):
     """OpenAI function definition."""
 
     name: str
-    description: Optional[str] = None
-    parameters: Dict[str, Any]
+    description: str | None = None
+    parameters: dict[str, Any]
 
 
 class ToolDefinition(BaseModel):
@@ -34,21 +34,21 @@ class ChatCompletionRequest(BaseModel):
     """OpenAI Chat Completion request."""
 
     model: str
-    messages: List[ChatMessage]
-    temperature: Optional[float] = 1.0
-    top_p: Optional[float] = 1.0
-    n: Optional[int] = 1
-    stream: Optional[bool] = False
-    stop: Optional[Union[str, List[str]]] = None
-    max_tokens: Optional[int] = None
-    presence_penalty: Optional[float] = 0.0
-    frequency_penalty: Optional[float] = 0.0
-    logit_bias: Optional[Dict[str, float]] = None
-    user: Optional[str] = None
-    functions: Optional[List[FunctionDefinition]] = None
-    function_call: Optional[Union[str, Dict[str, str]]] = None
-    tools: Optional[List[ToolDefinition]] = None
-    tool_choice: Optional[Union[str, Dict[str, Any]]] = None
+    messages: list[ChatMessage]
+    temperature: float | None = 1.0
+    top_p: float | None = 1.0
+    n: int | None = 1
+    stream: bool | None = False
+    stop: str | list[str] | None = None
+    max_tokens: int | None = None
+    presence_penalty: float | None = 0.0
+    frequency_penalty: float | None = 0.0
+    logit_bias: dict[str, float] | None = None
+    user: str | None = None
+    functions: list[FunctionDefinition] | None = None
+    function_call: str | dict[str, str] | None = None
+    tools: list[ToolDefinition] | None = None
+    tool_choice: str | dict[str, Any] | None = None
 
 
 class ChatCompletionUsage(BaseModel):
@@ -64,7 +64,7 @@ class ChatCompletionChoice(BaseModel):
 
     index: int
     message: ChatMessage
-    finish_reason: Optional[str] = None
+    finish_reason: str | None = None
 
 
 class ChatCompletionResponse(BaseModel):
@@ -74,18 +74,18 @@ class ChatCompletionResponse(BaseModel):
     object: Literal["chat.completion"] = "chat.completion"
     created: int
     model: str
-    choices: List[ChatCompletionChoice]
-    usage: Optional[ChatCompletionUsage] = None
-    system_fingerprint: Optional[str] = None
+    choices: list[ChatCompletionChoice]
+    usage: ChatCompletionUsage | None = None
+    system_fingerprint: str | None = None
 
 
 class ChatCompletionChunkDelta(BaseModel):
     """Delta in a streaming chunk."""
 
-    role: Optional[str] = None
-    content: Optional[str] = None
-    function_call: Optional[Dict[str, Any]] = None
-    tool_calls: Optional[List[Dict[str, Any]]] = None
+    role: str | None = None
+    content: str | None = None
+    function_call: dict[str, Any] | None = None
+    tool_calls: list[dict[str, Any]] | None = None
 
 
 class ChatCompletionChunkChoice(BaseModel):
@@ -93,7 +93,7 @@ class ChatCompletionChunkChoice(BaseModel):
 
     index: int
     delta: ChatCompletionChunkDelta
-    finish_reason: Optional[str] = None
+    finish_reason: str | None = None
 
 
 class ChatCompletionChunk(BaseModel):
@@ -103,8 +103,8 @@ class ChatCompletionChunk(BaseModel):
     object: Literal["chat.completion.chunk"] = "chat.completion.chunk"
     created: int
     model: str
-    choices: List[ChatCompletionChunkChoice]
-    system_fingerprint: Optional[str] = None
+    choices: list[ChatCompletionChunkChoice]
+    system_fingerprint: str | None = None
 
 
 class Model(BaseModel):
@@ -120,4 +120,4 @@ class ModelListResponse(BaseModel):
     """List of models."""
 
     object: Literal["list"] = "list"
-    data: List[Model]
+    data: list[Model]

@@ -168,7 +168,7 @@ class TestCircuitBreaker:
             mock_factory.return_value = mock_adapter
 
             # First timeout
-            response1, attempt1 = await execute_single_attempt(
+            _response1, _attempt1 = await execute_single_attempt(
                 provider_id="test-provider",
                 model_id="gpt-4",
                 request=request,
@@ -181,7 +181,7 @@ class TestCircuitBreaker:
             assert not _circuit_open.get("test-provider", False)
 
             # Second timeout
-            response2, attempt2 = await execute_single_attempt(
+            _response2, _attempt2 = await execute_single_attempt(
                 provider_id="test-provider",
                 model_id="gpt-4",
                 request=request,
@@ -194,7 +194,7 @@ class TestCircuitBreaker:
             assert not _circuit_open.get("test-provider", False)
 
             # Third timeout - should open circuit
-            response3, attempt3 = await execute_single_attempt(
+            _response3, _attempt3 = await execute_single_attempt(
                 provider_id="test-provider",
                 model_id="gpt-4",
                 request=request,
@@ -270,7 +270,7 @@ class TestCircuitBreaker:
             mock_adapter.execute = fast_execute
             mock_factory.return_value = mock_adapter
 
-            response, attempt = await execute_single_attempt(
+            _response, attempt = await execute_single_attempt(
                 provider_id="reset-test-provider",
                 model_id="gpt-4",
                 request=request,

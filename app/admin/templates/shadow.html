@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Shadow Mode / A/B Testing{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">Shadow Mode / A/B Testing</h1>
+        <p class="text-base-content/60 text-sm mt-1">Run parallel requests against shadow providers and compare results side-by-side.</p>
+    </div>
+    <div class="flex gap-2">
+        <div class="dropdown dropdown-end">
+            <div tabindex="0" role="button" class="btn btn-ghost btn-sm">Export</div>
+            <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-1 w-40 p-2 shadow">
+                <li><a href="/admin/api/shadow/export?format=json&limit=10000" target="_blank">JSON</a></li>
+                <li><a href="/admin/api/shadow/export?format=csv&limit=10000" target="_blank">CSV</a></li>
+            </ul>
+        </div>
+        <button class="btn btn-primary" onclick="document.getElementById('create-modal').showModal()">New Experiment</button>
+    </div>
+</div>
+
+<!-- Experiments -->
+<div class="card bg-base-100 shadow mb-6">
+    <div class="card-body">
+        <h2 class="card-title text-lg">Experiments</h2>
+        {% if experiments %}
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Mode</th>
+                        <th>Primary</th>
+                        <th>Shadow</th>
+                        <th>Sample Rate</th>
+                        <th>Status</th>
+                        <th>Comparisons</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exp in experiments %}
+                    <tr>
+                        <td class="font-medium">{{ exp.name }}</td>
+                        <td><span class="badge badge-sm {% if exp.mode == 'ab' %}badge-secondary{% else %}badge-ghost{% endif %}">{{ exp.mode }}</span></td>
+                        <td class="text-sm">{{ exp.primary_provider_id }} / {{ exp.primary_model_id }}</td>
+                        <td class="text-sm">{{ exp.shadow_provider_id }} / {{ exp.shadow_model_id }}</td>
+                        <td>{{ (exp.sample_rate * 100) | round(0) }}%</td>
+                        <td>
+                            {% if exp.enabled %}
+                            <span class="badge badge-success badge-sm">Active</span>
+                            {% else %}
+                            <span class="badge badge-ghost badge-sm">Paused</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ stats.get(exp.id, {}).get('total_comparisons', 0) }}</td>
+                        <td class="flex gap-1">
+                            <button class="btn btn-xs btn-ghost"
+                                hx-put="/admin/api/shadow/experiments/{{ exp.id }}"
+                                hx-vals='{"enabled": {{ "false" if exp.enabled else "true" }}}'
+                                hx-headers='{"Content-Type": "application/json"}'
+                                hx-swap="none"
+                                hx-on::after-request="location.reload()">
+                                {{ "Pause" if exp.enabled else "Resume" }}
+                            </button>
+                            <a href="/admin/shadow/{{ exp.id }}" class="btn btn-xs btn-info">Results</a>
+                            <button class="btn btn-xs btn-error btn-outline"
+                                hx-delete="/admin/api/shadow/experiments/{{ exp.id }}"
+                                hx-swap="none"
+                                hx-confirm="Delete this experiment?"
+                                hx-on::after-request="location.reload()">Del</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-8 text-base-content/50">
+            <p>No experiments yet. Create one to start comparing providers.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent results -->
+{% if recent_results %}
+<div class="card bg-base-100 shadow">
+    <div class="card-body">
+        <h2 class="card-title text-lg">Recent Comparisons</h2>
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Experiment</th>
+                        <th>Model</th>
+                        <th>Primary Latency</th>
+                        <th>Shadow Latency</th>
+                        <th>Primary Tokens</th>
+                        <th>Shadow Tokens</th>
+                        <th>Errors</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recent_results %}
+                    <tr>
+                        <td class="text-xs">{{ r.created_at | int // 1000 }}</td>
+                        <td>{{ r.experiment_name }}</td>
+                        <td class="text-sm">{{ r.requested_model }}</td>
+                        <td>
+                            {% if r.primary_latency_ms is not none %}
+                            {{ r.primary_latency_ms | round(0) }}ms
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>
+                            {% if r.shadow_latency_ms is not none %}
+                            {{ r.shadow_latency_ms | round(0) }}ms
+                            {% else %}-{% endif %}
+                        </td>
+                        <td class="text-xs">{{ (r.primary_prompt_tokens or 0) + (r.primary_completion_tokens or 0) }}</td>
+                        <td class="text-xs">{{ (r.shadow_prompt_tokens or 0) + (r.shadow_completion_tokens or 0) }}</td>
+                        <td>
+                            {% if r.primary_error %}<span class="badge badge-error badge-xs">P</span>{% endif %}
+                            {% if r.shadow_error %}<span class="badge badge-warning badge-xs">S</span>{% endif %}
+                            {% if not r.primary_error and not r.shadow_error %}-{% endif %}
+                        </td>
+                        <td><a href="/admin/shadow/result/{{ r.id }}" class="btn btn-xs btn-ghost">View</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Create modal -->
+<dialog id="create-modal" class="modal">
+    <div class="modal-box">
+        <h3 class="text-lg font-bold mb-4">Create Shadow Experiment</h3>
+        <form method="POST" action="/admin/shadow/create">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <fieldset class="fieldset mb-3">
+                <label class="label font-semibold">Experiment Name</label>
+                <input type="text" name="name" class="input input-bordered w-full" placeholder="gpt4o-vs-claude" required>
+            </fieldset>
+
+            <fieldset class="fieldset mb-3">
+                <label class="label font-semibold">Mode</label>
+                <select name="mode" class="select select-bordered w-full">
+                    <option value="shadow">Shadow (primary always returned)</option>
+                    <option value="ab">A/B (faster response returned)</option>
+                </select>
+            </fieldset>
+
+            <div class="grid grid-cols-2 gap-3">
+                <fieldset class="fieldset">
+                    <label class="label font-semibold">Primary Provider ID</label>
+                    <input type="text" name="primary_provider_id" class="input input-bordered w-full" required>
+                </fieldset>
+                <fieldset class="fieldset">
+                    <label class="label font-semibold">Primary Model ID</label>
+                    <input type="text" name="primary_model_id" class="input input-bordered w-full" required>
+                </fieldset>
+                <fieldset class="fieldset">
+                    <label class="label font-semibold">Shadow Provider ID</label>
+                    <input type="text" name="shadow_provider_id" class="input input-bordered w-full" required>
+                </fieldset>
+                <fieldset class="fieldset">
+                    <label class="label font-semibold">Shadow Model ID</label>
+                    <input type="text" name="shadow_model_id" class="input input-bordered w-full" required>
+                </fieldset>
+            </div>
+
+            <fieldset class="fieldset mt-3">
+                <label class="label font-semibold">Sample Rate (%)</label>
+                <input type="number" name="sample_rate_pct" class="input input-bordered w-full"
+                       value="10" min="1" max="100" step="1">
+            </fieldset>
+
+            <fieldset class="fieldset mt-3">
+                <label class="label font-semibold">Model Filter (optional)</label>
+                <input type="text" name="model_filter" class="input input-bordered w-full" placeholder="e.g. gpt-4o">
+            </fieldset>
+
+            <div class="modal-action">
+                <button type="button" class="btn" onclick="document.getElementById('create-modal').close()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endblock %}

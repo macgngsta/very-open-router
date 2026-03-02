@@ -104,7 +104,7 @@ async def test_token_uniqueness():
 
     # Generate multiple tokens
     tokens = []
-    for i in range(100):
+    for _i in range(100):
         token = await generate_secure_token()
         tokens.append(token)
 
@@ -202,7 +202,7 @@ async def test_session_isolation():
 
     # Create multiple sessions
     sessions = []
-    for i in range(5):
+    for _i in range(5):
         cookie = await create_session_cookie()
         sessions.append(cookie)
 

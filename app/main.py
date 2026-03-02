@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import random
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -20,16 +20,11 @@ from app.db import (
     init_db,
 )
 from app.health import check_all
+from app.logging_config import setup_logging
 from app.providers.client_manager import ProviderClientManager
 from app.services import AppServices
 
-# Configure logging
-logging.basicConfig(
-    level=getattr(logging, settings.log_level.upper()),
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("httpcore").setLevel(logging.WARNING)
+setup_logging(level=settings.log_level)
 logger = logging.getLogger(__name__)
 
 # Background task handles
@@ -149,6 +144,19 @@ async def lifespan(app: FastAPI):
                 f"{pcfg.rate_limit_tpm or '∞'} TPM"
             )
 
+    # Initialize and sync API key pools
+    from app.key_pool import init_key_pool_table, sync_pools_from_db
+
+    await init_key_pool_table()
+    await sync_pools_from_db()
+    logger.info("API key pools initialized")
+
+    # Load cache TTL overrides
+    from app.cache import load_ttl_overrides
+
+    await load_ttl_overrides()
+    logger.info("Cache TTL overrides loaded")
+
     # Create services container and attach to app state
     app.state.services = AppServices(config_manager=config_manager)
     logger.info("Services container initialized")
@@ -193,25 +201,19 @@ async def lifespan(app: FastAPI):
     # Cancel background tasks
     if health_task:
         health_task.cancel()
-        try:
+        with suppress(asyncio.CancelledError):
             await health_task
-        except asyncio.CancelledError:
-            pass
 
     if config_watch_task:
         config_manager.stop_watch()
         config_watch_task.cancel()
-        try:
+        with suppress(asyncio.CancelledError):
             await config_watch_task
-        except asyncio.CancelledError:
-            pass
 
     if cleanup_task:
         cleanup_task.cancel()
-        try:
+        with suppress(asyncio.CancelledError):
             await cleanup_task
-        except asyncio.CancelledError:
-            pass
 
     logger.info("Shutdown complete")
 

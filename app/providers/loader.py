@@ -8,7 +8,6 @@ import importlib
 import logging
 import pkgutil
 from pathlib import Path
-from typing import List
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +23,7 @@ SKIP_MODULES = {
 }
 
 
-def discover_and_load_providers() -> List[str]:
+def discover_and_load_providers() -> list[str]:
     """Discover and load all provider modules.
 
     Walks the app/providers directory, imports all Python modules except
@@ -41,7 +40,7 @@ def discover_and_load_providers() -> List[str]:
     providers_path = Path(providers_package.__file__).parent
 
     # Find all modules in the providers directory
-    for finder, name, ispkg in pkgutil.iter_modules([str(providers_path)]):
+    for _finder, name, ispkg in pkgutil.iter_modules([str(providers_path)]):
         # Skip infrastructure modules
         if name in SKIP_MODULES:
             logger.debug(f"Skipping infrastructure module: {name}")
