@@ -28,7 +28,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <fieldset class="fieldset">
                     <label class="label">
-                        OpenAI Chat <code class="text-xs bg-base-200 px-1 rounded">/v1/chat/completions</code>
+                        OpenAI Chat <kbd class="kbd kbd-sm">/v1/chat/completions</kbd>
                     </label>
                     <select name="routing.mode.openai_chat" class="select w-full">
                         <option value="" {% if not config.routing.mode.by_ingress.get('openai_chat') %}selected{% endif %}>Use Global</option>
@@ -40,7 +40,7 @@
 
                 <fieldset class="fieldset">
                     <label class="label">
-                        Anthropic Messages <code class="text-xs bg-base-200 px-1 rounded">/v1/messages</code>
+                        Anthropic Messages <kbd class="kbd kbd-sm">/v1/messages</kbd>
                     </label>
                     <select name="routing.mode.anthropic_messages" class="select w-full">
                         <option value="" {% if not config.routing.mode.by_ingress.get('anthropic_messages') %}selected{% endif %}>Use Global</option>
@@ -265,7 +265,7 @@
     <div class="card-body">
         <h2 class="card-title">Failover Chain Order</h2>
         <p class="text-sm opacity-70 mb-4">Failover mode tries candidates in priority order. Lower priority numbers are tried first.</p>
-        <a href="/admin/models" class="btn btn-outline btn-sm mb-4">Edit Model Priorities →</a>
+        <a href="/admin/models" class="btn btn-outline btn-sm mb-4">Edit Model Priorities</a>
 
         <div class="collapse collapse-arrow bg-base-200">
             <input type="checkbox" />
@@ -274,14 +274,17 @@
                 {% for logical_model, candidates in chain_preview.items() %}
                 <div class="mb-4">
                     <h4 class="font-semibold mb-1">{{ logical_model }}</h4>
-                    <ol class="list-decimal list-inside space-y-1 text-sm">
+                    <ul class="list bg-base-100 rounded-box">
                         {% for candidate in candidates %}
-                        <li>
-                            <strong>{{ candidate.provider_id }}</strong> / {{ candidate.provider_model_id }}
-                            <span class="text-xs opacity-60">(Priority: {{ candidate.priority }}, Tier: {{ candidate.tier }})</span>
+                        <li class="list-row text-sm">
+                            <span class="badge badge-ghost badge-sm">{{ candidate.priority }}</span>
+                            <div class="list-col-grow">
+                                <strong>{{ candidate.provider_id }}</strong> / {{ candidate.provider_model_id }}
+                            </div>
+                            <span class="badge badge-sm">{{ candidate.tier }}</span>
                         </li>
                         {% endfor %}
-                    </ol>
+                    </ul>
                 </div>
                 {% endfor %}
             </div>
@@ -294,7 +297,7 @@
 <script>
 document.body.addEventListener('htmx:afterSwap', function(event) {
     const target = event.detail.target;
-    if (target.textContent.includes('✓') || target.textContent.includes('saved')) {
+    if (target.textContent.includes('saved')) {
         setTimeout(() => {
             target.innerHTML = '';
         }, 3000);

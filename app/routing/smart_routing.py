@@ -90,8 +90,11 @@ async def route_smart(
     if not config_snapshot:
         raise ValueError("No config snapshot available")
 
-    candidates_dict = config_snapshot.model_registry.get(logical_model, {})
-    if not candidates_dict:
+    candidates_list = config_snapshot.model_registry.get(logical_model, [])
+    # Normalise: registry may be a list (real ConfigManager) or dict (test mock)
+    if isinstance(candidates_list, dict):
+        candidates_list = list(candidates_list.values())
+    if not candidates_list:
         raise ValueError(f"No candidates for logical model '{logical_model}'")
 
     # Filter and score candidates
@@ -100,29 +103,24 @@ async def route_smart(
         "routing.smart.weights", {"cost": 0.5, "latency": 0.3, "error": 0.2}
     )
 
-    for provider_id, model_config in candidates_dict.items():
-        # Skip disabled
+    for model_config in candidates_list:
         if not model_config.enabled:
             continue
 
-        # Check provider enabled
+        provider_id = model_config.provider_id
         provider_obj = config_snapshot.get_provider(provider_id)
         if not provider_obj or not provider_obj.enabled:
             continue
 
-        # Filter by tier (only if not an explicit tier request)
         if use_tier_filter and model_config.tier != tier:
             continue
 
-        # Score candidate (simple version for v0.2)
-        # TODO: Add actual latency/error metrics
         cost = model_config.cost_per_1k_prompt_tokens or 0.0
         score = weights.get("cost", 0.5) * cost
 
-        # Add health penalty
         health = health_states.get(provider_id, {})
         if not health.get("ok"):
-            score += 10  # Big penalty for unhealthy
+            score += 10
 
         scored_candidates.append((provider_id, model_config.provider_model_id, score))
 
@@ -133,12 +131,12 @@ async def route_smart(
         )
         current_tier_idx = tier_fallback_order.index(tier) if tier in tier_fallback_order else -1
 
-        # Try next tier
         for fallback_tier in tier_fallback_order[current_tier_idx + 1 :]:
             logger.info(f"No candidates in tier '{tier}', trying '{fallback_tier}'")
-            for provider_id, model_config in candidates_dict.items():
+            for model_config in candidates_list:
                 if not model_config.enabled:
                     continue
+                provider_id = model_config.provider_id
                 provider_obj = config_snapshot.get_provider(provider_id)
                 if not provider_obj or not provider_obj.enabled:
                     continue

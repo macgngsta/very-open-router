@@ -5,10 +5,13 @@
 {% block content %}
 <div class="flex justify-center mt-12">
     <div class="card bg-base-100 shadow-xl max-w-lg w-full">
-        <div class="card-body">
+        <div class="card-body items-center text-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-error" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
             <h2 class="card-title text-error">Error</h2>
             <p class="font-medium">{{ error_message }}</p>
-            <div class="card-actions justify-end mt-4">
+            <div class="card-actions mt-4">
                 <a href="/admin" class="btn btn-outline btn-sm">Back to Dashboard</a>
             </div>
         </div>

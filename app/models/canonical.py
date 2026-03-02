@@ -65,6 +65,7 @@ class CanonicalResponse(BaseModel):
     finish_reason: Optional[str] = None
     usage: Optional[CanonicalUsage] = None
     error: Optional[str] = None
+    routing_metadata: Optional[dict] = None
 
 
 class CanonicalStreamChunk(BaseModel):

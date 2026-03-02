@@ -2,6 +2,12 @@
 <html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
+    <script>
+        (function() {
+            var t = localStorage.getItem('theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Admin Dashboard{% endblock %} - Very Open Router</title>
 
@@ -16,17 +22,32 @@
     .htmx-indicator { display: none; }
     .htmx-request .htmx-indicator,
     .htmx-request.htmx-indicator { display: inline-flex; }
-    .htmx-swapping { opacity: 0; transition: opacity 0.3s ease-out; }
-    .htmx-settling { opacity: 1; transition: opacity 0.2s; }
     </style>
 
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen bg-base-200">
-    <div class="navbar bg-base-100 shadow-lg px-4">
-        <div class="navbar-start gap-2">
-            <a class="text-lg font-bold text-primary" href="/admin">Very Open Router</a>
-            <div class="flex items-center gap-2"
+    <div class="navbar bg-base-100 shadow-sm">
+        <div class="navbar-start">
+            <div class="dropdown">
+                <div tabindex="0" role="button" class="btn btn-ghost lg:hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16" />
+                    </svg>
+                </div>
+                <ul tabindex="-1" class="menu menu-sm dropdown-content bg-base-100 rounded-box z-1 mt-3 w-52 p-2 shadow">
+                    <li {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="menu-active"{% endif %}><a href="/admin">Dashboard</a></li>
+                    <li {% if request.url.path.startswith('/admin/providers') %}class="menu-active"{% endif %}><a href="/admin/providers">Providers</a></li>
+                    <li {% if request.url.path == '/admin/models' %}class="menu-active"{% endif %}><a href="/admin/models">Models</a></li>
+                    <li {% if request.url.path == '/admin/routing' %}class="menu-active"{% endif %}><a href="/admin/routing">Routing</a></li>
+                    <li {% if request.url.path == '/admin/settings' %}class="menu-active"{% endif %}><a href="/admin/settings">Settings</a></li>
+                    <li {% if request.url.path == '/admin/requests' %}class="menu-active"{% endif %}><a href="/admin/requests">Logs</a></li>
+                    <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
+                    <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maintenance</a></li>
+                </ul>
+            </div>
+            <a class="btn btn-ghost text-lg text-primary" href="/admin">Very Open Router</a>
+            <div class="hidden sm:flex items-center gap-2"
                  hx-get="/admin/api/routing/current-mode"
                  hx-trigger="every 10s"
                  hx-swap="outerHTML">
@@ -34,8 +55,8 @@
                 <span class="badge badge-sm badge-ghost">Loading...</span>
             </div>
         </div>
-        <div class="navbar-end">
-            <ul class="menu menu-horizontal w-auto px-1 flex-nowrap">
+        <div class="navbar-center hidden lg:flex">
+            <ul class="menu menu-horizontal px-1">
                 <li {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="menu-active"{% endif %}><a href="/admin">Dashboard</a></li>
                 <li {% if request.url.path.startswith('/admin/providers') %}class="menu-active"{% endif %}><a href="/admin/providers">Providers</a></li>
                 <li {% if request.url.path == '/admin/models' %}class="menu-active"{% endif %}><a href="/admin/models">Models</a></li>
@@ -45,7 +66,20 @@
                 <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
                 <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maint.</a></li>
             </ul>
-            <form action="/admin/logout" method="post" class="ml-2">
+        </div>
+        <div class="navbar-end gap-2">
+            <label class="swap swap-rotate btn btn-ghost btn-sm btn-circle">
+                <input type="checkbox" id="theme-toggle" onchange="toggleTheme(this)" />
+                <!-- sun icon (shown when dark, i.e. unchecked) -->
+                <svg class="swap-off h-5 w-5 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path d="M5.64,17l-.71.71a1,1,0,0,0,0,1.41,1,1,0,0,0,1.41,0l.71-.71A1,1,0,0,0,5.64,17ZM5,12a1,1,0,0,0-1-1H3a1,1,0,0,0,0,2H4A1,1,0,0,0,5,12Zm7-7a1,1,0,0,0,1-1V3a1,1,0,0,0-2,0V4A1,1,0,0,0,12,5ZM5.64,7.05a1,1,0,0,0,.7.29,1,1,0,0,0,.71-.29,1,1,0,0,0,0-1.41l-.71-.71A1,1,0,0,0,4.93,6.34Zm12,.29a1,1,0,0,0,.7-.29l.71-.71a1,1,0,1,0-1.41-1.41L17,5.64a1,1,0,0,0,0,1.41A1,1,0,0,0,17.66,7.34ZM21,11H20a1,1,0,0,0,0,2h1a1,1,0,0,0,0-2Zm-9,8a1,1,0,0,0-1,1v1a1,1,0,0,0,2,0V20A1,1,0,0,0,12,19ZM18.36,17A1,1,0,0,0,17,18.36l.71.71a1,1,0,0,0,1.41,0,1,1,0,0,0,0-1.41ZM12,6.5A5.5,5.5,0,1,0,17.5,12,5.51,5.51,0,0,0,12,6.5Zm0,9A3.5,3.5,0,1,1,15.5,12,3.5,3.5,0,0,1,12,15.5Z"/>
+                </svg>
+                <!-- moon icon (shown when light, i.e. checked) -->
+                <svg class="swap-on h-5 w-5 fill-current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                    <path d="M21.64,13a1,1,0,0,0-1.05-.14,8.05,8.05,0,0,1-3.37.73A8.15,8.15,0,0,1,9.08,5.49a8.59,8.59,0,0,1,.25-2A1,1,0,0,0,8,2.36,10.14,10.14,0,1,0,22,14.05,1,1,0,0,0,21.64,13Zm-9.5,6.69A8.14,8.14,0,0,1,7.08,5.22v.27A10.15,10.15,0,0,0,17.22,15.63a9.79,9.79,0,0,0,2.1-.22A8.11,8.11,0,0,1,12.14,19.73Z"/>
+                </svg>
+            </label>
+            <form action="/admin/logout" method="post">
                 <button type="submit" class="btn btn-outline btn-sm">Logout</button>
             </form>
         </div>
@@ -53,23 +87,41 @@
 
     <main class="container mx-auto px-4 py-6 max-w-7xl">
         {% if error %}
-        <div class="alert alert-error mb-4">
-            <span><strong>Error:</strong> {{ error }}</span>
+        <div role="alert" class="alert alert-error mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{{ error }}</span>
         </div>
         {% endif %}
 
         {% if success %}
-        <div class="alert alert-success mb-4">
-            <span><strong>Success:</strong> {{ success }}</span>
+        <div role="alert" class="alert alert-success mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{{ success }}</span>
         </div>
         {% endif %}
 
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="footer footer-center md:footer-horizontal p-4 text-base-content/60">
+    <footer class="footer footer-center p-4 text-base-content/60">
         <p class="text-sm">Very Open Router Admin &copy; 2026</p>
     </footer>
+
+    <script>
+    function toggleTheme(el) {
+        var theme = el.checked ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+    }
+    (function() {
+        var cb = document.getElementById('theme-toggle');
+        if (cb) cb.checked = (localStorage.getItem('theme') === 'light');
+    })();
+    </script>
 
     {% block scripts %}{% endblock %}
 </body>

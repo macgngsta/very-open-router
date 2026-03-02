@@ -18,7 +18,7 @@
                 </thead>
                 <tbody>
                     {% for req in requests %}
-                    <tr class="hover:bg-base-300 {% if req.status == 'error' %}bg-error/5{% endif %}">
+                    <tr class="hover {% if req.status == 'error' %}bg-error/5{% endif %}">
                         <td>
                             <time class="timeago text-xs" datetime="{{ req.started_at }}">
                                 {{ req.started_at }}
@@ -32,7 +32,7 @@
                             {% endif %}
                         </td>
                         <td>{{ req.routed_provider_id or '-' }}</td>
-                        <td><code class="text-xs bg-base-200 px-1 rounded">{{ req.routed_model_id or '-' }}</code></td>
+                        <td><kbd class="kbd kbd-sm">{{ req.routed_model_id or '-' }}</kbd></td>
                         <td>
                             {% if req.tier %}
                             {% if req.tier == 'low' %}

@@ -154,12 +154,15 @@ def get_cookie_settings() -> dict:
     Returns:
         dict: Cookie settings suitable for FastAPI Response.set_cookie()
     """
+    import os
+
+    is_dev = os.getenv("ENVIRONMENT", "development").lower() in ("development", "dev", "local")
     return {
         "key": SESSION_COOKIE_NAME,
         "httponly": True,
-        "secure": True,  # Only send over HTTPS
-        "samesite": "lax",  # CSRF protection
-        "max_age": SESSION_DURATION_HOURS * 3600,  # 24 hours in seconds
+        "secure": not is_dev,
+        "samesite": "lax",
+        "max_age": SESSION_DURATION_HOURS * 3600,
     }
 
 

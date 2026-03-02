@@ -6,7 +6,12 @@ from typing import AsyncGenerator
 import httpx
 
 from app.exceptions import NetworkError, classify_http_error
-from app.models.canonical import CanonicalRequest, CanonicalResponse, CanonicalStreamChunk
+from app.models.canonical import (
+    CanonicalRequest,
+    CanonicalResponse,
+    CanonicalStreamChunk,
+    CanonicalUsage,
+)
 from app.providers.openai import OpenAIAdapter
 from app.providers.registry import ConfigField, ProviderConfigSchema, register_provider
 
@@ -54,6 +59,11 @@ class GeminiAdapter(OpenAIAdapter):
                 ),
             ],
         )
+
+    def _build_health_probe(self, base_url: str) -> tuple:
+        url = f"{base_url.rstrip('/')}/models"
+        params = f"?key={self.api_key}" if self.api_key else ""
+        return f"{url}{params}", {}
 
     async def execute(self, request: CanonicalRequest) -> CanonicalResponse:
         """Execute non-streaming Gemini request."""
@@ -106,8 +116,6 @@ class GeminiAdapter(OpenAIAdapter):
         usage = None
         if data.get("usage"):
             usage_data = data["usage"]
-            from app.models.canonical import CanonicalUsage
-
             usage = CanonicalUsage(
                 prompt_tokens=usage_data.get("prompt_tokens", 0),
                 completion_tokens=usage_data.get("completion_tokens", 0),
@@ -127,7 +135,7 @@ class GeminiAdapter(OpenAIAdapter):
     async def execute_stream(
         self, request: CanonicalRequest
     ) -> AsyncGenerator[CanonicalStreamChunk, None]:
-        """Execute streaming Gemini request."""
+        """Execute streaming Gemini request via OpenAI-compatible endpoint."""
         openai_request = self._canonical_to_openai(request)
         openai_request.stream = True
 
@@ -135,7 +143,6 @@ class GeminiAdapter(OpenAIAdapter):
             raise RuntimeError("Adapter not initialized. Call initialize() first.")
 
         try:
-            # Gemini uses API key as query parameter
             async with self._client.stream(
                 "POST",
                 f"{self.base_url}/openai/chat/completions?key={self.api_key}",
@@ -145,28 +152,21 @@ class GeminiAdapter(OpenAIAdapter):
             ) as response:
                 if response.status_code != 200:
                     error_text = await response.aread()
-                    # Parse error response
                     try:
                         error_body = json.loads(error_text.decode())
                     except Exception:
                         error_body = {"message": error_text.decode()}
 
-                    # Use typed exception
                     raise classify_http_error(
                         status_code=response.status_code,
                         response_body=error_body,
                         provider_id=self.provider_id,
                     )
-        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
-            raise NetworkError(
-                message=f"Failed to connect to Gemini API: {str(e)}",
-                details={"exception": type(e).__name__},
-                provider_id=self.provider_id,
-            )
 
-            # Process SSE stream
-            async for line in response.aiter_lines():
-                if line.startswith("data: "):
+                async for line in response.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+
                     data_str = line[6:]
                     if data_str.strip() == "[DONE]":
                         break
@@ -174,7 +174,6 @@ class GeminiAdapter(OpenAIAdapter):
                     try:
                         chunk_data = json.loads(data_str)
 
-                        # Extract delta content
                         delta_content = ""
                         finish_reason = None
                         if chunk_data.get("choices") and len(chunk_data["choices"]) > 0:
@@ -183,24 +182,27 @@ class GeminiAdapter(OpenAIAdapter):
                             delta_content = delta.get("content", "")
                             finish_reason = choice.get("finish_reason")
 
-                        # Extract usage (if present in final chunk)
                         usage = None
                         if chunk_data.get("usage"):
                             usage_data = chunk_data["usage"]
-                            from app.models.canonical import CanonicalUsage
-
                             usage = CanonicalUsage(
                                 prompt_tokens=usage_data.get("prompt_tokens", 0),
                                 completion_tokens=usage_data.get("completion_tokens", 0),
                                 total_tokens=usage_data.get("total_tokens", 0),
                             )
 
-                        yield CanonicalStreamChunk(
-                            request_id=request.request_id,
-                            delta=delta_content,
-                            finish_reason=finish_reason,
-                            usage=usage,
-                        )
+                        if delta_content or finish_reason:
+                            yield CanonicalStreamChunk(
+                                request_id=request.request_id,
+                                delta=delta_content,
+                                finish_reason=finish_reason,
+                                usage=usage,
+                            )
                     except json.JSONDecodeError:
-                        # Skip malformed chunks
                         continue
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise NetworkError(
+                message=f"Failed to connect to Gemini API: {str(e)}",
+                details={"exception": type(e).__name__},
+                provider_id=self.provider_id,
+            )

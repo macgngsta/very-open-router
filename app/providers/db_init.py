@@ -71,17 +71,21 @@ async def auto_initialize_providers(db_path: str) -> None:
 
 
 async def _get_existing_provider_types(db: aiosqlite.Connection) -> Set[str]:
-    """Get set of provider_types that already exist in database.
+    """Get set of provider types/IDs that already exist in database.
 
-    Args:
-        db: Database connection
-
-    Returns:
-        Set of existing provider type strings
+    Checks both provider_type and provider_id columns so that providers
+    whose provider_id matches a registered type are not re-created
+    (e.g., a "gemini" provider_id with provider_type="openai").
     """
-    async with db.execute("SELECT provider_type FROM providers") as cursor:
+    result = set()
+    async with db.execute("SELECT provider_id, provider_type FROM providers") as cursor:
         rows = await cursor.fetchall()
-        return {row["provider_type"] for row in rows if row["provider_type"]}
+        for row in rows:
+            if row["provider_type"]:
+                result.add(row["provider_type"])
+            if row["provider_id"]:
+                result.add(row["provider_id"])
+    return result
 
 
 async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) -> None:
@@ -129,25 +133,55 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
         "auto_initialized": True,
     }
 
-    # Insert record (enabled=1 if secrets found)
+    import time
+
+    from app.config import settings as app_settings
+
+    now = int(time.time())
+
+    # Resolve base_url from schema defaults
+    base_url = None
+    if schema:
+        for f in schema.config_fields:
+            if f.name == "base_url" and f.default:
+                base_url = f.default
+                break
+
+    # Resolve actual API key from env/settings
+    api_key_value = None
+    if api_key_env:
+        api_key_value = os.environ.get(api_key_env)
+        if api_key_value is None:
+            settings_attr = api_key_env.lower()
+            if hasattr(app_settings, settings_attr):
+                api_key_value = getattr(app_settings, settings_attr)
+
     await db.execute(
         """
-        INSERT INTO providers (
+        INSERT OR IGNORE INTO providers (
             provider_id,
             provider_type,
             display_name,
+            base_url,
+            api_key,
             api_key_env,
             enabled,
-            metadata
-        ) VALUES (?, ?, ?, ?, ?, json(?))
+            metadata,
+            created_at,
+            updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, json(?), ?, ?)
         """,
         (
             provider_id,
             provider_type,
             display_name,
+            base_url,
+            api_key_value,
             api_key_env,
             1 if has_secrets else 0,
             _json_dumps(metadata),
+            now,
+            now,
         ),
     )
 

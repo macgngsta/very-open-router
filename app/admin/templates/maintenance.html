@@ -67,19 +67,19 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
             };
 
             target.innerHTML = `
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
-                    <div class="stat bg-base-200 rounded-box p-4">
-                        <div class="stat-title text-xs">Request Logs</div>
+                <div class="stats stats-vertical md:stats-horizontal shadow w-full mt-2">
+                    <div class="stat">
+                        <div class="stat-title">Request Logs</div>
                         <div class="stat-value text-lg">${stats.request_logs.total.toLocaleString()}</div>
                         <div class="stat-desc">Oldest: ${formatTimestamp(stats.request_logs.oldest)}</div>
                     </div>
-                    <div class="stat bg-base-200 rounded-box p-4">
-                        <div class="stat-title text-xs">Health Checks</div>
+                    <div class="stat">
+                        <div class="stat-title">Health Checks</div>
                         <div class="stat-value text-lg">${stats.health_checks.total.toLocaleString()}</div>
                         <div class="stat-desc">Oldest: ${formatTimestamp(stats.health_checks.oldest)}</div>
                     </div>
-                    <div class="stat bg-base-200 rounded-box p-4">
-                        <div class="stat-title text-xs">Database Size</div>
+                    <div class="stat">
+                        <div class="stat-title">Database Size</div>
                         <div class="stat-value text-lg">${stats.database.size_mb} MB</div>
                         <div class="stat-desc">${formatSize(stats.database.size_bytes)}</div>
                     </div>
@@ -140,14 +140,14 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
                 .then(response => response.json())
                 .then(result => {
                     document.getElementById('retention-status').innerHTML =
-                        `<div class="alert alert-success"><span>Retention policy saved: ${result.retention_days} days</span></div>`;
+                        `<div role="alert" class="alert alert-success"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Retention policy saved: ${result.retention_days} days</span></div>`;
                     setTimeout(() => {
                         document.getElementById('retention-status').innerHTML = '';
                     }, 3000);
                 })
                 .catch(error => {
                     document.getElementById('retention-status').innerHTML =
-                        `<div class="alert alert-error"><span>Error: ${error.message}</span></div>`;
+                        `<div role="alert" class="alert alert-error"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span>Error: ${error.message}</span></div>`;
                 });
             });
         } catch (e) {
@@ -161,10 +161,11 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
             const result = JSON.parse(target.textContent);
 
             if (result.skipped) {
-                target.innerHTML = `<div class="alert alert-info"><span>Cleanup skipped: ${result.reason}</span></div>`;
+                target.innerHTML = `<div role="alert" class="alert alert-info"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-6 w-6 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span>Cleanup skipped: ${result.reason}</span></div>`;
             } else {
                 target.innerHTML = `
-                    <div class="alert alert-success">
+                    <div role="alert" class="alert alert-success">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                         <div>
                             <strong>Cleanup completed successfully!</strong><br>
                             Request logs deleted: ${result.request_logs_deleted}<br>
