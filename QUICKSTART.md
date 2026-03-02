@@ -13,15 +13,23 @@ Very Open Router is a self-hosted LLM gateway. It sits between your app and LLM 
 - **Admin dashboard** — monitor requests, health, and configure everything in a web UI
 - **Data privacy** — everything runs on your infrastructure, nothing leaves your network
 
+## Prerequisites
+
+- [mise](https://mise.jdx.dev/) (manages Python + uv automatically)
+
+Or manually:
+
+- Python 3.11+
+- [uv](https://docs.astral.sh/uv/)
+
 ## 1. Setup
 
 ```bash
 git clone https://github.com/macgngsta/very-open-router.git
 cd very-open-router
-make setup
+mise install        # installs Python 3.12 + uv (skip if already installed)
+make setup          # installs deps + creates .env
 ```
-
-This installs dependencies and creates a `.env` file with auto-generated admin credentials.
 
 ## 2. Configure
 
@@ -40,7 +48,7 @@ GEMINI_ENABLED=false
 ## 3. Run
 
 ```bash
-make run
+make dev
 ```
 
 Verify it's up:
@@ -156,9 +164,8 @@ curl ... -H "X-Router-No-Cache: true"
 ## Running tests
 
 ```bash
-make test              # all tests (340+, no API keys needed)
-make test-integration  # just integration tests
-make smoke             # smoke test against a running router
+make test              # all tests (490+, no API keys needed)
+make test-parallel     # parallel execution (~2x faster)
 ```
 
 ## Next steps

@@ -31,15 +31,6 @@ dependencies = [
     "structlog>=25.5.0",
 ]
 
-[project.optional-dependencies]
-telemetry = [
-    "opentelemetry-api>=1.30.0",
-    "opentelemetry-sdk>=1.30.0",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.30.0",
-    "opentelemetry-instrumentation-fastapi>=0.51b0",
-    "prometheus-client>=0.21.0",
-]
-
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",

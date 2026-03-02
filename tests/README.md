@@ -8,20 +8,11 @@ Comprehensive test suite for Very Open Router, including:
 
 ### Install Test Dependencies
 
-Using `uv` (recommended):
 ```bash
 uv sync
 ```
 
-Or using pip:
-```bash
-pip install -r requirements-dev.txt
-```
-
-This installs:
-- pytest: Testing framework
-- pytest-asyncio: Async test support
-- pytest-cov: Code coverage reports
+This installs all dev dependencies (pytest, pytest-asyncio, pytest-xdist, pytest-cov, respx, ruff, pyright) from the lockfile.
 
 ## Running Tests
 
@@ -99,10 +90,7 @@ Then open `htmlcov/index.html` in your browser to view the coverage report.
 
 ### Run Tests in Parallel
 
-Install pytest-xdist:
-```bash
-pip install pytest-xdist
-```
+pytest-xdist is included in dev dependencies (installed via `uv sync`).
 
 Then run:
 ```bash
@@ -274,8 +262,7 @@ jobs:
       - uses: actions/setup-python@v4
         with:
           python-version: '3.14'
-      - run: pip install -r requirements.txt
-      - run: pip install -r requirements-dev.txt
+      - run: uv sync
       - run: pytest --cov=app.admin --cov-report=xml
       - uses: codecov/codecov-action@v3
 ```
@@ -296,10 +283,7 @@ pytest
 
 ### Async Tests Not Running
 
-Install pytest-asyncio:
-```bash
-pip install pytest-asyncio
-```
+pytest-asyncio is included in dev dependencies (installed via `uv sync`).
 
 The `pytest.ini` file configures `asyncio_mode = auto` to automatically handle async tests.
 

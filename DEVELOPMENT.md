@@ -4,31 +4,34 @@ Developer workflow for Very Open Router.
 
 ## Prerequisites
 
-- Python 3.9+ (3.12 recommended)
-- pip (or uv for faster installs)
+- [mise](https://mise.jdx.dev/) — manages Python and uv automatically via `.mise.toml`
+
+Or manually:
+
+- Python 3.11+ (3.12 recommended)
+- [uv](https://docs.astral.sh/uv/) — package manager (replaces pip/venv)
 
 ## Setup
 
 ```bash
 git clone https://github.com/macgngsta/very-open-router.git
 cd very-open-router
-make setup
+mise install          # installs Python 3.12 + uv (skip if already installed)
+make setup            # uv sync + create .env
 ```
 
-This runs `pip install -e ".[dev]"` and creates a `.env` file if one doesn't exist.
-
-If you prefer uv:
-
-```bash
-uv venv && source .venv/bin/activate
-uv pip install -e ".[dev]"
-```
+`make setup` runs `uv sync` (which installs all deps from `uv.lock` into a managed `.venv`) and creates a `.env` with auto-generated admin credentials.
 
 ## Running the Server
 
 ```bash
-make run            # dev mode with hot reload (port 5001)
-make run-prod       # production mode (2 workers)
+make dev              # dev mode with hot reload (port 5001)
+```
+
+For production:
+
+```bash
+uv run uvicorn app.main:app --host 0.0.0.0 --port 5001 --workers 2
 ```
 
 Admin console: **http://localhost:5001/admin**
@@ -38,10 +41,9 @@ Admin console: **http://localhost:5001/admin**
 All tests run offline using mocked HTTP responses — no API keys required.
 
 ```bash
-make test              # all tests (340+)
-make test-unit         # unit tests only
-make test-integration  # integration tests (full HTTP flow with mocked providers)
-make test-cov          # tests with coverage report
+make test             # all tests (490+), stop on first failure
+make test-parallel    # parallel execution with pytest-xdist (~2x faster)
+make test-cov         # tests with coverage report
 ```
 
 ### Smoke Testing a Live Router
@@ -50,24 +52,25 @@ After starting the server, run the smoke test to verify connectivity, provider h
 
 ```bash
 # Basic (connectivity + health only)
-make smoke
+bash scripts/smoke_test.sh
 
 # Full (requires API key and admin token)
-API_KEY=vor_xxx ADMIN_TOKEN=yyy make smoke
+API_KEY=vor_xxx ADMIN_TOKEN=yyy bash scripts/smoke_test.sh
 
 # Custom URL
-ROUTER_URL=http://myhost:9000 make smoke
+ROUTER_URL=http://myhost:9000 bash scripts/smoke_test.sh
 ```
 
 ### Test Structure
 
 ```
 tests/
-├── integration/                  # Full request lifecycle (HTTP → routing → adapter → response)
+├── integration/                  # Full request lifecycle (HTTP -> routing -> adapter -> response)
 │   ├── conftest.py              # Fixtures: seeded DB, mocked providers, test client
 │   ├── test_core_flows.py       # Passthrough, streaming, error handling, admin CRUD
-│   ├── test_failover_and_headers.py  # X-Router headers, failover behavior, streaming edge cases
-│   └── test_cache_integration.py     # Cache hit/miss/bypass at HTTP level
+│   ├── test_failover_and_headers.py  # X-Router headers, failover behavior
+│   ├── test_cache_integration.py     # Cache hit/miss/bypass at HTTP level
+│   └── test_key_pool_rotation.py     # API key pool integration
 ├── unit/                        # Isolated component tests
 │   ├── test_client_manager.py   # Provider HTTP client pool
 │   ├── test_constants.py        # Configuration constants
@@ -76,6 +79,8 @@ tests/
 ├── test_cache.py                # Cache unit tests (LRU, TTL, eviction, stats)
 ├── test_routing_*.py            # Routing mode tests (smart, failover, passthrough)
 ├── test_admin_*.py              # Admin API and web route tests
+├── test_key_pool.py             # API key pool tests
+├── test_shadow.py               # Shadow mode / A/B testing
 ├── test_streaming_v02.py        # Streaming routing tests
 └── e2e/                         # Live E2E tests (require running server + API keys)
 ```
@@ -107,12 +112,13 @@ class TestMyFeature:
 ## Code Quality
 
 ```bash
-make lint       # run ruff linter
-make format     # auto-format with ruff
-make check      # lint + format check (same as CI)
+make lint       # ruff linter (E, F, I, UP, B, SIM, RUF rules)
+make fmt        # auto-format with ruff
+make typecheck  # pyright type checking (0 errors)
+make check      # lint + typecheck + tests (full CI)
 ```
 
-CI runs `make check` and `make test` on every PR via GitHub Actions.
+CI runs `make check` equivalent on every PR via GitHub Actions.
 
 ## Adding a New Provider
 
@@ -162,7 +168,7 @@ See [docs/ADDING_PROVIDERS.md](docs/ADDING_PROVIDERS.md) for a detailed walkthro
 SQLite databases are created on first run in `data/`:
 
 - `router.sqlite` — config, providers, models, settings, audit log
-- `metrics.sqlite` — request logs, health checks
+- `metrics.sqlite` — request logs, health checks, shadow experiments
 
 ```bash
 make reset-db       # delete both databases (recreated on next run)
@@ -185,6 +191,7 @@ All configuration is in `.env`. Key variables:
 | `ROUTER_COOKIE_SECRET` | — | Session cookie signing secret |
 | `DATABASE_PATH` | `./data/router.sqlite` | Config database path |
 | `LOG_LEVEL` | `INFO` | Logging level |
+| `LOG_FORMAT` | `console` | `console` (coloured) or `json` (structured) |
 | `HEALTH_CHECK_INTERVAL` | `5.0` | Seconds between health probes |
 | `OPENAI_API_KEY` | — | OpenAI API key |
 | `ANTHROPIC_API_KEY` | — | Anthropic API key |
@@ -192,6 +199,8 @@ All configuration is in `.env`. Key variables:
 | `AWS_PROFILE` | — | AWS SSO profile for Bedrock |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
 | `OPENAI_ENABLED` | `true` | Enable/disable provider |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | — | Enable OpenTelemetry traces |
+| `PROMETHEUS_ENABLED` | `false` | Enable Prometheus `/metrics` |
 
 See `app/config.py` for the full list.
 
@@ -200,17 +209,18 @@ See `app/config.py` for the full list.
 ```
 make help             Show all commands
 make setup            Install deps + create .env
-make install          Install dependencies
-make lint             Run ruff linter
-make format           Auto-format code
-make check            Lint + format check (CI mode)
-make test             All tests (340+)
-make test-unit        Unit tests only
-make test-integration Integration tests
+make install          uv sync
+make dev              Dev server (hot reload)
+make test             All tests (490+)
+make test-parallel    Parallel tests (pytest-xdist)
 make test-cov         Tests with coverage
-make smoke            Smoke test (live router)
-make run              Dev server (hot reload)
-make run-prod         Production server
+make lint             Run ruff linter
+make fmt              Auto-format code
+make typecheck        Pyright type checking
+make check            Lint + typecheck + tests
+make sync             Regenerate lockfile + install
+make lock             Regenerate lockfile
+make docker           Build Docker image
 make clean            Remove caches
 make reset-db         Delete databases
 ```

@@ -42,7 +42,7 @@ Build an intelligent LLM routing gateway that automatically selects the optimal 
 ### Technology Stack
 - **Backend:** FastAPI (async Python)
 - **Database:** SQLite with WAL mode (aiosqlite)
-- **Frontend:** Jinja2 + HTMX + Pico.css
+- **Frontend:** Jinja2 + HTMX + DaisyUI v5 (Tailwind)
 - **Auth:** Token-based with signed cookies (itsdangerous)
 - **Configuration:** Database-driven with hot-reload
 
@@ -336,10 +336,10 @@ Default weights: cost=0.4, latency=0.3, error=0.2, health=0.1
 - **Implementation:** Auto-refresh tables, AJAX form submissions
 - **Trade-off:** Less interactive vs simpler codebase
 
-**6. Pico.css for Styling**
-- **Decision:** Minimal CSS framework, classless
-- **Rationale:** Fast, beautiful by default, small (10KB)
-- **Benefit:** Professional look with minimal custom CSS
+**6. DaisyUI v5 + Tailwind for Styling**
+- **Decision:** Component library on Tailwind CSS (via CDN)
+- **Rationale:** Rich component set (cards, tables, modals, toasts), theme support (light/dark)
+- **Benefit:** Professional, consistent UI with minimal custom CSS
 
 **7. SQLite for Admin Console Too**
 - **Decision:** Reuse same SQLite database for config
@@ -598,7 +598,7 @@ class ConfigManager:
 | **Database** | SQLite | PostgreSQL, Redis | Simplicity, single file, good for 1M+ req/day |
 | **Configuration** | Database-driven | File-based (YAML/JSON) | Runtime updates, transactional, auditable |
 | **Frontend** | HTMX + Jinja2 | React, Vue, Svelte | Simplicity, SSR, less JavaScript |
-| **CSS** | Pico.css | Tailwind, Bootstrap | Minimal, beautiful by default, classless |
+| **CSS** | DaisyUI v5 (Tailwind) | Bootstrap, Pico.css | Rich components, theme support, Tailwind utility classes |
 | **Auth** | Token + cookies | JWT, OAuth | Simple, stateless, good for single admin |
 | **Observability** | Built-in dashboard | Grafana, Prometheus | Integrated, no external deps |
 | **Classifier** | Ollama local | OpenAI API, Claude API | Free, fast, no API costs |

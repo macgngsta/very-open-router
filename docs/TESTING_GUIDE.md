@@ -7,7 +7,7 @@ This guide will walk you through testing every aspect of the v0.1 implementation
 ## Prerequisites
 
 Before testing, ensure you have:
-- Python 3.9+
+- Python 3.11+
 - SQLite3
 - At least one provider API key (OpenAI, Anthropic, or Ollama)
 
@@ -53,12 +53,12 @@ ROUTER_COOKIE_SECRET=your-generated-secret
 
 **Using uv (faster, recommended):**
 ```bash
-uv pip install -r requirements.txt
+uv sync
 ```
 
 **Using pip (traditional):**
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
 **Expected output:**
@@ -137,7 +137,7 @@ INFO:     Static files mounted at /admin/static
 ```
 
 **If you see errors:**
-- Missing dependencies → Run `uv pip install -r requirements.txt` (or `pip install -r requirements.txt`)
+- Missing dependencies → Run `uv sync`
 - Database errors → Check `DATABASE_PATH` directory exists
 - Config errors → Verify `.env` file is correct
 
@@ -191,7 +191,7 @@ Open browser: **http://localhost:8080/admin**
 **Expected behavior:**
 - Redirects to `/admin/login`
 - Shows login form
-- Styled with Pico.css
+- Styled with DaisyUI v5
 
 ### 4.2 Test Invalid Login
 

@@ -23,24 +23,20 @@ This guide covers production deployment, configuration, monitoring, and maintena
 Create a `Dockerfile`:
 
 ```dockerfile
-FROM python:3.11-slim
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 WORKDIR /app
 
-# Install dependencies
-COPY requirements.txt .
-# Install uv for faster package installation (optional, or use pip)
-RUN pip install uv && uv pip install --no-cache-dir -r requirements.txt
-# Alternative: RUN pip install --no-cache-dir -r requirements.txt
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-editable
 
-# Copy application code
-COPY . .
+COPY app/ ./app/
 
-# Create data directory
 RUN mkdir -p /data
 
-# Expose port
-EXPOSE 8080
+EXPOSE 5001
 
 # Run application
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
@@ -82,7 +78,7 @@ docker-compose logs -f
 ### Option 2: Bare Metal Deployment
 
 #### Prerequisites
-- Python 3.9+
+- Python 3.11+
 - SQLite3
 - systemd (for service management)
 
@@ -93,21 +89,15 @@ docker-compose logs -f
 git clone <repository-url>
 cd very-open-router
 
-# Create virtual environment (using uv - faster)
-curl -LsSf https://astral.sh/uv/install.sh | sh
-uv venv
-source .venv/bin/activate
+# Install mise (manages Python + uv)
+curl https://mise.run | sh
 
-# Install dependencies
-uv pip install -r requirements.txt
-# Or: pip install -r requirements.txt  # Traditional method
-
-# Create data directory
-mkdir -p data
+# Install tools and dependencies
+mise install
+make setup
 
 # Configure environment
-cp .env.example .env
-nano .env  # Configure your settings
+nano .env  # Add your provider API keys
 ```
 
 #### Create systemd service
@@ -760,27 +750,14 @@ Create `/etc/logrotate.d/very-open-router`:
 #### Security Updates
 
 ```bash
-# Update Python packages (using uv)
-uv pip install --upgrade <package>
-# Or: pip install --upgrade <package>
+# Update a dependency
+uv add <package>@latest
 
-# List outdated packages
-uv pip list --outdated
-# Or: pip list --outdated
+# Update all and regenerate lockfile
+uv lock --upgrade && uv sync
 
 # Test after updates
-./run_tests.sh
-```
-
-#### Check for vulnerabilities
-
-```bash
-# Install safety
-uv pip install safety
-# Or: pip install safety
-
-# Scan for known vulnerabilities
-safety check
+make test
 ```
 
 ---
