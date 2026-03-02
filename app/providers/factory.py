@@ -90,30 +90,21 @@ async def create_adapter(
 def _build_adapter_kwargs(provider_type: str, provider_config: Dict[str, Any]) -> Dict[str, Any]:
     """Build adapter constructor kwargs from config schema.
 
-    For each field in the provider's config schema:
-    1. Look for value in provider_config
-    2. Fall back to environment variable if specified
-    3. Fall back to settings attribute if it exists
-    4. Fall back to schema default
-    5. Raise error if required field is missing
+    Resolution order for each field (first non-None wins):
+    1. Direct value in provider_config (e.g., config["api_key"])
+    2. Env var reference in provider_config (e.g., config["api_key_env"] = "GEMINI_API_KEY")
+    3. Schema-defined env var (e.g., field.env_var_name = "OPENAI_API_KEY")
+    4. Settings attribute matching field name
+    5. Schema default value
+    6. Raise error if required and still missing
 
-    Args:
-        provider_type: The provider type identifier
-        provider_config: Provider configuration dictionary
-
-    Returns:
-        Dictionary of constructor kwargs
-
-    Raises:
-        ValueError: If required field is missing
+    For env var resolution, both os.environ and the pydantic Settings object
+    are checked (Settings loads from .env files which os.getenv does not see).
     """
     schema = get_provider_schema(provider_type)
     if schema is None:
-        # Provider doesn't have a schema - pass through config as-is
-        # This maintains backward compatibility with providers that haven't
-        # been migrated to the schema system yet
         kwargs = provider_config.copy()
-        kwargs.pop("provider_type", None)  # Remove provider_type from kwargs
+        kwargs.pop("provider_type", None)
         return kwargs
 
     kwargs = {}
@@ -121,27 +112,35 @@ def _build_adapter_kwargs(provider_type: str, provider_config: Dict[str, Any]) -
     for field in schema.config_fields:
         value = None
 
-        # 1. Check provider_config
+        # 1. Check provider_config directly
         if field.name in provider_config:
-            value = provider_config[field.name]
+            config_value = provider_config[field.name]
+            if config_value is not None:
+                value = config_value
 
-        # 2. Check environment variable
-        elif field.env_var_name:
-            env_value = os.getenv(field.env_var_name)
-            if env_value is not None:
-                # Convert type based on field.type
-                value = _convert_env_value(env_value, field.type)
+        # 2. Check env var reference stored in provider config (e.g., api_key_env)
+        if value is None:
+            env_ref_key = f"{field.name}_env"
+            env_var_from_config = provider_config.get(env_ref_key)
+            if env_var_from_config:
+                value = _resolve_env_value(env_var_from_config, field.type)
 
-        # 3. Check settings attribute
-        elif hasattr(settings, field.name):
-            value = getattr(settings, field.name)
+        # 3. Check schema's default env var name
+        if value is None and field.env_var_name:
+            value = _resolve_env_value(field.env_var_name, field.type)
 
-        # 4. Use schema default
-        elif field.default is not None:
+        # 4. Check settings attribute
+        if value is None and hasattr(settings, field.name):
+            settings_value = getattr(settings, field.name)
+            if settings_value is not None:
+                value = settings_value
+
+        # 5. Use schema default
+        if value is None and field.default is not None:
             value = field.default
 
-        # 5. Check if required
-        elif field.required:
+        # 6. Check if required
+        if value is None and field.required:
             raise ValueError(
                 f"Required field '{field.name}' is missing for provider '{provider_type}'. "
                 f"Provide it in config or set {field.env_var_name or field.name.upper()} environment variable."
@@ -151,6 +150,27 @@ def _build_adapter_kwargs(provider_type: str, provider_config: Dict[str, Any]) -
             kwargs[field.name] = value
 
     return kwargs
+
+
+def _resolve_env_value(env_var_name: str, field_type: str) -> Any:
+    """Resolve a value from an environment variable name.
+
+    Checks os.environ first, then falls back to the pydantic Settings object
+    (which loads from .env files that os.getenv cannot see).
+    """
+    # Try os.environ
+    env_value = os.getenv(env_var_name)
+    if env_value is not None:
+        return _convert_env_value(env_value, field_type)
+
+    # Fall back to Settings (pydantic-settings loads .env files)
+    settings_attr = env_var_name.lower()
+    if hasattr(settings, settings_attr):
+        settings_value = getattr(settings, settings_attr)
+        if settings_value is not None:
+            return settings_value
+
+    return None
 
 
 def _convert_env_value(value: str, field_type: str) -> Any:

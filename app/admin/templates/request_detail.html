@@ -2,99 +2,118 @@
 <div class="space-y-4">
     <div>
         <h4 class="font-semibold mb-2">Request Information</h4>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="opacity-60">Request ID</span>
-            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.request_id }}</code></span>
-
-            <span class="opacity-60">Started At</span>
-            <span>{{ request.started_at | format_timestamp }}</span>
-
-            <span class="opacity-60">Ended At</span>
-            <span>{{ request.ended_at | format_timestamp if request.ended_at else 'N/A' }}</span>
-
-            <span class="opacity-60">Status</span>
-            <span>
-                {% if request.status == 'success' %}
-                <span class="badge badge-success badge-sm">{{ request.status }}</span>
-                {% else %}
-                <span class="badge badge-error badge-sm">{{ request.status }}</span>
-                {% endif %}
-            </span>
-
-            <span class="opacity-60">Tier</span>
-            <span>
-                {% if request.tier %}
-                {% if request.tier == 'low' %}
-                <span class="badge badge-info badge-sm">{{ request.tier }}</span>
-                {% elif request.tier == 'mid' %}
-                <span class="badge badge-warning badge-sm">{{ request.tier }}</span>
-                {% elif request.tier == 'high' %}
-                <span class="badge badge-error badge-sm">{{ request.tier }}</span>
-                {% endif %}
-                {% else %}
-                N/A
-                {% endif %}
-            </span>
-
-            <span class="opacity-60">Latency</span>
-            <span>
-                {% if request.ended_at and request.started_at %}
-                {{ request.ended_at - request.started_at }}ms
-                {% else %}
-                N/A
-                {% endif %}
-            </span>
-        </div>
+        <ul class="list bg-base-200 rounded-box">
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Request ID</span>
+                <kbd class="kbd kbd-sm">{{ request.request_id }}</kbd>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Started At</span>
+                <span class="text-sm">{{ request.started_at | format_timestamp }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Ended At</span>
+                <span class="text-sm">{{ request.ended_at | format_timestamp if request.ended_at else 'N/A' }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Status</span>
+                <span>
+                    {% if request.status == 'success' %}
+                    <span class="badge badge-success badge-sm">{{ request.status }}</span>
+                    {% else %}
+                    <span class="badge badge-error badge-sm">{{ request.status }}</span>
+                    {% endif %}
+                </span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Tier</span>
+                <span>
+                    {% if request.tier %}
+                    {% if request.tier == 'low' %}
+                    <span class="badge badge-info badge-sm">{{ request.tier }}</span>
+                    {% elif request.tier == 'mid' %}
+                    <span class="badge badge-warning badge-sm">{{ request.tier }}</span>
+                    {% elif request.tier == 'high' %}
+                    <span class="badge badge-error badge-sm">{{ request.tier }}</span>
+                    {% endif %}
+                    {% else %}
+                    N/A
+                    {% endif %}
+                </span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Latency</span>
+                <span class="text-sm">
+                    {% if request.ended_at and request.started_at %}
+                    {{ request.ended_at - request.started_at }}ms
+                    {% else %}
+                    N/A
+                    {% endif %}
+                </span>
+            </li>
+        </ul>
     </div>
 
     <div class="divider my-1"></div>
 
     <div>
         <h4 class="font-semibold mb-2">Routing Information</h4>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="opacity-60">Requested Model</span>
-            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.requested_model or 'N/A' }}</code></span>
-
-            <span class="opacity-60">Routed Provider</span>
-            <span>{{ request.routed_provider_id or 'N/A' }}</span>
-
-            <span class="opacity-60">Routed Model</span>
-            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.routed_model_id or 'N/A' }}</code></span>
-
-            <span class="opacity-60">Fallback Count</span>
-            <span>{{ request.fallback_count or 0 }}</span>
-
-            <span class="opacity-60">Classifier Score</span>
-            <span>{{ request.classifier_score or 'N/A' }}</span>
-        </div>
+        <ul class="list bg-base-200 rounded-box">
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Requested Model</span>
+                <kbd class="kbd kbd-sm">{{ request.requested_model or 'N/A' }}</kbd>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Routed Provider</span>
+                <span class="text-sm">{{ request.routed_provider_id or 'N/A' }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Routed Model</span>
+                <kbd class="kbd kbd-sm">{{ request.routed_model_id or 'N/A' }}</kbd>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Fallback Count</span>
+                <span class="text-sm">{{ request.fallback_count or 0 }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Classifier Score</span>
+                <span class="text-sm">{{ request.classifier_score or 'N/A' }}</span>
+            </li>
+        </ul>
     </div>
 
     <div class="divider my-1"></div>
 
     <div>
         <h4 class="font-semibold mb-2">Token Usage</h4>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="opacity-60">Prompt Tokens (estimated)</span>
-            <span>{{ request.prompt_tokens_est or 0 }}</span>
-
-            <span class="opacity-60">Completion Tokens (estimated)</span>
-            <span>{{ request.completion_tokens_est or 0 }}</span>
-
-            <span class="opacity-60">Provider Prompt Tokens</span>
-            <span>{{ request.provider_prompt_tokens or 'N/A' }}</span>
-
-            <span class="opacity-60">Provider Completion Tokens</span>
-            <span>{{ request.provider_completion_tokens or 'N/A' }}</span>
-
-            <span class="opacity-60">Total</span>
-            <span class="font-medium">
-                {% if request.provider_prompt_tokens and request.provider_completion_tokens %}
-                {{ request.provider_prompt_tokens + request.provider_completion_tokens }}
-                {% else %}
-                {{ (request.prompt_tokens_est or 0) + (request.completion_tokens_est or 0) }}
-                {% endif %}
-            </span>
-        </div>
+        <ul class="list bg-base-200 rounded-box">
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Prompt Tokens (estimated)</span>
+                <span class="text-sm">{{ request.prompt_tokens_est or 0 }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Completion Tokens (estimated)</span>
+                <span class="text-sm">{{ request.completion_tokens_est or 0 }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Provider Prompt Tokens</span>
+                <span class="text-sm">{{ request.provider_prompt_tokens or 'N/A' }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Provider Completion Tokens</span>
+                <span class="text-sm">{{ request.provider_completion_tokens or 'N/A' }}</span>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm font-medium">Total</span>
+                <span class="text-sm font-medium">
+                    {% if request.provider_prompt_tokens and request.provider_completion_tokens %}
+                    {{ request.provider_prompt_tokens + request.provider_completion_tokens }}
+                    {% else %}
+                    {{ (request.prompt_tokens_est or 0) + (request.completion_tokens_est or 0) }}
+                    {% endif %}
+                </span>
+            </li>
+        </ul>
     </div>
 
     {% if request.error_type or request.error_message %}
@@ -102,13 +121,16 @@
 
     <div>
         <h4 class="font-semibold mb-2 text-error">Error Details</h4>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-            <span class="opacity-60">Error Type</span>
-            <span><code class="text-xs bg-base-200 px-1 rounded">{{ request.error_type or 'unknown' }}</code></span>
-
-            <span class="opacity-60">Error Message</span>
-            <span class="break-words">{{ request.error_message or 'No details available' }}</span>
-        </div>
+        <ul class="list bg-base-200 rounded-box">
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Error Type</span>
+                <kbd class="kbd kbd-sm">{{ request.error_type or 'unknown' }}</kbd>
+            </li>
+            <li class="list-row">
+                <span class="opacity-60 text-sm">Error Message</span>
+                <span class="text-sm break-words">{{ request.error_message or 'No details available' }}</span>
+            </li>
+        </ul>
     </div>
     {% endif %}
 
@@ -118,7 +140,9 @@
         <input type="checkbox" />
         <div class="collapse-title font-medium text-sm">Request Body</div>
         <div class="collapse-content">
-            <pre class="text-xs overflow-auto max-h-64"><code>{{ request.request_body | tojson(indent=2) }}</code></pre>
+            <div class="mockup-code">
+                <pre><code>{{ request.request_body | tojson(indent=2) }}</code></pre>
+            </div>
         </div>
     </div>
     {% endif %}
@@ -128,7 +152,9 @@
         <input type="checkbox" />
         <div class="collapse-title font-medium text-sm">Response Body</div>
         <div class="collapse-content">
-            <pre class="text-xs overflow-auto max-h-64"><code>{{ request.response_body | tojson(indent=2) }}</code></pre>
+            <div class="mockup-code">
+                <pre><code>{{ request.response_body | tojson(indent=2) }}</code></pre>
+            </div>
         </div>
     </div>
     {% endif %}

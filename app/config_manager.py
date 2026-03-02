@@ -29,6 +29,7 @@ class ProviderConfig(BaseModel):
     provider_type: str
     display_name: str
     base_url: Optional[str] = None
+    api_key: Optional[str] = None
     api_key_env: Optional[str] = None
     region: Optional[str] = None
     enabled: bool = True
@@ -265,7 +266,8 @@ class ConfigManager:
         providers = {}
 
         async with db.execute("""
-            SELECT provider_id, provider_type, display_name, base_url, api_key_env,
+            SELECT provider_id, provider_type, display_name, base_url,
+                   api_key, api_key_env,
                    region, enabled, priority, max_retries, timeout_seconds,
                    rate_limit_rpm, rate_limit_tpm, metadata, created_at, updated_at
             FROM providers
@@ -273,10 +275,8 @@ class ConfigManager:
             rows = await cursor.fetchall()
 
             for row in rows:
-                # Update last update time for change detection
                 self._last_providers_update = max(self._last_providers_update, row["updated_at"])
 
-                # Parse metadata if present
                 metadata = None
                 if row["metadata"]:
                     try:
@@ -291,6 +291,7 @@ class ConfigManager:
                     provider_type=row["provider_type"],
                     display_name=row["display_name"],
                     base_url=row["base_url"],
+                    api_key=row["api_key"],
                     api_key_env=row["api_key_env"],
                     region=row["region"],
                     enabled=bool(row["enabled"]),

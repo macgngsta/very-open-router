@@ -9,6 +9,20 @@ import httpx
 logger = logging.getLogger(__name__)
 
 
+OPENAI_COMPATIBLE_TYPES = {
+    "openai",
+    "internal",
+    "groq",
+    "together",
+    "fireworks",
+    "mistral",
+    "deepseek",
+    "xai",
+    "openrouter",
+    "azure_openai",
+}
+
+
 async def discover_provider_models(provider: dict) -> List[Dict[str, Any]]:
     """
     Discover available models from a provider.
@@ -16,7 +30,7 @@ async def discover_provider_models(provider: dict) -> List[Dict[str, Any]]:
     """
     provider_type = provider["provider_type"]
 
-    if provider_type == "openai":
+    if provider_type in OPENAI_COMPATIBLE_TYPES:
         return await discover_openai_models(provider)
     elif provider_type == "anthropic":
         return await discover_anthropic_models(provider)
@@ -24,20 +38,27 @@ async def discover_provider_models(provider: dict) -> List[Dict[str, Any]]:
         return await discover_ollama_models(provider)
     elif provider_type == "bedrock":
         return await discover_bedrock_models(provider)
-    elif provider_type == "internal":
-        return await discover_openai_models(provider)  # Same as OpenAI
     else:
         raise ValueError(f"Unknown provider type: {provider_type}")
 
 
-async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
-    """Discover OpenAI models."""
-    base_url = provider.get("base_url", "https://api.openai.com/v1")
-    api_key_env = provider.get("api_key_env", "OPENAI_API_KEY")
+async def _resolve_api_key(provider: dict, default_env: str) -> str:
+    """Resolve API key from provider config, falling back to env var."""
+    api_key = provider.get("api_key")
+    if api_key:
+        return api_key
+    api_key_env = provider.get("api_key_env", default_env)
     api_key = os.getenv(api_key_env)
-
     if not api_key:
-        raise ValueError(f"Missing API key: {api_key_env}")
+        raise ValueError(f"Missing API key — set it in provider config or {api_key_env} env var")
+    return api_key
+
+
+async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
+    """Discover models from an OpenAI-compatible provider."""
+    base_url = provider.get("base_url", "https://api.openai.com/v1")
+    default_env = f"{provider.get('provider_type', 'openai').upper()}_API_KEY"
+    api_key = await _resolve_api_key(provider, default_env)
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
@@ -61,11 +82,7 @@ async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
 async def discover_anthropic_models(provider: dict) -> List[Dict[str, Any]]:
     """Discover Anthropic models."""
     base_url = provider.get("base_url", "https://api.anthropic.com")
-    api_key_env = provider.get("api_key_env", "ANTHROPIC_API_KEY")
-    api_key = os.getenv(api_key_env)
-
-    if not api_key:
-        raise ValueError(f"Missing API key: {api_key_env}")
+    api_key = await _resolve_api_key(provider, "ANTHROPIC_API_KEY")
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(

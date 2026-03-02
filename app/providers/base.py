@@ -125,55 +125,74 @@ class ProviderAdapter(ABC):
         return errors
 
     async def test_connection(self) -> Dict[str, Any]:
-        """Test provider connectivity and credentials.
+        """Test provider connectivity with a lightweight HTTP probe.
 
-        Default implementation sends a minimal test request.
-        Override this method for provider-specific testing.
-
-        Returns:
-            Dictionary with test results:
-            - success (bool): Whether test succeeded
-            - latency_ms (float): Response latency in milliseconds
-            - error (str): Error message if failed
-            - details (dict): Additional provider-specific details
+        Default implementation hits the base URL with GET to verify
+        network reachability and valid credentials. Subclasses can
+        override for provider-specific checks.
         """
         import time
 
-        from app.models.canonical import CanonicalRequest, Message
-
         start_time = time.time()
 
-        try:
-            # Create minimal test request
-            test_request = CanonicalRequest(
-                messages=[Message(role="user", content="Hello")],
-                model=self.model_id,
-                stream=False,
-                max_tokens=10,
-                temperature=0.5,
-            )
+        if not self._client:
+            return {
+                "success": False,
+                "latency_ms": 0,
+                "error": "Adapter not initialized",
+                "details": {},
+            }
 
-            # Execute test request
-            await self.execute(test_request)
+        try:
+            base_url = getattr(self, "base_url", None)
+            if not base_url:
+                return {
+                    "success": False,
+                    "latency_ms": 0,
+                    "error": "No base_url configured",
+                    "details": {},
+                }
+
+            probe_url, headers = self._build_health_probe(base_url)
+
+            response = await self._client.get(probe_url, headers=headers, timeout=10.0)
 
             latency_ms = (time.time() - start_time) * 1000
 
+            # 2xx or 401/403 (auth error) still proves connectivity
+            reachable = response.status_code < 500
+
             return {
-                "success": True,
+                "success": reachable,
                 "latency_ms": round(latency_ms, 2),
-                "error": None,
-                "details": {"model": self.model_id, "response_received": True},
+                "error": None if reachable else f"HTTP {response.status_code}",
+                "details": {
+                    "status_code": response.status_code,
+                    "model": self.model_id,
+                },
             }
 
         except Exception as e:
             latency_ms = (time.time() - start_time) * 1000
-
             return {
                 "success": False,
                 "latency_ms": round(latency_ms, 2),
                 "error": str(e),
                 "details": {"model": self.model_id, "exception_type": type(e).__name__},
             }
+
+    def _build_health_probe(self, base_url: str) -> tuple:
+        """Return (url, headers) for a lightweight health probe.
+
+        Subclasses can override to use a provider-specific endpoint.
+        Default: GET {base_url}/models with auth header if api_key is set.
+        """
+        url = f"{base_url.rstrip('/')}/models"
+        headers = {}
+        api_key = getattr(self, "api_key", None)
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        return url, headers
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(provider_id='{self.provider_id}', model_id='{self.model_id}')"

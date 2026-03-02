@@ -3,7 +3,15 @@
 {% block title %}{% if provider %}Edit Provider{% else %}Add Provider{% endif %}{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">{% if provider %}Edit Provider: {{ provider.get('provider_id', '') }}{% else %}Add New Provider{% endif %}</h1>
+<div class="flex items-center gap-2 mb-6">
+    <a href="/admin/providers" class="btn btn-ghost btn-sm">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
+        Back
+    </a>
+    <h1 class="text-2xl font-bold">{% if provider %}Edit Provider: {{ provider.get('provider_id', '') }}{% else %}Add New Provider{% endif %}</h1>
+</div>
 
 <div class="card bg-base-100 shadow">
     <div class="card-body">

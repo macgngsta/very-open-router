@@ -3,11 +3,12 @@
 import json
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.api.auth import verify_api_key
+from app.api import routing_headers
+from app.api.auth import get_tenant as _get_tenant
 from app.models.anthropic import (
     ContentBlock,
     CountTokensRequest,
@@ -30,13 +31,7 @@ security = HTTPBearer()
 
 
 async def get_tenant(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """Validate API key and return tenant info."""
-    tenant = await verify_api_key(credentials.credentials)
-    if not tenant:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-    if "error" in tenant:
-        raise HTTPException(status_code=403, detail=tenant["error"])
-    return tenant
+    return await _get_tenant(credentials)
 
 
 def anthropic_to_canonical(anthropic_req: MessageRequest) -> CanonicalRequest:
@@ -112,11 +107,13 @@ async def create_message(
 
         # Handle streaming
         if canonical_req.stream:
+            metadata, chunk_stream = await execute_stream_with_v02_routing(
+                canonical_req, config_manager=services.config
+            )
 
             async def stream_generator():
                 """Generate SSE stream in Anthropic format."""
                 try:
-                    # Send message_start event
                     message_start = {
                         "type": "message_start",
                         "message": {
@@ -132,7 +129,6 @@ async def create_message(
                     }
                     yield f"event: message_start\ndata: {json.dumps(message_start)}\n\n"
 
-                    # Send content_block_start
                     content_start = {
                         "type": "content_block_start",
                         "index": 0,
@@ -140,10 +136,7 @@ async def create_message(
                     }
                     yield f"event: content_block_start\ndata: {json.dumps(content_start)}\n\n"
 
-                    # Stream content deltas
-                    async for chunk in execute_stream_with_v02_routing(
-                        canonical_req, config_manager=services.config
-                    ):
+                    async for chunk in chunk_stream:
                         if chunk.delta:
                             delta_event = {
                                 "type": "content_block_delta",
@@ -153,11 +146,9 @@ async def create_message(
                             yield f"event: content_block_delta\ndata: {json.dumps(delta_event)}\n\n"
 
                         if chunk.finish_reason or chunk.usage:
-                            # Send content_block_stop
                             block_stop = {"type": "content_block_stop", "index": 0}
                             yield f"event: content_block_stop\ndata: {json.dumps(block_stop)}\n\n"
 
-                            # Send message_delta
                             message_delta = {
                                 "type": "message_delta",
                                 "delta": {"stop_reason": chunk.finish_reason or "end_turn"},
@@ -169,7 +160,6 @@ async def create_message(
                             }
                             yield f"event: message_delta\ndata: {json.dumps(message_delta)}\n\n"
 
-                    # Send message_stop
                     message_stop = {"type": "message_stop"}
                     yield f"event: message_stop\ndata: {json.dumps(message_stop)}\n\n"
 
@@ -181,18 +171,22 @@ async def create_message(
                     }
                     yield f"event: error\ndata: {json.dumps(error_event)}\n\n"
 
+            stream_headers = {
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                **routing_headers(metadata),
+            }
             return StreamingResponse(
                 stream_generator(),
                 media_type="text/event-stream",
-                headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+                headers=stream_headers,
             )
 
         # Non-streaming request
         else:
-            # v0.2: Use new routing modes (passthrough/failover/smart)
             response = await execute_with_v02_routing(canonical_req, config_manager=services.config)
+            headers = routing_headers(response.routing_metadata)
 
-            # Check for errors
             if response.error:
                 return JSONResponse(
                     status_code=500,
@@ -200,9 +194,9 @@ async def create_message(
                         "type": "error",
                         "error": {"type": "api_error", "message": response.error},
                     },
+                    headers=headers,
                 )
 
-            # Convert to Anthropic format
             anthropic_response = MessageResponse(
                 id=response.request_id,
                 role="assistant",
@@ -215,7 +209,10 @@ async def create_message(
                 ),
             )
 
-            return anthropic_response
+            return JSONResponse(
+                content=anthropic_response.model_dump(exclude_none=True),
+                headers=headers,
+            )
 
     except Exception as e:
         logger.error(f"Message creation error: {e}", exc_info=True)

@@ -23,7 +23,7 @@
                 </thead>
                 <tbody>
                     {% for model in logical_models %}
-                    <tr class="hover:bg-base-300">
+                    <tr class="hover">
                         <td class="font-semibold">{{ model.name }}</td>
                         <td>
                             {% if model.tier == 'low' %}
@@ -97,10 +97,10 @@
                 </thead>
                 <tbody id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load, every 30s" hx-swap="innerHTML">
                     {% for candidate in candidates %}
-                    <tr class="hover:bg-base-300">
+                    <tr class="hover">
                         <td>{{ candidate.logical_model }}</td>
                         <td>{{ candidate.provider_id }}</td>
-                        <td><code class="text-xs bg-base-200 px-1 rounded">{{ candidate.provider_model_id }}</code></td>
+                        <td><kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd></td>
                         <td>
                             {% if candidate.tier == 'low' %}
                             <span class="badge badge-info badge-sm">{{ candidate.tier }}</span>
@@ -150,11 +150,13 @@
             </div>
             <div>
                 <h4 class="font-semibold">Example</h4>
-                <pre class="bg-base-200 p-3 rounded-lg text-xs"><code>Request: model="gpt-4", complexity="high"
+                <div class="mockup-code text-xs">
+                    <pre><code>Request: model="gpt-4", complexity="high"
 Candidates:
   - openai-prod: gpt-4 (high tier)
   - openai-backup: gpt-4 (high tier)
 Selected: openai-prod (lower cost, better health)</code></pre>
+                </div>
             </div>
         </div>
     </div>

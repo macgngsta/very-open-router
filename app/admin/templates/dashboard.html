@@ -7,22 +7,26 @@
 
 <!-- Time Window Selector -->
 <div class="flex items-center gap-3 mb-6">
-    <label for="window" class="text-sm font-medium">Time Window:</label>
-    <select id="window" name="window" class="select select-sm"
-            hx-get="/admin/dashboard" hx-trigger="change" hx-target="#dashboard-content" hx-swap="innerHTML">
-        <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
-        <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
-        <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
-        <option value="604800000" {% if window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
-    </select>
+    <fieldset class="fieldset">
+        <div class="flex items-center gap-2">
+            <label for="window" class="label py-0">Time Window:</label>
+            <select id="window" name="window" class="select select-sm"
+                    hx-get="/admin" hx-trigger="change" hx-target="#dashboard-content" hx-swap="innerHTML">
+                <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
+                <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
+                <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
+                <option value="604800000" {% if window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
+            </select>
+        </div>
+    </fieldset>
 </div>
 
-<div id="dashboard-content" hx-get="/admin/dashboard?window={{ window_ms }}" hx-trigger="every 10s" hx-swap="innerHTML">
+<div id="dashboard-content" hx-get="/admin?window={{ window_ms }}" hx-trigger="every 10s" hx-swap="innerHTML">
     {% include "dashboard_content.html" %}
 </div>
 
 <div class="toast toast-end">
-    <div class="alert alert-info htmx-indicator">
+    <div role="alert" class="alert alert-info alert-soft htmx-indicator">
         <span class="loading loading-spinner loading-xs"></span>
         <span class="text-sm">Refreshing...</span>
     </div>

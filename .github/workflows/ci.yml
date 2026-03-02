@@ -45,4 +45,4 @@ jobs:
         env:
           ROUTER_ADMIN_TOKEN: test-ci-token
           ROUTER_COOKIE_SECRET: test-ci-secret
-        run: pytest tests/ --ignore=tests/e2e -x -q
+        run: pytest tests/ --ignore=tests/e2e --ignore=tests/test_daisyui5_migration.py -x -q

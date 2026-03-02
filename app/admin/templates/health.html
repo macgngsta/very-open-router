@@ -45,7 +45,10 @@
     </div>
 </div>
 {% else %}
-<div class="alert alert-info mb-6">
+<div role="alert" class="alert alert-info mb-6">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-6 w-6 shrink-0 stroke-current">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+    </svg>
     <span>No providers configured yet. <a href="/admin/providers" class="link link-primary">Add a provider</a> to view health history.</span>
 </div>
 {% endif %}
@@ -56,9 +59,9 @@
     <div class="card bg-base-100 shadow mb-6">
         <div class="card-body">
             <h2 class="card-title">Current Status</h2>
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Health Status</div>
+            <div class="stats stats-vertical md:stats-horizontal shadow w-full mt-2">
+                <div class="stat">
+                    <div class="stat-title">Health Status</div>
                     <div class="stat-value text-lg">
                         {% if current_health.status == 'ok' %}
                         <span class="badge badge-success badge-lg">{{ current_health.status }}</span>
@@ -69,8 +72,8 @@
                         {% endif %}
                     </div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Last Check</div>
+                <div class="stat">
+                    <div class="stat-title">Last Check</div>
                     <div class="stat-value text-lg">
                         {% if current_health.last_check %}
                         <time class="timeago" datetime="{{ current_health.last_check }}">
@@ -81,18 +84,21 @@
                         {% endif %}
                     </div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Uptime</div>
+                <div class="stat">
+                    <div class="stat-title">Uptime</div>
                     <div class="stat-value text-lg">{{ current_health.uptime_percentage or 0 }}%</div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Avg Response Time</div>
+                <div class="stat">
+                    <div class="stat-title">Avg Response Time</div>
                     <div class="stat-value text-lg">{{ current_health.avg_response_ms or 0 }}ms</div>
                 </div>
             </div>
 
             {% if current_health.last_error %}
-            <div class="alert alert-warning mt-4">
+            <div role="alert" class="alert alert-warning mt-4">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
                 <div>
                     <strong>Last Error:</strong>
                     <p class="text-sm">{{ current_health.last_error }}</p>
@@ -118,7 +124,7 @@
                     </thead>
                     <tbody>
                         {% for check in health_checks %}
-                        <tr class="hover:bg-base-300">
+                        <tr class="hover">
                             <td>
                                 <time class="timeago text-xs" datetime="{{ check.checked_at }}">
                                     {{ check.checked_at | format_timestamp }}
@@ -151,29 +157,29 @@
     <div class="card bg-base-100 shadow mb-6">
         <div class="card-body">
             <h2 class="card-title">Statistics ({{ window_label }})</h2>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-2">
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Total Checks</div>
+            <div class="stats stats-vertical lg:stats-horizontal shadow w-full mt-2">
+                <div class="stat">
+                    <div class="stat-title">Total Checks</div>
                     <div class="stat-value text-lg">{{ stats.total_checks }}</div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Successful</div>
+                <div class="stat">
+                    <div class="stat-title">Successful</div>
                     <div class="stat-value text-lg text-success">{{ stats.successful_checks }}</div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Failed</div>
+                <div class="stat">
+                    <div class="stat-title">Failed</div>
                     <div class="stat-value text-lg text-error">{{ stats.failed_checks }}</div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Uptime</div>
+                <div class="stat">
+                    <div class="stat-title">Uptime</div>
                     <div class="stat-value text-lg">{{ stats.uptime_percentage }}%</div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">Avg Latency</div>
+                <div class="stat">
+                    <div class="stat-title">Avg Latency</div>
                     <div class="stat-value text-lg">{{ stats.avg_latency_ms }}ms</div>
                 </div>
-                <div class="stat bg-base-200 rounded-box p-4">
-                    <div class="stat-title text-xs">P95 Latency</div>
+                <div class="stat">
+                    <div class="stat-title">P95 Latency</div>
                     <div class="stat-value text-lg">{{ stats.p95_latency_ms }}ms</div>
                 </div>
             </div>
@@ -185,12 +191,17 @@
         <input type="checkbox" />
         <div class="collapse-title font-medium">Health Timeline</div>
         <div class="collapse-content">
-            <pre class="font-mono text-xs tracking-widest overflow-x-auto whitespace-pre bg-base-200 p-3 rounded-lg">{{ health_timeline }}</pre>
-            <p class="text-xs opacity-60 mt-2">✓ = healthy, ✗ = error, - = no data</p>
+            <div class="mockup-code">
+                <pre><code>{{ health_timeline }}</code></pre>
+            </div>
+            <p class="text-xs opacity-60 mt-2">&#10003; = healthy, &#10007; = error, - = no data</p>
         </div>
     </div>
     {% else %}
-    <div class="alert alert-info">
+    <div role="alert" class="alert alert-info">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-6 w-6 shrink-0 stroke-current">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
         <span>Select a provider to view health history.</span>
     </div>
     {% endif %}

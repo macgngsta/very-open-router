@@ -74,6 +74,7 @@ class ProviderCreate(BaseModel):
     provider_type: str
     display_name: str
     base_url: Optional[str] = None
+    api_key: Optional[str] = None
     api_key_env: Optional[str] = None
     region: Optional[str] = None
     enabled: bool = True
@@ -91,6 +92,7 @@ class ProviderUpdate(BaseModel):
     provider_type: Optional[str] = None
     display_name: Optional[str] = None
     base_url: Optional[str] = None
+    api_key: Optional[str] = None
     api_key_env: Optional[str] = None
     region: Optional[str] = None
     enabled: Optional[bool] = None

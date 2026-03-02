@@ -27,6 +27,7 @@ class Settings(BaseSettings):
 
     # AWS Bedrock
     aws_region: str = "us-east-1"
+    aws_profile: Optional[str] = None
     aws_access_key_id: Optional[str] = None
     aws_secret_access_key: Optional[str] = None
     aws_session_token: Optional[str] = None
@@ -38,6 +39,21 @@ class Settings(BaseSettings):
     gemini_api_key: Optional[str] = None
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
 
+    # Azure OpenAI
+    azure_openai_api_key: Optional[str] = None
+    azure_openai_endpoint: Optional[str] = None
+    azure_openai_deployment: Optional[str] = None
+    azure_openai_api_version: str = "2024-10-21"
+
+    # OpenAI-compatible providers
+    groq_api_key: Optional[str] = None
+    together_api_key: Optional[str] = None
+    fireworks_api_key: Optional[str] = None
+    mistral_api_key: Optional[str] = None
+    deepseek_api_key: Optional[str] = None
+    xai_api_key: Optional[str] = None
+    openrouter_api_key: Optional[str] = None
+
     # Internal endpoint
     internal_base_url: Optional[str] = None
     internal_api_key: Optional[str] = None
@@ -48,6 +64,14 @@ class Settings(BaseSettings):
     bedrock_enabled: bool = True
     ollama_enabled: bool = True
     gemini_enabled: bool = True
+    azure_openai_enabled: bool = False
+    groq_enabled: bool = False
+    together_enabled: bool = False
+    fireworks_enabled: bool = False
+    mistral_enabled: bool = False
+    deepseek_enabled: bool = False
+    xai_enabled: bool = False
+    openrouter_enabled: bool = False
     internal_enabled: bool = True
 
     # Routing settings

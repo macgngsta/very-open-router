@@ -101,7 +101,7 @@
                     </thead>
                     <tbody>
                         {% for request in requests %}
-                        <tr class="hover:bg-base-300 {% if request.status == 'error' %}bg-error/5{% endif %}">
+                        <tr class="hover {% if request.status == 'error' %}bg-error/5{% endif %}">
                             <td>
                                 <time class="timeago text-xs" datetime="{{ request.started_at }}">
                                     {{ request.started_at | format_timestamp }}
@@ -115,7 +115,7 @@
                                 {% endif %}
                             </td>
                             <td>{{ request.routed_provider_id or '-' }}</td>
-                            <td><code class="text-xs bg-base-200 px-1 rounded">{{ request.routed_model_id or '-' }}</code></td>
+                            <td><kbd class="kbd kbd-sm">{{ request.routed_model_id or '-' }}</kbd></td>
                             <td>
                                 {% if request.tier %}
                                 {% if request.tier == 'low' %}
@@ -162,14 +162,22 @@
 
     <!-- Pagination -->
     {% if total_pages > 1 %}
-    <div class="flex justify-center items-center gap-4 mt-6">
-        {% if page > 1 %}
-        <a href="/admin/requests?page={{ page - 1 }}" class="btn btn-outline btn-sm">Previous</a>
-        {% endif %}
-        <span class="text-sm">Page {{ page }} of {{ total_pages }}</span>
-        {% if page < total_pages %}
-        <a href="/admin/requests?page={{ page + 1 }}" class="btn btn-outline btn-sm">Next</a>
-        {% endif %}
+    <div class="flex justify-center mt-6">
+        <div class="join">
+            {% if page > 1 %}
+            <a href="/admin/requests?page={{ page - 1 }}" class="join-item btn btn-sm">Previous</a>
+            {% else %}
+            <button class="join-item btn btn-sm btn-disabled">Previous</button>
+            {% endif %}
+
+            <button class="join-item btn btn-sm btn-active">Page {{ page }} of {{ total_pages }}</button>
+
+            {% if page < total_pages %}
+            <a href="/admin/requests?page={{ page + 1 }}" class="join-item btn btn-sm">Next</a>
+            {% else %}
+            <button class="join-item btn btn-sm btn-disabled">Next</button>
+            {% endif %}
+        </div>
     </div>
     {% endif %}
 </div>
@@ -177,10 +185,10 @@
 <!-- Request Details Modal -->
 <dialog id="request-details-modal" class="modal">
     <div class="modal-box w-11/12 max-w-3xl">
-        <div class="flex justify-between items-center mb-4">
-            <h3 class="text-lg font-bold">Request Details</h3>
-            <button class="btn btn-sm btn-circle btn-ghost" onclick="document.getElementById('request-details-modal').close()">✕</button>
-        </div>
+        <form method="dialog">
+            <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">&#10005;</button>
+        </form>
+        <h3 class="text-lg font-bold mb-4">Request Details</h3>
         <div id="request-details"></div>
     </div>
     <form method="dialog" class="modal-backdrop">

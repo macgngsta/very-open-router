@@ -69,12 +69,17 @@ async def test_execute_stream_smart_routing(test_db, mock_cm, mock_log_queue):
             ) as mock_health:
                 mock_health.return_value = {}
 
+                metadata, stream = await execute_stream_with_v02_routing(
+                    request, config_manager=mock_cm
+                )
+
                 chunks = []
-                async for chunk in execute_stream_with_v02_routing(request, config_manager=mock_cm):
+                async for chunk in stream:
                     chunks.append(chunk)
 
                 assert len(chunks) == 1
                 assert chunks[0].delta == "Hello world"
+                assert metadata["routing_mode"] == "smart"
                 assert mock_log_queue.enqueue.called
                 log_data = mock_log_queue.enqueue.call_args[0][0]
                 assert log_data["routing_mode"] == "smart"
@@ -110,12 +115,17 @@ async def test_execute_stream_failover_routing(test_db, mock_cm, mock_log_queue)
             ) as mock_health:
                 mock_health.return_value = {}
 
+                metadata, stream = await execute_stream_with_v02_routing(
+                    request, config_manager=mock_cm
+                )
+
                 chunks = []
-                async for chunk in execute_stream_with_v02_routing(request, config_manager=mock_cm):
+                async for chunk in stream:
                     chunks.append(chunk)
 
                 assert len(chunks) == 1
                 assert chunks[0].delta == "Failover success"
+                assert metadata["routing_mode"] == "failover"
                 log_data = mock_log_queue.enqueue.call_args[0][0]
                 assert log_data["routing_mode"] == "failover"
 
@@ -150,11 +160,16 @@ async def test_execute_stream_passthrough_routing(test_db, mock_cm, mock_log_que
             ) as mock_health:
                 mock_health.return_value = {}
 
+                metadata, stream = await execute_stream_with_v02_routing(
+                    request, config_manager=mock_cm
+                )
+
                 chunks = []
-                async for chunk in execute_stream_with_v02_routing(request, config_manager=mock_cm):
+                async for chunk in stream:
                     chunks.append(chunk)
 
                 assert len(chunks) == 1
                 assert chunks[0].delta == "Passthrough success"
+                assert metadata["routing_mode"] == "passthrough"
                 log_data = mock_log_queue.enqueue.call_args[0][0]
                 assert log_data["routing_mode"] == "passthrough"
