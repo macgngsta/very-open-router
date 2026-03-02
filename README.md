@@ -43,8 +43,13 @@ A self-hosted LLM gateway that routes requests across multiple providers with in
 ```bash
 git clone https://github.com/macgngsta/very-open-router.git
 cd very-open-router
-uv sync            # install all deps (lockfile-pinned)
-cp .env.example .env
+./start.sh         # installs deps, creates .env, starts server
+```
+
+Or step by step:
+
+```bash
+make setup         # uv sync + create .env with secure tokens
 # Edit .env — add at least one provider API key
 make dev           # start on http://localhost:5001 with hot-reload
 ```
