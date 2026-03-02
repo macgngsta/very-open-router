@@ -61,7 +61,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 ## Step 3: Start the Application
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload
+make dev
 ```
 
 **Expected startup logs:**

@@ -71,19 +71,19 @@ python tests/e2e/test_admin_auth.py
 
 ### 1. Start the Server
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8080
+make dev
 ```
 
 ### 2. Create Test API Key
 ```bash
-python scripts/create_test_api_key.py
+uv run python scripts/create_test_api_key.py
 ```
 
 Update test files with the generated API key.
 
 ### 3. Setup Providers (Optional)
 ```bash
-python scripts/setup_providers.py
+uv run python scripts/setup_providers.py
 ```
 
 Configures all providers in the database.
@@ -148,8 +148,8 @@ Generated via `scripts/create_test_api_key.py`. Update the `TEST_API_KEY` variab
 ## Troubleshooting
 
 ### Tests Fail with "Connection Refused"
-- Ensure server is running: `curl http://localhost:8080/healthz`
-- Check port 8080 is not blocked by firewall
+- Ensure server is running: `curl http://localhost:5001/healthz`
+- Check port 5001 is not blocked by firewall
 
 ### Provider Tests Skipped
 - Provider disabled via environment variable (`{PROVIDER}_ENABLED=false`)

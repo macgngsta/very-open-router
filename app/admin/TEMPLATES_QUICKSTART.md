@@ -43,7 +43,7 @@ TEMPLATES_QUICKSTART.md          # This file
 
 ## Tech Stack
 
-- **CSS Framework**: Pico.css v2 (via CDN)
+- **CSS Framework**: DaisyUI v5 + Tailwind CSS (via CDN)
 - **JavaScript**: HTMX 1.9.10 (via CDN)
 - **Template Engine**: Jinja2
 - **Build Tools**: None needed!
@@ -415,7 +415,7 @@ adminUI.copyToClipboard('text to copy')
 
 ### Styles Not Applied
 **Problem**: Page looks unstyled
-**Solution**: Check Pico.css CDN URL, verify /admin/static mount
+**Solution**: Check DaisyUI/Tailwind CDN URL, verify /admin/static mount
 
 ### Auto-Refresh Not Working
 **Problem**: Dashboard not updating
@@ -485,7 +485,7 @@ htmx.logAll()  // Enable HTMX debug logging
 
 - **Templates**: See `templates/README.md`
 - **Implementation**: See `PHASE6_IMPLEMENTATION.md`
-- **Pico.css**: https://picocss.com/docs
+- **DaisyUI**: https://daisyui.com/docs
 - **HTMX**: https://htmx.org/docs/
 
 ---

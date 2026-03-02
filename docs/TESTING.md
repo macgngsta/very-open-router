@@ -14,7 +14,7 @@ python3 quick_test.py
 ```
 
 This will verify:
-- ✓ Python version (3.9+)
+- ✓ Python version (3.11+)
 - ✓ Environment variables set
 - ✓ Directory structure correct
 - ✓ All files present

@@ -78,7 +78,7 @@ docker-compose logs -f
 ### Option 2: Bare Metal Deployment
 
 #### Prerequisites
-- Python 3.9+
+- Python 3.11+
 - SQLite3
 - systemd (for service management)
 

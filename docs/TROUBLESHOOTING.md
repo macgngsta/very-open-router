@@ -28,7 +28,7 @@ python3 quick_test.py
 ```
 
 This verifies:
-- Python version (3.9+)
+- Python version (3.11+)
 - Environment variables
 - Directory structure
 - File presence
@@ -107,7 +107,7 @@ uv run python -c "import fastapi; print(fastapi.__version__)"
 
 **3. Python version:**
 ```bash
-# Check Python version (need 3.9+)
+# Check Python version (need 3.11+)
 python3 --version
 
 # If too old, install newer version

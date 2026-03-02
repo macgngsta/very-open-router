@@ -1,6 +1,6 @@
 # Very Open Router - Quick Reference
 
-One-page reference for the most important information about v0.1.
+One-page reference for the most important information.
 
 ---
 
@@ -162,7 +162,7 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 | **Language** | Python (async) | FastAPI speed, ecosystem |
 | **Database** | SQLite | Simplicity, good for 1M+ req/day |
 | **Frontend** | HTMX + Jinja2 | SSR, less JS complexity |
-| **CSS** | Pico.css | Beautiful by default, minimal |
+| **CSS** | DaisyUI v5 + Tailwind | Component library, theme support |
 | **Auth** | Token + cookies | Simple, stateless |
 | **Config** | Database-driven | Runtime updates |
 | **Classifier** | Ollama local | Free, fast, no API costs |
@@ -245,8 +245,8 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 ## 🚦 Production Checklist
 
 ### Pre-Deploy
-- [ ] `python scripts/quick_test.py` passes
-- [ ] `pytest tests/test_routing*.py -v` passes
+- [ ] `make check` passes (lint + typecheck + tests)
+- [ ] `uv run pytest tests/test_routing*.py -v` passes
 - [ ] Load test completed
 - [ ] Strong admin token set (32+ chars)
 - [ ] HTTPS configured
@@ -269,12 +269,11 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 
 ## 🔮 Future Roadmap
 
-- **v0.2** - Multi-user, encrypted secrets, RBAC
-- **v0.3** - Cost tracking, budgets, optimization
-- **v0.4** - Advanced routing, A/B testing, circuit breakers
-- **v0.5** - Observability, Grafana, tracing
-- **v0.6** - PostgreSQL, Redis, horizontal scaling
-- **v1.0** - HA, zero-downtime, production hardening
+See [ROADMAP.md](../ROADMAP.md) for the full roadmap. Key upcoming items:
+- Pre-built Docker images on GHCR
+- Helm chart for Kubernetes
+- PostgreSQL backend option
+- Cost tracking and budgets
 
 ---
 
@@ -309,4 +308,4 @@ cp ./data/router.sqlite ./data/router.sqlite.backup
 
 ---
 
-**Version:** v0.2.1 | **Updated:** 2026-02-24
+**Version:** v0.2.1 | **Updated:** 2026-03-01

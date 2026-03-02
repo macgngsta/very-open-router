@@ -7,7 +7,7 @@ This guide will walk you through testing every aspect of the v0.1 implementation
 ## Prerequisites
 
 Before testing, ensure you have:
-- Python 3.9+
+- Python 3.11+
 - SQLite3
 - At least one provider API key (OpenAI, Anthropic, or Ollama)
 
@@ -191,7 +191,7 @@ Open browser: **http://localhost:8080/admin**
 **Expected behavior:**
 - Redirects to `/admin/login`
 - Shows login form
-- Styled with Pico.css
+- Styled with DaisyUI v5
 
 ### 4.2 Test Invalid Login
 
