@@ -36,7 +36,6 @@ Usage:
 """
 
 import argparse
-import json
 import sys
 import time
 
@@ -152,8 +151,14 @@ def send_chat_request(
 
     router_headers = {}
     if status is not None and not error:
-        for h in ("X-Router-Provider", "X-Router-Model", "X-Router-Routing-Mode",
-                   "X-Router-Latency-Ms", "X-Router-Attempt-Count", "X-Router-Request-Id"):
+        for h in (
+            "X-Router-Provider",
+            "X-Router-Model",
+            "X-Router-Routing-Mode",
+            "X-Router-Latency-Ms",
+            "X-Router-Attempt-Count",
+            "X-Router-Request-Id",
+        ):
             val = resp.headers.get(h) if resp else None
             if val is not None:
                 router_headers[h] = val
@@ -244,7 +249,9 @@ def main():
     print(f"  Total:       {args.total} requests, {args.delay}s apart")
     if not args.no_switch:
         print(f"  Phase A:     {provider_a} / {model_a}  (requests 1–{args.switch_at})")
-        print(f"  Phase B:     {provider_b} / {model_b}  (requests {args.switch_at + 1}–{args.total})")
+        print(
+            f"  Phase B:     {provider_b} / {model_b}  (requests {args.switch_at + 1}–{args.total})"
+        )
     else:
         print(f"  Provider:    {provider_a} / {model_a}  (no switch)")
     print()
@@ -343,7 +350,7 @@ def main():
         if failures:
             print(f"    Failures:    {RED}{len(failures)}{RESET}")
         else:
-            print(f"    Failures:    0")
+            print("    Failures:    0")
 
         if latencies:
             avg = sum(latencies) / len(latencies)

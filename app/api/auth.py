@@ -95,3 +95,23 @@ def generate_api_key(name: str) -> Tuple[str, str]:
     raw_key = f"vor_{prefix}_{random_part}"
     hashed_key = hashlib.sha256(raw_key.encode()).hexdigest()
     return raw_key, hashed_key
+
+
+async def get_tenant(
+    credentials=None,
+) -> Dict[str, Any]:
+    """Validate bearer token and return tenant info.
+
+    Designed to be called from route-level dependency wrappers that
+    first resolve ``credentials`` via ``Depends(HTTPBearer())``.
+    """
+    from fastapi import HTTPException
+
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Missing authorization header")
+    tenant = await verify_api_key(credentials.credentials)
+    if not tenant:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    if "error" in tenant:
+        raise HTTPException(status_code=403, detail=tenant["error"])
+    return tenant

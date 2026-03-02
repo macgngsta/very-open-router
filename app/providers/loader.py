@@ -19,6 +19,7 @@ SKIP_MODULES = {
     "factory",
     "loader",
     "db_init",
+    "client_manager",
     "__init__",
 }
 

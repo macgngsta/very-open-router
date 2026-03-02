@@ -143,11 +143,13 @@ class BedrockAdapter(ProviderAdapter):
         try:
             session = self._get_boto_session()
             client = session.client("bedrock-runtime")
-            body = json.dumps({
-                "anthropic_version": "bedrock-2023-05-31",
-                "messages": [{"role": "user", "content": "hi"}],
-                "max_tokens": 1,
-            })
+            body = json.dumps(
+                {
+                    "anthropic_version": "bedrock-2023-05-31",
+                    "messages": [{"role": "user", "content": "hi"}],
+                    "max_tokens": 1,
+                }
+            )
             loop = asyncio.get_event_loop()
             # Use a known inference-profile-compatible model
             test_model = self.model_id or "us.anthropic.claude-3-5-haiku-20241022-v1:0"

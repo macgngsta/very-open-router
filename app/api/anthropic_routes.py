@@ -3,12 +3,12 @@
 import json
 import logging
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api import routing_headers
-from app.api.auth import verify_api_key
+from app.api.auth import get_tenant as _get_tenant
 from app.models.anthropic import (
     ContentBlock,
     CountTokensRequest,
@@ -31,13 +31,7 @@ security = HTTPBearer()
 
 
 async def get_tenant(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    """Validate API key and return tenant info."""
-    tenant = await verify_api_key(credentials.credentials)
-    if not tenant:
-        raise HTTPException(status_code=401, detail="Invalid API key")
-    if "error" in tenant:
-        raise HTTPException(status_code=403, detail=tenant["error"])
-    return tenant
+    return await _get_tenant(credentials)
 
 
 def anthropic_to_canonical(anthropic_req: MessageRequest) -> CanonicalRequest:

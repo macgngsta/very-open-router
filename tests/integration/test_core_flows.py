@@ -9,14 +9,12 @@ No real API keys or external services needed.
 import json
 
 import httpx
-import pytest
 import respx
 
 from tests.integration.conftest import (
     OPENAI_BASE_URL,
     OPENAI_CHAT_RESPONSE,
     OPENAI_ERROR_RESPONSE,
-    OPENAI_MODELS_RESPONSE,
     OPENAI_STREAM_LINES,
 )
 
@@ -163,7 +161,7 @@ class TestPassthroughStreaming:
         data_lines = []
         for line in resp.text.splitlines():
             if line.startswith("data: "):
-                payload = line[len("data: "):]
+                payload = line[len("data: ") :]
                 if payload.strip() != "[DONE]":
                     data_lines.append(json.loads(payload))
 
@@ -190,7 +188,7 @@ class TestPassthroughStreaming:
         for line in resp.text.splitlines():
             if not line.startswith("data: "):
                 continue
-            payload = line[len("data: "):]
+            payload = line[len("data: ") :]
             if payload.strip() == "[DONE]":
                 break
             try:

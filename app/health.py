@@ -55,9 +55,7 @@ async def check_provider(
         if not provider_type:
             return False, None, "Provider type not specified"
 
-        adapter = await _get_or_create_adapter(
-            provider_id, provider_config, config_version
-        )
+        adapter = await _get_or_create_adapter(provider_id, provider_config, config_version)
 
         result = await adapter.test_connection()
 

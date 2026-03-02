@@ -105,21 +105,22 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
     # Get display name from schema if available
     display_name = schema.display_name if schema else provider_type.title()
 
-    # Detect if secrets are present in environment
-    env_vars = {
-        "openai": "OPENAI_API_KEY",
-        "anthropic": "ANTHROPIC_API_KEY",
-        "gemini": "GEMINI_API_KEY",
-        "bedrock": "AWS_ACCESS_KEY_ID",
-        "internal": "INTERNAL_API_KEY",
-    }
+    # Derive the API key env var name from the provider schema instead of a hardcoded map
+    api_key_env = None
+    if schema:
+        for f in schema.config_fields:
+            if f.name == "api_key" and f.env_var_name:
+                api_key_env = f.env_var_name
+                break
 
-    api_key_env = env_vars.get(provider_type)
     has_secrets = False
     if api_key_env and os.environ.get(api_key_env):
         has_secrets = True
     elif provider_type == "ollama":
-        # Ollama doesn't usually need a secret, assume it's available if master switch is on
+        has_secrets = True
+    elif provider_type == "bedrock" and (
+        os.environ.get("AWS_PROFILE") or os.environ.get("AWS_ACCESS_KEY_ID")
+    ):
         has_secrets = True
 
     # Build metadata JSON

@@ -177,47 +177,162 @@ async def migrate_model_registry():
 
     MODEL_REGISTRY = {
         "openai": {
-            "gpt-4o": {"tier": "high", "cost_per_1k_tokens": 0.0025, "streaming": True, "tools": True, "vision": True},
-            "gpt-4o-mini": {"tier": "mid", "cost_per_1k_tokens": 0.00015, "streaming": True, "tools": True, "vision": True},
-            "o3-mini": {"tier": "high", "cost_per_1k_tokens": 0.0011, "streaming": True, "tools": True, "vision": False},
+            "gpt-4o": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.0025,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "gpt-4o-mini": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00015,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "o3-mini": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.0011,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
         },
         "anthropic": {
-            "claude-sonnet-4-20250514": {"tier": "high", "cost_per_1k_tokens": 0.003, "streaming": True, "tools": True, "vision": True},
-            "claude-3-5-haiku-20241022": {"tier": "mid", "cost_per_1k_tokens": 0.0008, "streaming": True, "tools": True, "vision": True},
+            "claude-sonnet-4-20250514": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.003,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "claude-3-5-haiku-20241022": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0008,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
         },
         "gemini": {
-            "gemini-2.0-flash": {"tier": "mid", "cost_per_1k_tokens": 0.0001, "streaming": True, "tools": True, "vision": True},
-            "gemini-1.5-pro": {"tier": "high", "cost_per_1k_tokens": 0.00125, "streaming": True, "tools": True, "vision": True},
-            "gemini-1.5-flash": {"tier": "low", "cost_per_1k_tokens": 0.000075, "streaming": True, "tools": True, "vision": True},
+            "gemini-2.0-flash": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0001,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "gemini-1.5-pro": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.00125,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "gemini-1.5-flash": {
+                "tier": "low",
+                "cost_per_1k_tokens": 0.000075,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
         },
         "bedrock": {
-            "us.anthropic.claude-sonnet-4-20250514-v1:0": {"tier": "high", "cost_per_1k_tokens": 0.003, "streaming": True, "tools": True, "vision": True},
-            "us.anthropic.claude-3-5-haiku-20241022-v1:0": {"tier": "mid", "cost_per_1k_tokens": 0.0008, "streaming": True, "tools": True, "vision": True},
+            "us.anthropic.claude-sonnet-4-20250514-v1:0": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.003,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
+            "us.anthropic.claude-3-5-haiku-20241022-v1:0": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0008,
+                "streaming": True,
+                "tools": True,
+                "vision": True,
+            },
         },
         "ollama": {
-            "llama3.2:latest": {"tier": "mid", "cost_per_1k_tokens": 0.0, "streaming": True, "tools": False, "vision": False},
+            "llama3.2:latest": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0,
+                "streaming": True,
+                "tools": False,
+                "vision": False,
+            },
         },
         "groq": {
-            "llama-3.3-70b-versatile": {"tier": "mid", "cost_per_1k_tokens": 0.00059, "streaming": True, "tools": True, "vision": False},
-            "llama-3.1-8b-instant": {"tier": "low", "cost_per_1k_tokens": 0.00005, "streaming": True, "tools": True, "vision": False},
+            "llama-3.3-70b-versatile": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00059,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "llama-3.1-8b-instant": {
+                "tier": "low",
+                "cost_per_1k_tokens": 0.00005,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
         },
         "together": {
-            "meta-llama/Llama-3.3-70B-Instruct-Turbo": {"tier": "mid", "cost_per_1k_tokens": 0.00088, "streaming": True, "tools": True, "vision": False},
-            "deepseek-ai/DeepSeek-R1": {"tier": "high", "cost_per_1k_tokens": 0.003, "streaming": True, "tools": False, "vision": False},
+            "meta-llama/Llama-3.3-70B-Instruct-Turbo": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00088,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "deepseek-ai/DeepSeek-R1": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.003,
+                "streaming": True,
+                "tools": False,
+                "vision": False,
+            },
         },
         "mistral": {
-            "mistral-large-latest": {"tier": "high", "cost_per_1k_tokens": 0.002, "streaming": True, "tools": True, "vision": False},
-            "mistral-small-latest": {"tier": "mid", "cost_per_1k_tokens": 0.0002, "streaming": True, "tools": True, "vision": False},
+            "mistral-large-latest": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.002,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "mistral-small-latest": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.0002,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
         },
         "deepseek": {
-            "deepseek-chat": {"tier": "mid", "cost_per_1k_tokens": 0.00014, "streaming": True, "tools": True, "vision": False},
-            "deepseek-reasoner": {"tier": "high", "cost_per_1k_tokens": 0.00055, "streaming": True, "tools": False, "vision": False},
+            "deepseek-chat": {
+                "tier": "mid",
+                "cost_per_1k_tokens": 0.00014,
+                "streaming": True,
+                "tools": True,
+                "vision": False,
+            },
+            "deepseek-reasoner": {
+                "tier": "high",
+                "cost_per_1k_tokens": 0.00055,
+                "streaming": True,
+                "tools": False,
+                "vision": False,
+            },
         },
     }
 
     now = int(time.time() * 1000)
 
     async with get_db_connection(settings.database_path) as db:
+
         def _compat_provider(pid, name, key_attr, env_name, url=None, url_env=None):
             """Helper for OpenAI-compatible providers."""
             api_key = getattr(settings, key_attr, None)
@@ -232,8 +347,7 @@ async def migrate_model_registry():
             }
 
         bedrock_has_creds = (
-            settings.aws_profile is not None
-            or settings.aws_access_key_id is not None
+            settings.aws_profile is not None or settings.aws_access_key_id is not None
         )
 
         providers_config = [
@@ -298,7 +412,9 @@ async def migrate_model_registry():
             _compat_provider("mistral", "Mistral AI", "mistral_api_key", "MISTRAL_API_KEY"),
             _compat_provider("deepseek", "DeepSeek", "deepseek_api_key", "DEEPSEEK_API_KEY"),
             _compat_provider("xai", "xAI (Grok)", "xai_api_key", "XAI_API_KEY"),
-            _compat_provider("openrouter", "OpenRouter", "openrouter_api_key", "OPENROUTER_API_KEY"),
+            _compat_provider(
+                "openrouter", "OpenRouter", "openrouter_api_key", "OPENROUTER_API_KEY"
+            ),
             {
                 "provider_id": "internal",
                 "provider_type": "internal",

@@ -390,27 +390,19 @@ async def execute_stream_with_v02_routing(
                     else None,
                     "tier": execution_result.logical_model if execution_result else None,
                     "stream": True,
-                    "prompt_tokens_est": sum(
-                        len(msg.content) // 4 for msg in request.messages
-                    ),
+                    "prompt_tokens_est": sum(len(msg.content) // 4 for msg in request.messages),
                     "completion_tokens_est": total_completion_tokens,
                     "status": "success",
                     "routing_mode": routing_mode,
-                    "logical_model": execution_result.logical_model
-                    if execution_result
-                    else None,
+                    "logical_model": execution_result.logical_model if execution_result else None,
                     "final_provider_id": execution_result.final_provider_id
                     if execution_result
                     else None,
                     "final_provider_model_id": execution_result.final_model_id
                     if execution_result
                     else None,
-                    "attempt_count": execution_result.attempt_count
-                    if execution_result
-                    else 0,
-                    "attempts_json": execution_result.attempts_json
-                    if execution_result
-                    else None,
+                    "attempt_count": execution_result.attempt_count if execution_result else 0,
+                    "attempts_json": execution_result.attempts_json if execution_result else None,
                     "classification_json": classification_json,
                     "api_key_id": request.api_key_id,
                 }

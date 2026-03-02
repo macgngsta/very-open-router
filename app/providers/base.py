@@ -155,9 +155,7 @@ class ProviderAdapter(ABC):
 
             probe_url, headers = self._build_health_probe(base_url)
 
-            response = await self._client.get(
-                probe_url, headers=headers, timeout=10.0
-            )
+            response = await self._client.get(probe_url, headers=headers, timeout=10.0)
 
             latency_ms = (time.time() - start_time) * 1000
 

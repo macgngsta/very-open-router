@@ -56,6 +56,7 @@ def _make_schema(
 
 # ── Groq ─────────────────────────────────────────────────────────────────────
 
+
 @register_provider("groq")
 class GroqAdapter(OpenAIAdapter):
     """Groq — ultra-fast inference on LPUs."""
@@ -74,6 +75,7 @@ class GroqAdapter(OpenAIAdapter):
 
 # ── Together AI ──────────────────────────────────────────────────────────────
 
+
 @register_provider("together")
 class TogetherAdapter(OpenAIAdapter):
     """Together AI — open-source model hosting."""
@@ -90,6 +92,7 @@ class TogetherAdapter(OpenAIAdapter):
 
 
 # ── Fireworks AI ─────────────────────────────────────────────────────────────
+
 
 @register_provider("fireworks")
 class FireworksAdapter(OpenAIAdapter):
@@ -109,6 +112,7 @@ class FireworksAdapter(OpenAIAdapter):
 
 # ── Mistral AI ───────────────────────────────────────────────────────────────
 
+
 @register_provider("mistral")
 class MistralAdapter(OpenAIAdapter):
     """Mistral AI — Mistral and Mixtral models."""
@@ -125,6 +129,7 @@ class MistralAdapter(OpenAIAdapter):
 
 
 # ── DeepSeek ─────────────────────────────────────────────────────────────────
+
 
 @register_provider("deepseek")
 class DeepSeekAdapter(OpenAIAdapter):
@@ -144,6 +149,7 @@ class DeepSeekAdapter(OpenAIAdapter):
 
 # ── xAI (Grok) ──────────────────────────────────────────────────────────────
 
+
 @register_provider("xai")
 class XAIAdapter(OpenAIAdapter):
     """xAI — Grok models."""
@@ -162,6 +168,7 @@ class XAIAdapter(OpenAIAdapter):
 
 
 # ── OpenRouter ───────────────────────────────────────────────────────────────
+
 
 @register_provider("openrouter")
 class OpenRouterAdapter(OpenAIAdapter):
