@@ -78,6 +78,7 @@ async def check_provider(
             api_key_env = provider_config.get("api_key_env")
             if needs_key and not api_key and api_key_env:
                 import os
+
                 if not os.getenv(api_key_env):
                     return False, None, f"Missing API key: {api_key_env}"
 

@@ -31,8 +31,15 @@ async def validate_model(candidate_id: int) -> dict[str, Any]:
     provider_type = provider["provider_type"]
 
     OPENAI_COMPATIBLE = {
-        "openai", "internal", "groq", "together", "fireworks",
-        "mistral", "deepseek", "xai", "openrouter",
+        "openai",
+        "internal",
+        "groq",
+        "together",
+        "fireworks",
+        "mistral",
+        "deepseek",
+        "xai",
+        "openrouter",
     }
 
     if provider_type in OPENAI_COMPATIBLE:
@@ -48,7 +55,11 @@ async def validate_model(candidate_id: int) -> dict[str, Any]:
     elif provider_type == "azure_openai":
         return await validate_azure_openai_model(provider, candidate)
     else:
-        return {"ok": False, "message": f"Unsupported provider type: {provider_type}", "latency_ms": 0}
+        return {
+            "ok": False,
+            "message": f"Unsupported provider type: {provider_type}",
+            "latency_ms": 0,
+        }
 
 
 async def validate_openai_model(provider: dict, candidate: dict) -> dict[str, Any]:
@@ -295,7 +306,11 @@ async def validate_azure_openai_model(provider: dict, candidate: dict) -> dict[s
 
             latency = (time.time() - start) * 1000
             if response.status_code != 200:
-                return {"ok": False, "message": f"API error: {response.status_code}", "latency_ms": latency}
+                return {
+                    "ok": False,
+                    "message": f"API error: {response.status_code}",
+                    "latency_ms": latency,
+                }
 
             models = response.json().get("data", [])
             model_ids = [m["id"] for m in models]

@@ -866,7 +866,8 @@ async def models_list(
         for model in logical_models:
             model_candidates = await get_candidates(logical_model=model["model_name"])
             active_count = sum(
-                1 for c in model_candidates
+                1
+                for c in model_candidates
                 if c.get("enabled", True) and provider_health.get(c["provider_id"]) == "available"
             )
             models_with_counts.append(
