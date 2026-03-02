@@ -12,37 +12,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
 
-      - name: Install dependencies
-        run: |
-          pip install ruff
+      - name: Set up Python
+        run: uv python install 3.12
 
       - name: Check formatting
-        run: ruff format --check .
+        run: uv run ruff format --check .
 
       - name: Lint
-        run: ruff check .
+        run: uv run ruff check .
 
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
       - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+        run: uv python install 3.12
 
       - name: Install dependencies
-        run: |
-          pip install -e ".[dev]"
+        run: uv sync
 
       - name: Run tests
         env:
           ROUTER_ADMIN_TOKEN: test-ci-token
           ROUTER_COOKIE_SECRET: test-ci-secret
-        run: pytest tests/ --ignore=tests/e2e --ignore=tests/test_daisyui5_migration.py -x -q
+        run: uv run pytest tests/ --ignore=tests/e2e --ignore=tests/test_daisyui5_migration.py -x -q

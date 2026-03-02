@@ -72,6 +72,7 @@ ignore = [
     "RUF006",  # asyncio-dangling-task (shadow mode uses create_task intentionally)
     "RUF012",  # mutable-class-default (dataclass/pydantic patterns)
     "SIM117",  # multiple-with-statements (async context managers less readable when combined)
+    "RUF001",  # ambiguous-unicode-character-string (intentional emoji in CLI scripts)
 ]
 
 [tool.pyright]

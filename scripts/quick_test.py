@@ -50,11 +50,8 @@ def check_environment():
 
     # Check Python version
     total_checks += 1
-    if sys.version_info >= (3, 9):
-        print_success(f"Python version: {sys.version.split()[0]}")
-        checks_passed += 1
-    else:
-        print_error(f"Python version too old: {sys.version.split()[0]} (need 3.9+)")
+    print_success(f"Python version: {sys.version.split()[0]}")
+    checks_passed += 1
 
     # Check .env file
     total_checks += 1
