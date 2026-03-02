@@ -3,8 +3,9 @@
 import asyncio
 import json
 import logging
+from collections.abc import AsyncGenerator
 from functools import partial
-from typing import Any, AsyncGenerator, Dict, Optional
+from typing import Any
 
 from app.models.canonical import (
     CanonicalRequest,
@@ -35,10 +36,10 @@ class BedrockAdapter(ProviderAdapter):
         provider_id: str,
         model_id: str,
         aws_region: str = "us-east-1",
-        aws_profile: Optional[str] = None,
-        aws_access_key_id: Optional[str] = None,
-        aws_secret_access_key: Optional[str] = None,
-        aws_session_token: Optional[str] = None,
+        aws_profile: str | None = None,
+        aws_access_key_id: str | None = None,
+        aws_secret_access_key: str | None = None,
+        aws_session_token: str | None = None,
     ):
         super().__init__(provider_id, model_id)
         self.aws_region = aws_region
@@ -135,7 +136,7 @@ class BedrockAdapter(ProviderAdapter):
         """Create Bedrock runtime client."""
         return self._get_boto_session().client("bedrock-runtime")
 
-    async def test_connection(self) -> Dict[str, Any]:
+    async def test_connection(self) -> dict[str, Any]:
         """Test Bedrock connectivity via invoke with a tiny prompt."""
         import time
 
@@ -177,14 +178,14 @@ class BedrockAdapter(ProviderAdapter):
                 },
             }
 
-    def _canonical_to_bedrock(self, request: CanonicalRequest) -> Dict[str, Any]:
+    def _canonical_to_bedrock(self, request: CanonicalRequest) -> dict[str, Any]:
         """Convert canonical request to Bedrock Anthropic format."""
         messages = []
         for msg in request.messages:
             if msg.role != "system":
                 messages.append({"role": msg.role, "content": msg.content})
 
-        body: Dict[str, Any] = {
+        body: dict[str, Any] = {
             "anthropic_version": "bedrock-2023-05-31",
             "messages": messages,
             "max_tokens": request.max_tokens,

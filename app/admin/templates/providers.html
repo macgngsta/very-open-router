@@ -25,7 +25,7 @@
                 </thead>
                 <tbody id="providers-table">
                     {% for provider in providers %}
-                    <tr class="hover">
+                    <tr class="hover:bg-base-300">
                         <td class="font-semibold">{{ provider.get('provider_id', '') }}</td>
                         <td>
                             {{ provider.get('display_name', '') }}

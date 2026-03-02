@@ -60,29 +60,27 @@ async def test_execute_stream_smart_routing(test_db, mock_cm, mock_log_queue):
     mock_adapter.model_id = "gpt-4o-mini"
     mock_adapter.execute_stream = mock_stream
 
-    with patch(
-        "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+    with (
+        patch(
+            "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+        ),
+        patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue),
+        patch("app.routing.router.get_latest_states", new_callable=AsyncMock) as mock_health,
     ):
-        with patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue):
-            with patch(
-                "app.routing.router.get_latest_states", new_callable=AsyncMock
-            ) as mock_health:
-                mock_health.return_value = {}
+        mock_health.return_value = {}
 
-                metadata, stream = await execute_stream_with_v02_routing(
-                    request, config_manager=mock_cm
-                )
+        metadata, stream = await execute_stream_with_v02_routing(request, config_manager=mock_cm)
 
-                chunks = []
-                async for chunk in stream:
-                    chunks.append(chunk)
+        chunks = []
+        async for chunk in stream:
+            chunks.append(chunk)
 
-                assert len(chunks) == 1
-                assert chunks[0].delta == "Hello world"
-                assert metadata["routing_mode"] == "smart"
-                assert mock_log_queue.enqueue.called
-                log_data = mock_log_queue.enqueue.call_args[0][0]
-                assert log_data["routing_mode"] == "smart"
+        assert len(chunks) == 1
+        assert chunks[0].delta == "Hello world"
+        assert metadata["routing_mode"] == "smart"
+        assert mock_log_queue.enqueue.called
+        log_data = mock_log_queue.enqueue.call_args[0][0]
+        assert log_data["routing_mode"] == "smart"
 
 
 @pytest.mark.asyncio
@@ -106,28 +104,26 @@ async def test_execute_stream_failover_routing(test_db, mock_cm, mock_log_queue)
     mock_adapter.model_id = "gpt-4-turbo"
     mock_adapter.execute_stream = mock_stream
 
-    with patch(
-        "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+    with (
+        patch(
+            "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+        ),
+        patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue),
+        patch("app.routing.router.get_latest_states", new_callable=AsyncMock) as mock_health,
     ):
-        with patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue):
-            with patch(
-                "app.routing.router.get_latest_states", new_callable=AsyncMock
-            ) as mock_health:
-                mock_health.return_value = {}
+        mock_health.return_value = {}
 
-                metadata, stream = await execute_stream_with_v02_routing(
-                    request, config_manager=mock_cm
-                )
+        metadata, stream = await execute_stream_with_v02_routing(request, config_manager=mock_cm)
 
-                chunks = []
-                async for chunk in stream:
-                    chunks.append(chunk)
+        chunks = []
+        async for chunk in stream:
+            chunks.append(chunk)
 
-                assert len(chunks) == 1
-                assert chunks[0].delta == "Failover success"
-                assert metadata["routing_mode"] == "failover"
-                log_data = mock_log_queue.enqueue.call_args[0][0]
-                assert log_data["routing_mode"] == "failover"
+        assert len(chunks) == 1
+        assert chunks[0].delta == "Failover success"
+        assert metadata["routing_mode"] == "failover"
+        log_data = mock_log_queue.enqueue.call_args[0][0]
+        assert log_data["routing_mode"] == "failover"
 
 
 @pytest.mark.asyncio
@@ -151,25 +147,23 @@ async def test_execute_stream_passthrough_routing(test_db, mock_cm, mock_log_que
     mock_adapter.model_id = "gpt-4o"
     mock_adapter.execute_stream = mock_stream
 
-    with patch(
-        "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+    with (
+        patch(
+            "app.routing.router.create_adapter", new_callable=AsyncMock, return_value=mock_adapter
+        ),
+        patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue),
+        patch("app.routing.router.get_latest_states", new_callable=AsyncMock) as mock_health,
     ):
-        with patch("app.routing.router.get_request_log_queue", return_value=mock_log_queue):
-            with patch(
-                "app.routing.router.get_latest_states", new_callable=AsyncMock
-            ) as mock_health:
-                mock_health.return_value = {}
+        mock_health.return_value = {}
 
-                metadata, stream = await execute_stream_with_v02_routing(
-                    request, config_manager=mock_cm
-                )
+        metadata, stream = await execute_stream_with_v02_routing(request, config_manager=mock_cm)
 
-                chunks = []
-                async for chunk in stream:
-                    chunks.append(chunk)
+        chunks = []
+        async for chunk in stream:
+            chunks.append(chunk)
 
-                assert len(chunks) == 1
-                assert chunks[0].delta == "Passthrough success"
-                assert metadata["routing_mode"] == "passthrough"
-                log_data = mock_log_queue.enqueue.call_args[0][0]
-                assert log_data["routing_mode"] == "passthrough"
+        assert len(chunks) == 1
+        assert chunks[0].delta == "Passthrough success"
+        assert metadata["routing_mode"] == "passthrough"
+        log_data = mock_log_queue.enqueue.call_args[0][0]
+        assert log_data["routing_mode"] == "passthrough"

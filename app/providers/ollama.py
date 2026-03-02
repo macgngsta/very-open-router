@@ -1,7 +1,8 @@
 """Ollama provider adapter."""
 
 import json
-from typing import Any, AsyncGenerator, Dict
+from collections.abc import AsyncGenerator
+from typing import Any
 
 import httpx
 
@@ -53,7 +54,7 @@ class OllamaAdapter(ProviderAdapter):
     def _build_health_probe(self, base_url: str) -> tuple:
         return f"{base_url.rstrip('/')}/api/tags", {}
 
-    def _canonical_to_ollama(self, request: CanonicalRequest) -> Dict[str, Any]:
+    def _canonical_to_ollama(self, request: CanonicalRequest) -> dict[str, Any]:
         """Convert canonical request to Ollama format."""
         messages = []
 
@@ -90,10 +91,10 @@ class OllamaAdapter(ProviderAdapter):
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
-                message=f"Failed to connect to Ollama: {str(e)}",
+                message=f"Failed to connect to Ollama: {e!s}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
-            )
+            ) from None
 
         if response.status_code != 200:
             # Parse error response
@@ -201,7 +202,7 @@ class OllamaAdapter(ProviderAdapter):
                         continue
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             raise NetworkError(
-                message=f"Failed to connect to Ollama: {str(e)}",
+                message=f"Failed to connect to Ollama: {e!s}",
                 details={"exception": type(e).__name__},
                 provider_id=self.provider_id,
-            )
+            ) from None

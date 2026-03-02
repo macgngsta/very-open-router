@@ -16,7 +16,7 @@ Exception categories:
   - UnknownProviderError: Unknown or fatal provider error
 """
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 class ProviderError(Exception):
@@ -38,10 +38,10 @@ class ProviderError(Exception):
         self,
         message: str,
         retryable: bool = False,
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = None,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        status_code: int | None = None,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(message)
         self.message = message
@@ -76,10 +76,10 @@ class AuthenticationError(ProviderError):
     def __init__(
         self,
         message: str = "Authentication failed",
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 401,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        status_code: int | None = 401,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -108,11 +108,11 @@ class RateLimitError(ProviderError):
     def __init__(
         self,
         message: str = "Rate limit exceeded",
-        retry_after: Optional[int] = None,
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 429,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        retry_after: int | None = None,
+        error_code: str | None = None,
+        status_code: int | None = 429,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -139,10 +139,10 @@ class QuotaExceededError(ProviderError):
     def __init__(
         self,
         message: str = "Quota exceeded",
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 429,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        status_code: int | None = 429,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -169,9 +169,9 @@ class NetworkError(ProviderError):
     def __init__(
         self,
         message: str = "Network error",
-        error_code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -200,10 +200,10 @@ class TimeoutError(ProviderError):
     def __init__(
         self,
         message: str = "Request timed out",
-        timeout_seconds: Optional[float] = None,
-        error_code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        timeout_seconds: float | None = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -230,11 +230,11 @@ class ModelNotFoundError(ProviderError):
     def __init__(
         self,
         message: str = "Model not found",
-        model_id: Optional[str] = None,
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 404,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        model_id: str | None = None,
+        error_code: str | None = None,
+        status_code: int | None = 404,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -262,10 +262,10 @@ class InvalidRequestError(ProviderError):
     def __init__(
         self,
         message: str = "Invalid request",
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 400,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        status_code: int | None = 400,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -291,10 +291,10 @@ class ProviderUnavailableError(ProviderError):
     def __init__(
         self,
         message: str = "Provider temporarily unavailable",
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 503,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        status_code: int | None = 503,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -322,10 +322,10 @@ class UnknownProviderError(ProviderError):
         self,
         message: str = "Unknown provider error",
         retryable: bool = False,
-        error_code: Optional[str] = None,
-        status_code: Optional[int] = 500,
-        details: Optional[Dict[str, Any]] = None,
-        provider_id: Optional[str] = None,
+        error_code: str | None = None,
+        status_code: int | None = 500,
+        details: dict[str, Any] | None = None,
+        provider_id: str | None = None,
     ):
         super().__init__(
             message=message,
@@ -339,8 +339,8 @@ class UnknownProviderError(ProviderError):
 
 def classify_http_error(
     status_code: int,
-    response_body: Optional[Dict[str, Any]] = None,
-    provider_id: Optional[str] = None,
+    response_body: dict[str, Any] | None = None,
+    provider_id: str | None = None,
 ) -> ProviderError:
     """Classify an HTTP error into a specific exception type.
 

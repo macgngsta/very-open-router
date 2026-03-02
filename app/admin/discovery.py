@@ -2,7 +2,7 @@
 
 import logging
 import os
-from typing import Any, Dict, List
+from typing import Any
 
 import httpx
 
@@ -23,7 +23,7 @@ OPENAI_COMPATIBLE_TYPES = {
 }
 
 
-async def discover_provider_models(provider: dict) -> List[Dict[str, Any]]:
+async def discover_provider_models(provider: dict) -> list[dict[str, Any]]:
     """
     Discover available models from a provider.
     Returns list of models with their metadata.
@@ -54,7 +54,7 @@ async def _resolve_api_key(provider: dict, default_env: str) -> str:
     return api_key
 
 
-async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
+async def discover_openai_models(provider: dict) -> list[dict[str, Any]]:
     """Discover models from an OpenAI-compatible provider."""
     base_url = provider.get("base_url", "https://api.openai.com/v1")
     default_env = f"{provider.get('provider_type', 'openai').upper()}_API_KEY"
@@ -79,7 +79,7 @@ async def discover_openai_models(provider: dict) -> List[Dict[str, Any]]:
         ]
 
 
-async def discover_anthropic_models(provider: dict) -> List[Dict[str, Any]]:
+async def discover_anthropic_models(provider: dict) -> list[dict[str, Any]]:
     """Discover Anthropic models."""
     base_url = provider.get("base_url", "https://api.anthropic.com")
     api_key = await _resolve_api_key(provider, "ANTHROPIC_API_KEY")
@@ -104,7 +104,7 @@ async def discover_anthropic_models(provider: dict) -> List[Dict[str, Any]]:
         ]
 
 
-async def discover_ollama_models(provider: dict) -> List[Dict[str, Any]]:
+async def discover_ollama_models(provider: dict) -> list[dict[str, Any]]:
     """Discover Ollama models."""
     base_url = provider.get("base_url", "http://localhost:11434")
 
@@ -125,7 +125,7 @@ async def discover_ollama_models(provider: dict) -> List[Dict[str, Any]]:
         ]
 
 
-async def discover_bedrock_models(provider: dict) -> List[Dict[str, Any]]:
+async def discover_bedrock_models(provider: dict) -> list[dict[str, Any]]:
     """Discover AWS Bedrock models."""
     import asyncio
 
@@ -146,17 +146,17 @@ async def discover_bedrock_models(provider: dict) -> List[Dict[str, Any]]:
         except NoCredentialsError:
             raise ValueError(
                 "AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables or configure AWS CLI."
-            )
+            ) from None
         except ClientError as e:
             error_code = e.response["Error"]["Code"]
             if error_code == "UnrecognizedClientException":
-                raise ValueError("Invalid AWS credentials")
+                raise ValueError("Invalid AWS credentials") from e
             elif error_code == "AccessDeniedException":
                 raise ValueError(
                     f"Access denied. Ensure IAM user has 'bedrock:ListFoundationModels' permission in region {region}"
-                )
+                ) from e
             else:
-                raise ValueError(f"AWS error: {e.response['Error']['Message']}")
+                raise ValueError(f"AWS error: {e.response['Error']['Message']}") from e
 
     # Run blocking boto3 call in thread pool
     models = await asyncio.to_thread(_list_models)

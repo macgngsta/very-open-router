@@ -52,7 +52,9 @@ class GeminiAdapter(OpenAIAdapter):
         return f"{self.base_url}/openai/chat/completions?key={self.api_key}"
 
     def _auth_headers(self) -> dict:
-        return {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json"}
+        headers.update(self._trace_headers())
+        return headers
 
     def _build_health_probe(self, base_url: str) -> tuple:
         url = f"{base_url.rstrip('/')}/models"

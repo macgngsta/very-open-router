@@ -3,7 +3,7 @@ import hashlib
 import logging
 import secrets
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import aiosqlite
 
@@ -13,7 +13,7 @@ from app.db import get_db_connection
 logger = logging.getLogger(__name__)
 
 
-async def verify_api_key(api_key: str) -> Optional[Dict[str, Any]]:
+async def verify_api_key(api_key: str) -> dict[str, Any] | None:
     """
     Verify an API key and return tenant info if valid.
 
@@ -84,7 +84,7 @@ async def update_api_key_last_used(key_id: int):
         logger.error(f"Failed to update API key last_used_at: {e}")
 
 
-def generate_api_key(name: str) -> Tuple[str, str]:
+def generate_api_key(name: str) -> tuple[str, str]:
     """
     Generate a new API key and its hash.
 
@@ -99,7 +99,7 @@ def generate_api_key(name: str) -> Tuple[str, str]:
 
 async def get_tenant(
     credentials=None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Validate bearer token and return tenant info.
 
     Designed to be called from route-level dependency wrappers that

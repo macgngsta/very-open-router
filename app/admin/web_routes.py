@@ -14,7 +14,6 @@ authentication via session cookies (except /admin/login).
 
 import logging
 from pathlib import Path
-from typing import Optional
 
 from fastapi import APIRouter, Cookie, Depends, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -97,7 +96,7 @@ templates.env.filters["format_number"] = format_number
 # ============================================================================
 
 
-async def check_auth(request: Request, admin_session: Optional[str] = None) -> bool:
+async def check_auth(request: Request, admin_session: str | None = None) -> bool:
     """Check if the user is authenticated via session cookie.
 
     Args:
@@ -127,7 +126,7 @@ async def check_auth(request: Request, admin_session: Optional[str] = None) -> b
 
 
 @router.get("/admin/login", response_class=HTMLResponse)
-async def login_page(request: Request, error: Optional[str] = None):
+async def login_page(request: Request, error: str | None = None):
     """Display the login page.
 
     Query parameters:
@@ -233,7 +232,7 @@ async def _needs_setup() -> bool:
 @router.get("/admin/setup", response_class=HTMLResponse)
 async def setup_wizard(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     success: bool = False,
 ):
     if not await check_auth(request, admin_session):
@@ -249,7 +248,7 @@ async def setup_wizard(
 @router.post("/admin/setup", response_class=HTMLResponse)
 async def setup_wizard_submit(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     provider_type: str = Form(...),
     api_key: str = Form(""),
     set_default: str = Form("0"),
@@ -321,7 +320,7 @@ async def setup_wizard_submit(
 @router.get("/admin", response_class=HTMLResponse)
 async def dashboard(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     window: int = 3600000,  # 1 hour in milliseconds
 ):
     """Display the admin dashboard with system metrics.
@@ -387,7 +386,7 @@ async def dashboard(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load dashboard: {str(e)}",
+                "error_message": f"Failed to load dashboard: {e!s}",
             },
             status_code=500,
         )
@@ -401,7 +400,7 @@ async def dashboard(
 @router.get("/admin/settings", response_class=HTMLResponse)
 async def settings_page(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Display the settings editor page."""
     # Check authentication
@@ -466,7 +465,7 @@ async def settings_page(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load settings: {str(e)}",
+                "error_message": f"Failed to load settings: {e!s}",
             },
             status_code=500,
         )
@@ -480,7 +479,7 @@ async def settings_page(
 @router.get("/admin/routing", response_class=HTMLResponse)
 async def routing_config(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     services: AppServices = Depends(get_services),
 ):
     """Display the routing configuration page (v0.2)."""
@@ -579,7 +578,7 @@ async def routing_config(
         chain_preview = {}
         for logical_model, providers_dict in config.model_registry.items():
             candidates = []
-            for provider_id, model_config in providers_dict.items():
+            for _provider_id, model_config in providers_dict.items():
                 if model_config.enabled:
                     candidates.append(model_config)
             candidates.sort(key=lambda c: c.priority)
@@ -609,7 +608,7 @@ async def routing_config(
             "routing.html",
             {
                 "request": request,
-                "error": f"Failed to load configuration: {str(e)}",
+                "error": f"Failed to load configuration: {e!s}",
                 "config": ConfigObject({}),
                 "providers": [],
                 "logical_models": ["low", "mid", "high"],
@@ -622,7 +621,7 @@ async def routing_config(
 @router.get("/admin/providers", response_class=HTMLResponse)
 async def providers_list(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Display the provider list page."""
     # Check authentication
@@ -646,7 +645,7 @@ async def providers_list(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load providers: {str(e)}",
+                "error_message": f"Failed to load providers: {e!s}",
             },
             status_code=500,
         )
@@ -655,7 +654,7 @@ async def providers_list(
 @router.get("/admin/providers/new", response_class=HTMLResponse)
 async def provider_new(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Display the add provider form."""
     # Check authentication
@@ -682,7 +681,7 @@ async def provider_new(
 async def get_provider_form_fields(
     request: Request,
     provider_type: str,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Get dynamic form fields for a provider type via HTMX.
 
@@ -708,7 +707,7 @@ async def get_provider_form_fields(
 async def provider_edit(
     request: Request,
     provider_id: str,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Display the edit provider form."""
     # Check authentication
@@ -749,7 +748,7 @@ async def provider_edit(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load provider: {str(e)}",
+                "error_message": f"Failed to load provider: {e!s}",
             },
             status_code=500,
         )
@@ -763,7 +762,7 @@ async def provider_edit(
 @router.get("/admin/models", response_class=HTMLResponse)
 async def models_list(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Display the models and candidates page."""
     # Check authentication
@@ -810,7 +809,7 @@ async def models_list(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load models: {str(e)}",
+                "error_message": f"Failed to load models: {e!s}",
             },
             status_code=500,
         )
@@ -820,7 +819,7 @@ async def models_list(
 async def model_candidates(
     request: Request,
     model: str,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Display candidates for a specific model."""
     # Check authentication
@@ -845,7 +844,7 @@ async def model_candidates(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load candidates: {str(e)}",
+                "error_message": f"Failed to load candidates: {e!s}",
             },
             status_code=500,
         )
@@ -854,9 +853,9 @@ async def model_candidates(
 @router.get("/admin/models/candidates/new", response_class=HTMLResponse)
 async def new_candidate_form(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
-    provider_id: Optional[str] = None,
-    model_id: Optional[str] = None,
+    admin_session: str | None = Cookie(None),
+    provider_id: str | None = None,
+    model_id: str | None = None,
 ):
     """Render form for adding a new model candidate (optionally pre-filled)."""
     # Check authentication
@@ -884,7 +883,7 @@ async def new_candidate_form(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load form: {str(e)}",
+                "error_message": f"Failed to load form: {e!s}",
             },
             status_code=500,
         )
@@ -898,7 +897,7 @@ async def new_candidate_form(
 @router.get("/admin/requests", response_class=HTMLResponse)
 async def requests_log(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     limit: int = 100,
 ):
     """Display the request log viewer.
@@ -956,7 +955,7 @@ async def requests_log(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load request log: {str(e)}",
+                "error_message": f"Failed to load request log: {e!s}",
             },
             status_code=500,
         )
@@ -970,8 +969,8 @@ async def requests_log(
 @router.get("/admin/health", response_class=HTMLResponse)
 async def health_history(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
-    provider_id: Optional[str] = None,
+    admin_session: str | None = Cookie(None),
+    provider_id: str | None = None,
     window_ms: int = 3600000,
     limit: int = 100,
     page: int = 1,
@@ -1102,14 +1101,14 @@ async def health_history(
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load health history: {str(e)}",
+                "error_message": f"Failed to load health history: {e!s}",
             },
             status_code=500,
         )
 
 
 @router.get("/admin/maintenance", response_class=HTMLResponse)
-async def maintenance_page(request: Request, admin_session: Optional[str] = Cookie(None)):
+async def maintenance_page(request: Request, admin_session: str | None = Cookie(None)):
     """Render database maintenance page."""
     # Check authentication
     if not await check_auth(request, admin_session):
@@ -1128,7 +1127,7 @@ async def maintenance_page(request: Request, admin_session: Optional[str] = Cook
             "error.html",
             {
                 "request": request,
-                "error_message": f"Failed to load maintenance page: {str(e)}",
+                "error_message": f"Failed to load maintenance page: {e!s}",
             },
             status_code=500,
         )
@@ -1142,7 +1141,7 @@ async def maintenance_page(request: Request, admin_session: Optional[str] = Cook
 @router.get("/admin/shadow", response_class=HTMLResponse)
 async def shadow_page(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Shadow mode experiments and recent results."""
     if not await check_auth(request, admin_session):
@@ -1173,7 +1172,7 @@ async def shadow_page(
 @router.post("/admin/shadow/create", response_class=HTMLResponse)
 async def shadow_create(
     request: Request,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     name: str = Form(...),
     mode: str = Form("shadow"),
     primary_provider_id: str = Form(...),
@@ -1208,7 +1207,7 @@ async def shadow_create(
 async def shadow_experiment_results(
     request: Request,
     experiment_id: int,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
     limit: int = 50,
     offset: int = 0,
 ):
@@ -1242,7 +1241,7 @@ async def shadow_experiment_results(
 async def shadow_result_detail(
     request: Request,
     result_id: int,
-    admin_session: Optional[str] = Cookie(None),
+    admin_session: str | None = Cookie(None),
 ):
     """Side-by-side comparison view of a single shadow result."""
     if not await check_auth(request, admin_session):

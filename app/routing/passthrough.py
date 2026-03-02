@@ -1,7 +1,7 @@
 """Pass-through routing mode implementation."""
 
 import logging
-from typing import Any, Dict, Tuple
+from typing import Any
 
 from app.models.canonical import CanonicalRequest
 from app.routing.modes import get_passthrough_provider, map_passthrough_model
@@ -10,8 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 async def route_passthrough(
-    request: CanonicalRequest, settings_snapshot: Dict[str, Any], config_snapshot: Any
-) -> Tuple[str, str, str]:
+    request: CanonicalRequest, settings_snapshot: dict[str, Any], config_snapshot: Any
+) -> tuple[str, str, str]:
     """
     Route request in pass-through mode.
 

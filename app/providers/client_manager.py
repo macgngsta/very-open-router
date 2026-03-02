@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from typing import Dict, Optional
+from typing import Optional
 
 import httpx
 
@@ -22,7 +22,7 @@ class ProviderClientManager:
 
     def __init__(self):
         """Initialize the client manager."""
-        self._clients: Dict[str, httpx.AsyncClient] = {}
+        self._clients: dict[str, httpx.AsyncClient] = {}
         self._initialized = False
 
     @classmethod

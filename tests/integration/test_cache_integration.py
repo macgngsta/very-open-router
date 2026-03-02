@@ -169,3 +169,25 @@ class TestCacheAdminAPI:
         # Verify empty
         stats = integration_client.get("/admin/api/cache/stats").json()
         assert stats["entries"] == 0
+
+    def test_ttl_overrides_get_default_empty(self, integration_client):
+        self._login(integration_client)
+        resp = integration_client.get("/admin/api/cache/ttl-overrides")
+        assert resp.status_code == 200
+        assert isinstance(resp.json(), dict)
+
+    def test_ttl_overrides_put_and_get(self, integration_client):
+        self._login(integration_client)
+        overrides = {"model:gpt-4o": 60, "provider:openai": 120}
+        resp = integration_client.put(
+            "/admin/api/cache/ttl-overrides",
+            json=overrides,
+        )
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ok"
+
+        resp = integration_client.get("/admin/api/cache/ttl-overrides")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data.get("model:gpt-4o") == 60
+        assert data.get("provider:openai") == 120

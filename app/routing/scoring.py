@@ -1,7 +1,7 @@
 """Candidate scoring logic for provider selection."""
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -19,10 +19,10 @@ async def score_candidate(
     provider_id: str,
     model_id: str,
     tier: str,
-    health_state: Dict[str, Any],
-    provider_stats: Dict[str, Any],
-    model_config: Dict[str, Any],
-    weights: Dict[str, float] = None,
+    health_state: dict[str, Any],
+    provider_stats: dict[str, Any],
+    model_config: dict[str, Any],
+    weights: dict[str, float] | None = None,
 ) -> float:
     """
     Score a provider/model candidate for selection.
@@ -81,14 +81,10 @@ async def score_candidate(
     score += error_score * weights["error_rate"]
 
     # 4. Health component
-    health_score = 0.0
-    if health_state:
-        if not health_state.get("ok"):
-            health_score = 10  # Maximum penalty for unhealthy
-        else:
-            health_score = 0  # Healthy
+    if not health_state:  # noqa: SIM108
+        health_score = 5.0  # Unknown health
     else:
-        health_score = 5  # Unknown health
+        health_score = 10.0 if not health_state.get("ok") else 0.0
 
     score += health_score * weights["health"]
 
@@ -102,8 +98,8 @@ async def score_candidate(
 
 
 def filter_candidates_by_tier(
-    all_candidates: Dict[str, Dict[str, Any]], tier: str
-) -> Dict[str, Dict[str, Any]]:
+    all_candidates: dict[str, dict[str, Any]], tier: str
+) -> dict[str, dict[str, Any]]:
     """
     Filter candidates by requested tier.
 
@@ -130,8 +126,8 @@ def filter_candidates_by_tier(
 
 
 def filter_healthy_candidates(
-    candidates: Dict[str, Dict[str, Any]], health_states: Dict[str, Dict[str, Any]]
-) -> Dict[str, Dict[str, Any]]:
+    candidates: dict[str, dict[str, Any]], health_states: dict[str, dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
     """
     Filter candidates to only include healthy providers.
 

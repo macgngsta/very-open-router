@@ -1,14 +1,14 @@
 """Efficient SQLite queries for admin dashboard metrics."""
 
 import time
-from typing import Any, Dict, List
+from typing import Any
 
 import aiosqlite
 
 from app.db import get_db_connection
 
 
-async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
+async def get_summary_metrics(window_ms: int) -> dict[str, Any]:
     """
     Get summary metrics for the dashboard.
 
@@ -87,7 +87,7 @@ async def get_summary_metrics(window_ms: int) -> Dict[str, Any]:
         }
 
 
-async def get_provider_metrics(window_ms: int) -> List[Dict[str, Any]]:
+async def get_provider_metrics(window_ms: int) -> list[dict[str, Any]]:
     """
     Get per-provider metrics with current health status.
 
@@ -159,7 +159,7 @@ async def get_provider_metrics(window_ms: int) -> List[Dict[str, Any]]:
             return results
 
 
-async def get_model_metrics(window_ms: int) -> List[Dict[str, Any]]:
+async def get_model_metrics(window_ms: int) -> list[dict[str, Any]]:
     """
     Get per-model metrics (top 20 models by usage).
 
@@ -227,7 +227,7 @@ async def get_model_metrics(window_ms: int) -> List[Dict[str, Any]]:
             return results
 
 
-async def get_recent_errors(window_ms: int, limit: int = 50) -> List[Dict[str, Any]]:
+async def get_recent_errors(window_ms: int, limit: int = 50) -> list[dict[str, Any]]:
     """
     Get recent error logs with details.
 
@@ -326,7 +326,7 @@ async def create_dashboard_indexes():
         await db.commit()
 
 
-async def get_routing_mode_stats(window_ms: int) -> Dict[str, Any]:
+async def get_routing_mode_stats(window_ms: int) -> dict[str, Any]:
     """
     Get v0.2 routing mode breakdown statistics.
 
@@ -376,7 +376,7 @@ async def get_routing_mode_stats(window_ms: int) -> Dict[str, Any]:
             }
 
 
-async def get_smart_routing_stats(window_ms: int) -> Dict[str, Any]:
+async def get_smart_routing_stats(window_ms: int) -> dict[str, Any]:
     """
     Get smart routing tier distribution and classifier usage statistics.
 
@@ -433,7 +433,7 @@ async def get_smart_routing_stats(window_ms: int) -> Dict[str, Any]:
             }
 
 
-async def get_failover_stats(window_ms: int) -> Dict[str, Any]:
+async def get_failover_stats(window_ms: int) -> dict[str, Any]:
     """
     Get failover statistics including multi-attempt requests and reasons.
 

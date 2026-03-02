@@ -11,8 +11,8 @@ This module provides JSON API endpoints for the admin dashboard, including:
 All endpoints require authentication via session cookie (except login).
 """
 
+import contextlib
 import logging
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -65,7 +65,7 @@ class ErrorResponse(BaseModel):
     """Standard error response."""
 
     error: str
-    detail: Optional[str] = None
+    detail: str | None = None
 
 
 class ProviderCreate(BaseModel):
@@ -74,35 +74,35 @@ class ProviderCreate(BaseModel):
     provider_id: str
     provider_type: str
     display_name: str
-    base_url: Optional[str] = None
-    api_key: Optional[str] = None
-    api_key_env: Optional[str] = None
-    region: Optional[str] = None
+    base_url: str | None = None
+    api_key: str | None = None
+    api_key_env: str | None = None
+    region: str | None = None
     enabled: bool = True
     priority: int = 100
     max_retries: int = 3
     timeout_seconds: int = 30
-    rate_limit_rpm: Optional[int] = None
-    rate_limit_tpm: Optional[int] = None
-    metadata: Optional[dict] = None
+    rate_limit_rpm: int | None = None
+    rate_limit_tpm: int | None = None
+    metadata: dict | None = None
 
 
 class ProviderUpdate(BaseModel):
     """Request body for updating a provider."""
 
-    provider_type: Optional[str] = None
-    display_name: Optional[str] = None
-    base_url: Optional[str] = None
-    api_key: Optional[str] = None
-    api_key_env: Optional[str] = None
-    region: Optional[str] = None
-    enabled: Optional[bool] = None
-    priority: Optional[int] = None
-    max_retries: Optional[int] = None
-    timeout_seconds: Optional[int] = None
-    rate_limit_rpm: Optional[int] = None
-    rate_limit_tpm: Optional[int] = None
-    metadata: Optional[dict] = None
+    provider_type: str | None = None
+    display_name: str | None = None
+    base_url: str | None = None
+    api_key: str | None = None
+    api_key_env: str | None = None
+    region: str | None = None
+    enabled: bool | None = None
+    priority: int | None = None
+    max_retries: int | None = None
+    timeout_seconds: int | None = None
+    rate_limit_rpm: int | None = None
+    rate_limit_tpm: int | None = None
+    metadata: dict | None = None
 
 
 class ProviderToggleResponse(BaseModel):
@@ -122,38 +122,38 @@ class CandidateCreate(BaseModel):
     tier: str
     priority: int = 100
     enabled: bool = True
-    cost_per_1k_prompt_tokens: Optional[float] = None
-    cost_per_1k_completion_tokens: Optional[float] = None
-    max_tokens: Optional[int] = None
+    cost_per_1k_prompt_tokens: float | None = None
+    cost_per_1k_completion_tokens: float | None = None
+    max_tokens: int | None = None
     supports_streaming: bool = True
     supports_tools: bool = False
     supports_vision: bool = False
-    metadata: Optional[dict] = None
+    metadata: dict | None = None
 
 
 class CandidateUpdate(BaseModel):
     """Request body for updating a model candidate."""
 
-    logical_model: Optional[str] = None
-    provider_id: Optional[str] = None
-    provider_model_id: Optional[str] = None
-    tier: Optional[str] = None
-    priority: Optional[int] = None
-    enabled: Optional[bool] = None
-    cost_per_1k_prompt_tokens: Optional[float] = None
-    cost_per_1k_completion_tokens: Optional[float] = None
-    max_tokens: Optional[int] = None
-    supports_streaming: Optional[bool] = None
-    supports_tools: Optional[bool] = None
-    supports_vision: Optional[bool] = None
-    metadata: Optional[dict] = None
+    logical_model: str | None = None
+    provider_id: str | None = None
+    provider_model_id: str | None = None
+    tier: str | None = None
+    priority: int | None = None
+    enabled: bool | None = None
+    cost_per_1k_prompt_tokens: float | None = None
+    cost_per_1k_completion_tokens: float | None = None
+    max_tokens: int | None = None
+    supports_streaming: bool | None = None
+    supports_tools: bool | None = None
+    supports_vision: bool | None = None
+    metadata: dict | None = None
 
 
 class SettingUpdate(BaseModel):
     """Request body for updating a setting."""
 
     value: str | int | float | bool | dict | list
-    description: Optional[str] = None
+    description: str | None = None
 
 
 # ============================================================================
@@ -175,7 +175,7 @@ async def require_auth(request: Request) -> None:
             raise HTTPException(status_code=401, detail="Not authenticated or session expired")
     except MissingConfigError as e:
         logger.error(f"Auth configuration error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 # ============================================================================
@@ -216,7 +216,7 @@ async def login(login_data: LoginRequest, response: Response):
 
     except MissingConfigError as e:
         logger.error(f"Auth configuration error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.post("/auth/logout", response_model=LogoutResponse)
@@ -269,7 +269,7 @@ def parse_time_window(window: str) -> int:
         raise HTTPException(
             status_code=400,
             detail=f"Invalid time window format. Use format like '1h', '24h', '7d'. Error: {e}",
-        )
+        ) from e
 
 
 @api_router.get("/metrics/summary", dependencies=[Depends(require_auth)])
@@ -379,7 +379,7 @@ async def update_setting(key: str, update: SettingUpdate):
 
     except Exception as e:
         logger.error(f"Error updating setting {key}: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.post("/settings", dependencies=[Depends(require_auth)])
@@ -434,10 +434,8 @@ async def update_settings_bulk(updates: dict):
                 elif value.lower() == "on":
                     value = True
                 else:
-                    try:
+                    with contextlib.suppress(ValueError):
                         value = float(value)
-                    except ValueError:
-                        pass  # Keep as string
 
             await db.set_setting(key=key, value=value, updated_by="admin")
 
@@ -472,7 +470,7 @@ async def update_settings_bulk(updates: dict):
 
     except Exception as e:
         logger.error(f"Error updating settings: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 # ============================================================================
@@ -521,7 +519,7 @@ async def create_provider(provider: ProviderCreate):
 
     except Exception as e:
         logger.error(f"Error creating provider: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.get("/providers/{provider_id}", dependencies=[Depends(require_auth)])
@@ -742,9 +740,9 @@ async def create_logical_model():
 
 @api_router.get("/candidates", dependencies=[Depends(require_auth)])
 async def get_candidates(
-    logical_model: Optional[str] = None,
-    provider_id: Optional[str] = None,
-    tier: Optional[str] = None,
+    logical_model: str | None = None,
+    provider_id: str | None = None,
+    tier: str | None = None,
     enabled_only: bool = False,
 ):
     """Get model candidates with optional filters.
@@ -766,9 +764,9 @@ async def get_candidates(
 
 @api_router.get("/models/candidates", dependencies=[Depends(require_auth)])
 async def get_model_candidates_alias(
-    logical_model: Optional[str] = None,
-    provider_id: Optional[str] = None,
-    tier: Optional[str] = None,
+    logical_model: str | None = None,
+    provider_id: str | None = None,
+    tier: str | None = None,
     enabled_only: bool = False,
 ):
     """Alias for /candidates endpoint (for template compatibility).
@@ -788,9 +786,9 @@ async def get_model_candidates_alias(
 @api_router.get("/candidates/table-rows", dependencies=[Depends(require_auth)])
 async def get_candidates_table_rows(
     request: Request,
-    logical_model: Optional[str] = None,
-    provider_id: Optional[str] = None,
-    tier: Optional[str] = None,
+    logical_model: str | None = None,
+    provider_id: str | None = None,
+    tier: str | None = None,
     enabled_only: bool = False,
 ):
     """Get model candidates as HTML table rows for HTMX.
@@ -848,7 +846,7 @@ async def create_candidate(candidate: CandidateCreate):
 
     except Exception as e:
         logger.error(f"Error creating candidate: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.put("/candidates/{candidate_id}", dependencies=[Depends(require_auth)])
@@ -940,7 +938,7 @@ async def discover_models(provider_id: str, request: Request):
             "discovery_results.html",
             {
                 "request": request,
-                "error": f"Failed to query provider: {str(e)}",
+                "error": f"Failed to query provider: {e!s}",
                 "models": [],
                 "provider": {"display_name": provider_id},
             },
@@ -1029,9 +1027,7 @@ async def get_latest_health():
 
 
 @api_router.get("/requests", dependencies=[Depends(require_auth)])
-async def get_requests(
-    limit: int = 100, status: Optional[str] = None, provider_id: Optional[str] = None
-):
+async def get_requests(limit: int = 100, status: str | None = None, provider_id: str | None = None):
     """Get recent request logs with optional filters.
 
     Args:
@@ -1110,8 +1106,8 @@ async def get_current_routing_mode(
         # Determine display (show global unless all ingress override)
         if by_ingress:
             modes_set = set(by_ingress.values())
-            if len(modes_set) == 1 and list(modes_set)[0] != global_mode:
-                display_mode = list(modes_set)[0]
+            if len(modes_set) == 1 and next(iter(modes_set)) != global_mode:
+                display_mode = next(iter(modes_set))
                 mode_label = f"{display_mode} (all)"
             else:
                 display_mode = global_mode
@@ -1141,7 +1137,7 @@ async def get_current_routing_mode(
         # Return error state on any exception
         html = f"""<div class="flex items-center gap-2">
             <span class="text-xs opacity-60">Mode:</span>
-            <span class="badge badge-error badge-sm" title="Error: {str(e)}">Error</span>
+            <span class="badge badge-error badge-sm" title="Error: {e!s}">Error</span>
             <a href="/admin/routing" class="text-xs opacity-70 hover:opacity-100" title="Configure routing">⚙️</a>
         </div>"""
         return Response(content=html, media_type="text/html")
@@ -1183,7 +1179,7 @@ async def update_routing_modes(request: Request):
         return {"status": "success", "message": "✓ Routing modes saved"}
     except Exception as e:
         logger.error(f"Failed to update routing modes: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.post("/routing/logical-models", dependencies=[Depends(require_auth)])
@@ -1211,7 +1207,7 @@ async def update_default_logical_models(request: Request):
         return {"status": "success", "message": "✓ Default logical models saved"}
     except Exception as e:
         logger.error(f"Failed to update logical models: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.post("/routing/passthrough", dependencies=[Depends(require_auth)])
@@ -1239,7 +1235,7 @@ async def update_passthrough_config(request: Request):
         return {"status": "success", "message": "✓ Pass-through configuration saved"}
     except Exception as e:
         logger.error(f"Failed to update passthrough config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.post("/routing/smart", dependencies=[Depends(require_auth)])
@@ -1299,7 +1295,7 @@ async def update_smart_routing_config(request: Request):
         return {"status": "success", "message": "✓ Smart routing configuration saved"}
     except Exception as e:
         logger.error(f"Failed to update smart routing config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.post("/routing/failover", dependencies=[Depends(require_auth)])
@@ -1353,7 +1349,7 @@ async def update_failover_config(request: Request):
         return {"status": "success", "message": "✓ Failover configuration saved"}
     except Exception as e:
         logger.error(f"Failed to update failover config: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 # ============================================================================
@@ -1379,26 +1375,26 @@ class CleanupResponse(BaseModel):
     """Response for cleanup operation."""
 
     skipped: bool
-    reason: Optional[str] = None
-    retention_days: Optional[int] = None
-    request_logs_deleted: Optional[int] = None
-    health_checks_deleted: Optional[int] = None
-    completed_at: Optional[int] = None
+    reason: str | None = None
+    retention_days: int | None = None
+    request_logs_deleted: int | None = None
+    health_checks_deleted: int | None = None
+    completed_at: int | None = None
 
 
 class ApiKeyCreate(BaseModel):
     """Request body for creating an API key."""
 
     name: str = Field(..., min_length=1, max_length=100)
-    quota_usd: Optional[float] = Field(None, ge=0)
+    quota_usd: float | None = Field(None, ge=0)
 
 
 class ApiKeyUpdate(BaseModel):
     """Request body for updating an API key."""
 
-    name: Optional[str] = None
-    enabled: Optional[bool] = None
-    quota_usd: Optional[float] = None
+    name: str | None = None
+    enabled: bool | None = None
+    quota_usd: float | None = None
 
 
 @api_router.get("/api-keys", dependencies=[Depends(require_auth)])
@@ -1440,7 +1436,7 @@ async def create_api_key(key_data: ApiKeyCreate):
         }
     except Exception as e:
         logger.error(f"Error creating API key: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=str(e)) from e
 
 
 @api_router.delete("/api-keys/{key_id}", dependencies=[Depends(require_auth)])
@@ -1543,6 +1539,26 @@ async def cache_clear():
     return {"status": "ok", "entries_cleared": count}
 
 
+@api_router.get("/cache/ttl-overrides", dependencies=[Depends(require_auth)])
+async def cache_ttl_get():
+    """Return current per-model/provider TTL overrides."""
+    from app.cache import _ttl_overrides_cache
+
+    return _ttl_overrides_cache.get("overrides", {})
+
+
+@api_router.put("/cache/ttl-overrides", dependencies=[Depends(require_auth)])
+async def cache_ttl_put(request: Request):
+    """Save per-model/provider TTL overrides."""
+    from app.cache import save_ttl_overrides
+
+    data = await request.json()
+    if not isinstance(data, dict):
+        return JSONResponse(status_code=400, content={"error": "Expected a JSON object"})
+    await save_ttl_overrides(data)
+    return {"status": "ok", "overrides": data}
+
+
 # ============================================================================
 # Latency stats
 # ============================================================================
@@ -1593,7 +1609,7 @@ async def internal_metrics():
 
 
 @api_router.get("/keypool", dependencies=[Depends(require_auth)])
-async def keypool_list(provider_id: str = None):
+async def keypool_list(provider_id: str | None = None):
     """List API keys in the pool (keys are not returned, only metadata)."""
     from app.key_pool import list_keys
 
@@ -1711,7 +1727,7 @@ async def shadow_delete_experiment(experiment_id: int):
 
 
 @api_router.get("/shadow/results", dependencies=[Depends(require_auth)])
-async def shadow_list_results(experiment_id: int = None, limit: int = 50, offset: int = 0):
+async def shadow_list_results(experiment_id: int | None = None, limit: int = 50, offset: int = 0):
     """List shadow comparison results."""
     from app.shadow import get_results
 
@@ -1735,6 +1751,36 @@ async def shadow_experiment_stats(experiment_id: int):
     from app.shadow import get_experiment_stats
 
     return await get_experiment_stats(experiment_id)
+
+
+@api_router.get("/shadow/export", dependencies=[Depends(require_auth)])
+async def shadow_export(
+    experiment_id: int | None = None,
+    format: str = "json",
+    limit: int = 1000,
+):
+    """Export shadow results as JSON or CSV for offline evaluation."""
+    import csv
+    import io
+
+    from app.shadow import get_results
+
+    results = await get_results(experiment_id=experiment_id, limit=limit)
+
+    if format == "csv":
+        if not results:
+            return Response(content="", media_type="text/csv")
+        output = io.StringIO()
+        writer = csv.DictWriter(output, fieldnames=results[0].keys())
+        writer.writeheader()
+        writer.writerows(results)
+        return Response(
+            content=output.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": "attachment; filename=shadow_results.csv"},
+        )
+
+    return results
 
 
 # Export router for compatibility with main.py imports

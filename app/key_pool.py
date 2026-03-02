@@ -25,7 +25,6 @@ import logging
 import time
 from dataclasses import dataclass
 from threading import Lock
-from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -36,19 +35,17 @@ DEFAULT_429_COOLDOWN = 60  # seconds, used when no Retry-After header
 class _KeyEntry:
     key: str
     weight: int = 1
-    label: Optional[str] = None
-    db_id: Optional[int] = None
+    label: str | None = None
+    db_id: int | None = None
     disabled: bool = False
-    disabled_reason: Optional[str] = None
+    disabled_reason: str | None = None
     cooldown_until: float = 0.0  # epoch timestamp
 
     @property
     def available(self) -> bool:
         if self.disabled:
             return False
-        if self.cooldown_until > time.time():
-            return False
-        return True
+        return not self.cooldown_until > time.time()
 
 
 class _ProviderPool:
@@ -58,18 +55,18 @@ class _ProviderPool:
     weight 3 appears 3 times for every 1 appearance of a weight-1 key.
     """
 
-    def __init__(self, entries: List[_KeyEntry]):
-        self._entries: List[_KeyEntry] = list(entries)
-        self._key_map: Dict[str, _KeyEntry] = {e.key: e for e in self._entries}
+    def __init__(self, entries: list[_KeyEntry]):
+        self._entries: list[_KeyEntry] = list(entries)
+        self._key_map: dict[str, _KeyEntry] = {e.key: e for e in self._entries}
         self._idx = 0
         self._lock = Lock()
 
         # Build weighted rotation order
-        self._rotation: List[_KeyEntry] = []
+        self._rotation: list[_KeyEntry] = []
         for entry in self._entries:
             self._rotation.extend([entry] * max(1, entry.weight))
 
-    def next(self) -> Optional[str]:
+    def next(self) -> str | None:
         """Return the next available key, skipping disabled/cooled-down keys.
 
         Returns None if no key is available right now.
@@ -90,7 +87,7 @@ class _ProviderPool:
                 return soonest.key
             return None
 
-    def _soonest_available(self) -> Optional[_KeyEntry]:
+    def _soonest_available(self) -> _KeyEntry | None:
         """Among non-disabled entries, return the one whose cooldown expires soonest."""
         best = None
         for entry in self._entries:
@@ -100,7 +97,7 @@ class _ProviderPool:
                 best = entry
         return best
 
-    def report_error(self, key: str, status_code: int, retry_after: Optional[int] = None):
+    def report_error(self, key: str, status_code: int, retry_after: int | None = None):
         """React to an error from the upstream provider for this key."""
         with self._lock:
             entry = self._key_map.get(key)
@@ -139,7 +136,7 @@ class _ProviderPool:
     def available_count(self) -> int:
         return sum(1 for e in self._entries if e.available)
 
-    def get_key_statuses(self) -> List[dict]:
+    def get_key_statuses(self) -> list[dict]:
         """Return per-key status for admin visibility (keys are masked)."""
         now = time.time()
         statuses = []
@@ -166,10 +163,10 @@ class KeyPool:
     """Global key pool manager across all providers."""
 
     def __init__(self):
-        self._pools: Dict[str, _ProviderPool] = {}
+        self._pools: dict[str, _ProviderPool] = {}
         self._lock = Lock()
 
-    def configure(self, provider_id: str, entries: List[_KeyEntry]):
+    def configure(self, provider_id: str, entries: list[_KeyEntry]):
         """Set or replace the key pool for a provider."""
         with self._lock:
             self._pools[provider_id] = _ProviderPool(entries)
@@ -179,7 +176,7 @@ class KeyPool:
                 f"Key pool for {provider_id}: {len(entries)} keys, total weight {total_weight}"
             )
 
-    def next_key(self, provider_id: str) -> Optional[str]:
+    def next_key(self, provider_id: str) -> str | None:
         """Get the next API key for a provider via weighted round-robin.
 
         Returns None if no pool is configured (adapter uses its default key).
@@ -195,7 +192,7 @@ class KeyPool:
         provider_id: str,
         api_key: str,
         status_code: int,
-        retry_after: Optional[int] = None,
+        retry_after: int | None = None,
     ):
         """Report an error for a specific key so the pool can react."""
         with self._lock:
@@ -216,7 +213,7 @@ class KeyPool:
             "keys": pool.get_key_statuses(),
         }
 
-    def get_all_stats(self) -> Dict[str, dict]:
+    def get_all_stats(self) -> dict[str, dict]:
         with self._lock:
             providers = list(self._pools.keys())
         return {pid: self.get_stats(pid) for pid in providers}
@@ -268,7 +265,7 @@ async def sync_pools_from_db():
         )
         rows = await cursor.fetchall()
 
-    pools: Dict[str, List[_KeyEntry]] = {}
+    pools: dict[str, list[_KeyEntry]] = {}
     for db_id, provider_id, api_key, label, weight in rows:
         entry = _KeyEntry(key=api_key, weight=weight or 1, label=label, db_id=db_id)
         pools.setdefault(provider_id, []).append(entry)
@@ -285,7 +282,7 @@ async def sync_pools_from_db():
 async def add_key(
     provider_id: str,
     api_key: str,
-    label: Optional[str] = None,
+    label: str | None = None,
     weight: int = 1,
 ) -> dict:
     from app.config import settings
@@ -308,7 +305,7 @@ async def add_key(
     return {"id": key_id, "provider_id": provider_id, "label": label, "weight": weight}
 
 
-async def update_key(key_id: int, data: dict) -> Optional[dict]:
+async def update_key(key_id: int, data: dict) -> dict | None:
     from app.config import settings
     from app.db import get_db_connection
 
@@ -350,7 +347,7 @@ async def remove_key(key_id: int) -> bool:
     return deleted
 
 
-async def list_keys(provider_id: Optional[str] = None) -> list:
+async def list_keys(provider_id: str | None = None) -> list:
     from app.config import settings
     from app.db import get_db_connection
 
@@ -368,4 +365,4 @@ async def list_keys(provider_id: Optional[str] = None) -> list:
             )
         rows = await cursor.fetchall()
         cols = [d[0] for d in cursor.description]
-        return [dict(zip(cols, r)) for r in rows]
+        return [dict(zip(cols, r, strict=False)) for r in rows]

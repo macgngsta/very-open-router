@@ -1,6 +1,6 @@
 """Anthropic API data models."""
 
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -9,19 +9,19 @@ class ContentBlock(BaseModel):
     """A content block in a message."""
 
     type: Literal["text", "tool_use", "tool_result"]
-    text: Optional[str] = None
-    id: Optional[str] = None
-    name: Optional[str] = None
-    input: Optional[Dict[str, Any]] = None
-    tool_use_id: Optional[str] = None
-    content: Optional[Union[str, List[Dict[str, Any]]]] = None
+    text: str | None = None
+    id: str | None = None
+    name: str | None = None
+    input: dict[str, Any] | None = None
+    tool_use_id: str | None = None
+    content: str | list[dict[str, Any]] | None = None
 
 
 class Message(BaseModel):
     """A message in the conversation."""
 
     role: Literal["user", "assistant"]
-    content: Union[str, List[ContentBlock]]
+    content: str | list[ContentBlock]
 
 
 class ToolDefinition(BaseModel):
@@ -29,23 +29,23 @@ class ToolDefinition(BaseModel):
 
     name: str
     description: str
-    input_schema: Dict[str, Any]
+    input_schema: dict[str, Any]
 
 
 class MessageRequest(BaseModel):
     """Anthropic Messages API request."""
 
     model: str
-    messages: List[Message]
+    messages: list[Message]
     max_tokens: int
-    system: Optional[Union[str, List[Dict[str, Any]]]] = None
-    temperature: Optional[float] = 1.0
-    top_p: Optional[float] = None
-    top_k: Optional[int] = None
-    stop_sequences: Optional[List[str]] = None
-    stream: Optional[bool] = False
-    tools: Optional[List[ToolDefinition]] = None
-    metadata: Optional[Dict[str, Any]] = None
+    system: str | list[dict[str, Any]] | None = None
+    temperature: float | None = 1.0
+    top_p: float | None = None
+    top_k: int | None = None
+    stop_sequences: list[str] | None = None
+    stream: bool | None = False
+    tools: list[ToolDefinition] | None = None
+    metadata: dict[str, Any] | None = None
 
 
 class Usage(BaseModel):
@@ -61,10 +61,10 @@ class MessageResponse(BaseModel):
     id: str
     type: Literal["message"] = "message"
     role: Literal["assistant"] = "assistant"
-    content: List[ContentBlock]
+    content: list[ContentBlock]
     model: str
-    stop_reason: Optional[str] = None
-    stop_sequence: Optional[str] = None
+    stop_reason: str | None = None
+    stop_sequence: str | None = None
     usage: Usage
 
 
@@ -94,7 +94,7 @@ class ContentBlockDeltaEvent(BaseModel):
 
     type: Literal["content_block_delta"] = "content_block_delta"
     index: int
-    delta: Dict[str, Any]
+    delta: dict[str, Any]
 
 
 class ContentBlockStopEvent(BaseModel):
@@ -108,8 +108,8 @@ class MessageDeltaEvent(BaseModel):
     """message_delta event."""
 
     type: Literal["message_delta"] = "message_delta"
-    delta: Dict[str, Any]
-    usage: Optional[Usage] = None
+    delta: dict[str, Any]
+    usage: Usage | None = None
 
 
 class MessageStopEvent(BaseModel):
@@ -124,24 +124,24 @@ class PingEvent(BaseModel):
     type: Literal["ping"] = "ping"
 
 
-MessageStreamEvent = Union[
-    MessageStartEvent,
-    ContentBlockStartEvent,
-    ContentBlockDeltaEvent,
-    ContentBlockStopEvent,
-    MessageDeltaEvent,
-    MessageStopEvent,
-    PingEvent,
-]
+MessageStreamEvent = (
+    MessageStartEvent
+    | ContentBlockStartEvent
+    | ContentBlockDeltaEvent
+    | ContentBlockStopEvent
+    | MessageDeltaEvent
+    | MessageStopEvent
+    | PingEvent
+)
 
 
 class CountTokensRequest(BaseModel):
     """Request for token counting."""
 
     model: str
-    messages: List[Message]
-    system: Optional[Union[str, List[Dict[str, Any]]]] = None
-    tools: Optional[List[ToolDefinition]] = None
+    messages: list[Message]
+    system: str | list[dict[str, Any]] | None = None
+    tools: list[ToolDefinition] | None = None
 
 
 class CountTokensResponse(BaseModel):
@@ -162,7 +162,7 @@ class ModelInfo(BaseModel):
 class ModelListResponse(BaseModel):
     """List of models."""
 
-    data: List[ModelInfo]
+    data: list[ModelInfo]
     has_more: bool
-    first_id: Optional[str] = None
-    last_id: Optional[str] = None
+    first_id: str | None = None
+    last_id: str | None = None

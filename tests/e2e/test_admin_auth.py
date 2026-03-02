@@ -8,7 +8,13 @@ import sys
 os.environ["ROUTER_ADMIN_TOKEN"] = "test-admin-token-123"
 os.environ["ROUTER_COOKIE_SECRET"] = "test-cookie-secret-456"
 
-from app.admin.auth import (
+import app.config
+from app.config import Settings
+
+# Re-create settings so env vars are picked up even if config was already imported
+app.config.settings = Settings()
+
+from app.admin.auth import (  # noqa: E402
     MissingConfigError,
     check_auth_configured,
     create_session_cookie,
@@ -21,6 +27,11 @@ from app.admin.auth import (
 
 async def test_auth_system():
     """Run comprehensive tests on the authentication system."""
+
+    # Ensure env vars are set and settings reflect them
+    os.environ["ROUTER_ADMIN_TOKEN"] = "test-admin-token-123"
+    os.environ["ROUTER_COOKIE_SECRET"] = "test-cookie-secret-456"
+    app.config.settings = Settings()
 
     print("=" * 60)
     print("Testing Admin Authentication System")
@@ -88,7 +99,12 @@ async def test_auth_system():
     print(f"  ✓ SameSite: {settings['samesite']}")
     print(f"  ✓ Max age: {settings['max_age']} seconds ({settings['max_age'] / 3600} hours)")
     assert settings["httponly"] is True, "Cookies should be HTTPOnly"
-    assert settings["secure"] is True, "Cookies should be Secure"
+    # secure=False in development/test environment, True in production
+    env = os.getenv("ENVIRONMENT", "development").lower()
+    if env in ("development", "dev", "local"):
+        assert settings["secure"] is False, "Cookies should not be Secure in dev mode"
+    else:
+        assert settings["secure"] is True, "Cookies should be Secure in production"
     print()
 
     # Test 9: Generate secure token
@@ -108,11 +124,12 @@ async def test_auth_system():
     old_token = os.environ.pop("ROUTER_ADMIN_TOKEN", None)
     old_secret = os.environ.pop("ROUTER_COOKIE_SECRET", None)
 
-    # Reload settings
-    from app import config
-    from app.config import Settings
-
-    config.settings = Settings()
+    # Force settings to have empty tokens (ignore .env file)
+    app.config.settings = Settings(
+        _env_file=None,
+        router_admin_token=None,
+        router_cookie_secret=None,
+    )
 
     try:
         await verify_admin_token("test")
@@ -133,7 +150,7 @@ async def test_auth_system():
         os.environ["ROUTER_ADMIN_TOKEN"] = old_token
     if old_secret:
         os.environ["ROUTER_COOKIE_SECRET"] = old_secret
-    config.settings = Settings()
+    app.config.settings = Settings()
     print()
 
     print("=" * 60)

@@ -1,10 +1,11 @@
 """Database setup and queries for Very Open Router."""
 
 import asyncio
+import contextlib
 import logging
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import aiosqlite
 
@@ -35,17 +36,18 @@ def get_db_connection(path: str) -> aiosqlite.Connection:
     """
 
     class OptimizedConnection:
-        def __init__(self, db_path):
+        def __init__(self, db_path: str):
             self.path = db_path
-            self.conn = None
+            self.conn: aiosqlite.Connection | None = None
 
-        async def __aenter__(self):
+        async def __aenter__(self) -> aiosqlite.Connection:
             self.conn = await aiosqlite.connect(self.path)
             await _apply_sqlite_optimizations(self.conn)
             return self.conn
 
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
-            await self.conn.close()
+        async def __aexit__(self, exc_type, exc_val, exc_tb):  # type: ignore[no-untyped-def]
+            if self.conn is not None:
+                await self.conn.close()
 
     return OptimizedConnection(path)
 
@@ -316,8 +318,8 @@ async def init_db():
 async def write_health(
     provider_id: str,
     ok: bool,
-    latency_ms: Optional[float] = None,
-    error_message: Optional[str] = None,
+    latency_ms: float | None = None,
+    error_message: str | None = None,
 ):
     """Write health check result to database."""
     checked_at = int(time.time() * 1000)  # milliseconds
@@ -345,7 +347,7 @@ async def write_health(
         await db.commit()
 
 
-async def batch_write_health(results: Dict[str, Dict[str, Any]]):
+async def batch_write_health(results: dict[str, dict[str, Any]]):
     """Write multiple health check results in a single transaction.
 
     This function is optimized for batch writes to reduce database I/O.
@@ -414,7 +416,7 @@ async def batch_write_health(results: Dict[str, Dict[str, Any]]):
         await db.commit()
 
 
-async def get_latest_states() -> Dict[str, Dict[str, Any]]:
+async def get_latest_states() -> dict[str, dict[str, Any]]:
     """Get latest health state for all providers."""
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
@@ -437,7 +439,7 @@ async def get_latest_states() -> Dict[str, Dict[str, Any]]:
 
 async def get_health_history(
     provider_id: str, limit: int = 100, page: int = 1, page_size: int = 50
-) -> tuple[List[Dict[str, Any]], int]:
+) -> tuple[list[dict[str, Any]], int]:
     """Get health check history for a provider with pagination.
 
     Args:
@@ -525,7 +527,7 @@ _REQUEST_LOG_INSERT_SQL = f"""
 """
 
 
-def _entry_to_row(entry: Dict[str, Any]) -> tuple:
+def _entry_to_row(entry: dict[str, Any]) -> tuple:
     """Convert a log entry dict to a row tuple matching _REQUEST_LOG_COLUMNS."""
     return (
         entry.get("request_id"),
@@ -555,7 +557,7 @@ def _entry_to_row(entry: Dict[str, Any]) -> tuple:
     )
 
 
-async def write_request_log(log_entry: Dict[str, Any]):
+async def write_request_log(log_entry: dict[str, Any]):
     """Write a single request log entry to database.
 
     For production use, prefer RequestLogQueue.enqueue() for batched writes.
@@ -563,7 +565,7 @@ async def write_request_log(log_entry: Dict[str, Any]):
     await batch_write_request_logs([log_entry])
 
 
-async def batch_write_request_logs(log_entries: List[Dict[str, Any]]):
+async def batch_write_request_logs(log_entries: list[dict[str, Any]]):
     """Write multiple request log entries in a single transaction.
 
     This function is optimized for batch writes to reduce SQLite lock contention.
@@ -602,11 +604,11 @@ class RequestLogQueue:
         """
         self.batch_size = batch_size
         self.flush_interval = flush_interval
-        self._queue: asyncio.Queue[Dict[str, Any]] = asyncio.Queue()
-        self._writer_task: Optional[asyncio.Task] = None
+        self._queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+        self._writer_task: asyncio.Task | None = None
         self._running = False
 
-    def enqueue(self, log_entry: Dict[str, Any]):
+    def enqueue(self, log_entry: dict[str, Any]):
         """
         Add a log entry to the queue (non-blocking).
 
@@ -639,10 +641,8 @@ class RequestLogQueue:
         # Cancel writer task
         if self._writer_task:
             self._writer_task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._writer_task
-            except asyncio.CancelledError:
-                pass
 
         # Flush remaining entries
         await self.flush()
@@ -681,7 +681,7 @@ class RequestLogQueue:
                         timeout=1.0,  # Check running flag every second
                     )
                     batch.append(entry)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
 
                 # Check if we should flush
@@ -706,7 +706,7 @@ class RequestLogQueue:
 
 
 # Global request log queue instance
-_request_log_queue: Optional[RequestLogQueue] = None
+_request_log_queue: RequestLogQueue | None = None
 
 
 def get_request_log_queue() -> RequestLogQueue:
@@ -717,7 +717,7 @@ def get_request_log_queue() -> RequestLogQueue:
     return _request_log_queue
 
 
-async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
+async def get_recent_requests(limit: int = 100) -> list[dict[str, Any]]:
     """Get recent request logs for debugging."""
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
@@ -762,7 +762,7 @@ async def get_recent_requests(limit: int = 100) -> List[Dict[str, Any]]:
             ]
 
 
-async def get_request_by_id(request_id: str) -> Optional[Dict[str, Any]]:
+async def get_request_by_id(request_id: str) -> dict[str, Any] | None:
     """Get a specific request log by ID."""
     async with get_db_connection(get_metrics_db_path()) as db:
         db.row_factory = aiosqlite.Row
@@ -806,7 +806,7 @@ async def get_request_by_id(request_id: str) -> Optional[Dict[str, Any]]:
             }
 
 
-async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict[str, Any]:
+async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> dict[str, Any]:
     """Get provider statistics for the scoring system."""
     cutoff_time = int((time.time() - window_minutes * 60) * 1000)
 
@@ -844,7 +844,7 @@ async def get_provider_stats(provider_id: str, window_minutes: int = 60) -> Dict
 # ============================================================================
 
 
-async def get_setting(key: str) -> Optional[Any]:
+async def get_setting(key: str) -> Any | None:
     """Get a setting value by key, converting to appropriate Python type."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -878,7 +878,7 @@ async def get_setting(key: str) -> Optional[Any]:
 
 
 async def set_setting(
-    key: str, value: Any, description: Optional[str] = None, updated_by: Optional[str] = None
+    key: str, value: Any, description: str | None = None, updated_by: str | None = None
 ) -> None:
     """Set a setting value, automatically detecting type."""
     import json
@@ -914,7 +914,7 @@ async def set_setting(
         await db.commit()
 
 
-async def get_all_settings() -> Dict[str, Dict[str, Any]]:
+async def get_all_settings() -> dict[str, dict[str, Any]]:
     """Get all settings as a dictionary with metadata."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -961,7 +961,7 @@ async def get_all_settings() -> Dict[str, Dict[str, Any]]:
 # ============================================================================
 
 
-async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
+async def get_providers(enabled_only: bool = False) -> list[dict[str, Any]]:
     """Get all providers, optionally filtering to enabled only."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1010,7 +1010,7 @@ async def get_providers(enabled_only: bool = False) -> List[Dict[str, Any]]:
             return result
 
 
-async def get_provider(provider_id: str) -> Optional[Dict[str, Any]]:
+async def get_provider(provider_id: str) -> dict[str, Any] | None:
     """Get a single provider by ID."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1052,7 +1052,7 @@ async def get_provider(provider_id: str) -> Optional[Dict[str, Any]]:
             }
 
 
-async def create_provider(provider_data: Dict[str, Any]) -> str:
+async def create_provider(provider_data: dict[str, Any]) -> str:
     """Create a new provider. Returns provider_id."""
     import json
 
@@ -1095,7 +1095,7 @@ async def create_provider(provider_data: Dict[str, Any]) -> str:
     return provider_id
 
 
-async def update_provider(provider_id: str, updates: Dict[str, Any]) -> bool:
+async def update_provider(provider_id: str, updates: dict[str, Any]) -> bool:
     """Update an existing provider. Returns True if updated, False if not found."""
     import json
 
@@ -1163,7 +1163,7 @@ async def delete_provider(provider_id: str) -> bool:
 # ============================================================================
 
 
-async def get_logical_models(enabled_only: bool = False) -> List[Dict[str, Any]]:
+async def get_logical_models(enabled_only: bool = False) -> list[dict[str, Any]]:
     """Get all logical models."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1197,11 +1197,11 @@ async def get_logical_models(enabled_only: bool = False) -> List[Dict[str, Any]]
 
 
 async def get_candidates(
-    logical_model: Optional[str] = None,
-    provider_id: Optional[str] = None,
-    tier: Optional[str] = None,
+    logical_model: str | None = None,
+    provider_id: str | None = None,
+    tier: str | None = None,
     enabled_only: bool = False,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Get model candidates with optional filters."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1266,7 +1266,7 @@ async def get_candidates(
             return result
 
 
-async def create_candidate(candidate_data: Dict[str, Any]) -> int:
+async def create_candidate(candidate_data: dict[str, Any]) -> int:
     """Create a new model candidate. Returns candidate ID."""
     import json
 
@@ -1306,7 +1306,7 @@ async def create_candidate(candidate_data: Dict[str, Any]) -> int:
         return cursor.lastrowid
 
 
-async def update_candidate(candidate_id: int, updates: Dict[str, Any]) -> bool:
+async def update_candidate(candidate_id: int, updates: dict[str, Any]) -> bool:
     """Update an existing model candidate. Returns True if updated, False if not found."""
     import json
 
@@ -1356,7 +1356,7 @@ async def update_candidate(candidate_id: int, updates: Dict[str, Any]) -> bool:
         return cursor.rowcount > 0
 
 
-async def get_candidate(candidate_id: int) -> Optional[Dict[str, Any]]:
+async def get_candidate(candidate_id: int) -> dict[str, Any] | None:
     """Get a single model candidate by ID."""
     candidates = await get_candidates()
     for candidate in candidates:
@@ -1387,9 +1387,9 @@ async def write_audit_log(
     action: str,
     entity_type: str,
     entity_id: str,
-    changes: Optional[Dict[str, Any]] = None,
-    changed_by: Optional[str] = None,
-    reason: Optional[str] = None,
+    changes: dict[str, Any] | None = None,
+    changed_by: str | None = None,
+    reason: str | None = None,
 ) -> None:
     """Write an audit log entry for configuration changes."""
     import json
@@ -1411,8 +1411,8 @@ async def write_audit_log(
 
 
 async def get_audit_log(
-    entity_type: Optional[str] = None, entity_id: Optional[str] = None, limit: int = 100
-) -> List[Dict[str, Any]]:
+    entity_type: str | None = None, entity_id: str | None = None, limit: int = 100
+) -> list[dict[str, Any]]:
     """Get audit log entries with optional filters."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1465,7 +1465,7 @@ async def get_audit_log(
 # ============================================================================
 
 
-async def get_api_keys() -> List[Dict[str, Any]]:
+async def get_api_keys() -> list[dict[str, Any]]:
     """Get all API keys."""
     async with get_db_connection(app.config.settings.database_path) as db:
         db.row_factory = aiosqlite.Row
@@ -1479,7 +1479,7 @@ async def get_api_keys() -> List[Dict[str, Any]]:
 
 
 async def create_api_key(
-    name: str, hashed_key: str, key_prefix: str, quota_usd: Optional[float] = None
+    name: str, hashed_key: str, key_prefix: str, quota_usd: float | None = None
 ) -> int:
     """Create a new API key."""
     now = int(time.time() * 1000)
@@ -1503,7 +1503,7 @@ async def delete_api_key(key_id: int) -> bool:
         return cursor.rowcount > 0
 
 
-async def update_api_key(key_id: int, updates: Dict[str, Any]) -> bool:
+async def update_api_key(key_id: int, updates: dict[str, Any]) -> bool:
     """Update an API key."""
     allowed_fields = {"name", "enabled", "quota_usd"}
     fields = []

@@ -39,7 +39,7 @@ Cache identical requests to avoid redundant API calls. High impact for dev workf
 - [x] LRU eviction with configurable max entries
 - [x] Admin cache clear endpoint (`/admin/api/cache/clear`)
 - [x] Streaming-aware (assemble streamed response, cache, replay as SSE stream)
-- [ ] Per-model/provider TTL configuration via admin UI
+- [x] Per-model/provider TTL configuration via admin UI
 
 ### Token-Aware Rate Limiting
 Per-provider RPM/TPM tracking with backpressure.
@@ -83,9 +83,7 @@ Export traces and metrics for teams with existing observability stacks.
 - [x] Prometheus gauge: `router_providers_healthy`
 - [x] Configurable via env vars (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`)
 - [x] Auto-instrumentation of FastAPI routes via `opentelemetry-instrumentation-fastapi`
-- [ ] Trace context propagation to upstream providers
-
-## Future
+- [x] Trace context propagation to upstream providers (W3C `traceparent` header)
 
 ### Shadow Mode / A/B Testing
 Send requests to multiple models, compare outputs without affecting production traffic.
@@ -98,4 +96,9 @@ Send requests to multiple models, compare outputs without affecting production t
 - [x] Experiment CRUD API (`/admin/api/shadow/experiments`)
 - [x] Aggregate stats per experiment (latency, tokens, error rates)
 - [x] PII redaction hook (`redact()`) — pass-through by default, drop-in replacement ready
-- [ ] Export comparison data for offline evaluation (CSV/JSON download)
+- [x] Export comparison data for offline evaluation (CSV/JSON download via `/admin/api/shadow/export`)
+
+## Future
+
+- [ ] Pre-built Docker images on GHCR (GitHub Actions workflow to build + push on tag)
+- [ ] Helm chart for Kubernetes

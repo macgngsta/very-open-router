@@ -11,7 +11,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from threading import RLock
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import aiosqlite
 from pydantic import BaseModel
@@ -28,17 +28,17 @@ class ProviderConfig(BaseModel):
     provider_id: str
     provider_type: str
     display_name: str
-    base_url: Optional[str] = None
-    api_key: Optional[str] = None
-    api_key_env: Optional[str] = None
-    region: Optional[str] = None
+    base_url: str | None = None
+    api_key: str | None = None
+    api_key_env: str | None = None
+    region: str | None = None
     enabled: bool = True
     priority: int = 100
     max_retries: int = 3
     timeout_seconds: int = 30
-    rate_limit_rpm: Optional[int] = None
-    rate_limit_tpm: Optional[int] = None
-    metadata: Optional[Dict[str, Any]] = None
+    rate_limit_rpm: int | None = None
+    rate_limit_tpm: int | None = None
+    metadata: dict[str, Any] | None = None
     created_at: int
     updated_at: int
 
@@ -53,13 +53,13 @@ class ModelConfig(BaseModel):
     tier: str
     priority: int = 100
     enabled: bool = True
-    cost_per_1k_prompt_tokens: Optional[float] = None
-    cost_per_1k_completion_tokens: Optional[float] = None
-    max_tokens: Optional[int] = None
+    cost_per_1k_prompt_tokens: float | None = None
+    cost_per_1k_completion_tokens: float | None = None
+    max_tokens: int | None = None
     supports_streaming: bool = True
     supports_tools: bool = False
     supports_vision: bool = False
-    metadata: Optional[Dict[str, Any]] = None
+    metadata: dict[str, Any] | None = None
     created_at: int
     updated_at: int
 
@@ -69,7 +69,7 @@ class LogicalModelConfig(BaseModel):
 
     model_name: str
     display_name: str
-    description: Optional[str] = None
+    description: str | None = None
     tier: str
     enabled: bool = True
     created_at: int
@@ -93,26 +93,26 @@ class ConfigSnapshot:
     """
 
     version: int
-    settings: Dict[str, Any] = field(default_factory=dict)
-    providers: Dict[str, ProviderConfig] = field(default_factory=dict)
-    logical_models: Dict[str, LogicalModelConfig] = field(default_factory=dict)
-    model_registry: Dict[str, List[ModelConfig]] = field(default_factory=dict)
+    settings: dict[str, Any] = field(default_factory=dict)
+    providers: dict[str, ProviderConfig] = field(default_factory=dict)
+    logical_models: dict[str, LogicalModelConfig] = field(default_factory=dict)
+    model_registry: dict[str, list[ModelConfig]] = field(default_factory=dict)
     loaded_at: float = field(default_factory=time.time)
 
     def get_setting(self, key: str, default: Any = None) -> Any:
         """Get a setting value with optional default."""
         return self.settings.get(key, default)
 
-    def get_provider(self, provider_id: str) -> Optional[ProviderConfig]:
+    def get_provider(self, provider_id: str) -> ProviderConfig | None:
         """Get a provider configuration by ID."""
         return self.providers.get(provider_id)
 
-    def get_enabled_providers(self) -> List[ProviderConfig]:
+    def get_enabled_providers(self) -> list[ProviderConfig]:
         """Get list of enabled providers, sorted by priority."""
         enabled = [p for p in self.providers.values() if p.enabled]
         return sorted(enabled, key=lambda p: p.priority)
 
-    def get_models_for_logical(self, logical_model: str) -> List[ModelConfig]:
+    def get_models_for_logical(self, logical_model: str) -> list[ModelConfig]:
         """Get all model candidates for a logical model."""
         if logical_model not in self.model_registry:
             return []
@@ -121,7 +121,7 @@ class ConfigSnapshot:
         enabled = [m for m in models if m.enabled]
         return sorted(enabled, key=lambda m: m.priority)
 
-    def get_models_for_tier(self, tier: str) -> List[ModelConfig]:
+    def get_models_for_tier(self, tier: str) -> list[ModelConfig]:
         """Get all model candidates for a specific tier."""
         result = []
         for models_list in self.model_registry.values():
@@ -158,10 +158,10 @@ class ConfigManager:
             db_path: Path to SQLite database file
         """
         self.db_path = db_path
-        self._current_snapshot: Optional[ConfigSnapshot] = None
+        self._current_snapshot: ConfigSnapshot | None = None
         self._lock = RLock()
         self._version = 0
-        self._watch_task: Optional[asyncio.Task] = None
+        self._watch_task: asyncio.Task | None = None
         self._stop_watch = False
 
         # Track last known update times and row counts for change detection
@@ -230,7 +230,7 @@ class ConfigManager:
 
         return snapshot
 
-    async def _load_settings(self, db: aiosqlite.Connection) -> Dict[str, Any]:
+    async def _load_settings(self, db: aiosqlite.Connection) -> dict[str, Any]:
         """Load app settings from database."""
         settings = {}
 
@@ -261,7 +261,7 @@ class ConfigManager:
 
         return settings
 
-    async def _load_providers(self, db: aiosqlite.Connection) -> Dict[str, ProviderConfig]:
+    async def _load_providers(self, db: aiosqlite.Connection) -> dict[str, ProviderConfig]:
         """Load provider configurations from database."""
         providers = {}
 
@@ -308,7 +308,7 @@ class ConfigManager:
 
         return providers
 
-    async def _load_logical_models(self, db: aiosqlite.Connection) -> Dict[str, LogicalModelConfig]:
+    async def _load_logical_models(self, db: aiosqlite.Connection) -> dict[str, LogicalModelConfig]:
         """Load logical model configurations from database."""
         logical_models = {}
 
@@ -337,13 +337,13 @@ class ConfigManager:
 
         return logical_models
 
-    async def _load_model_registry(self, db: aiosqlite.Connection) -> Dict[str, List[ModelConfig]]:
+    async def _load_model_registry(self, db: aiosqlite.Connection) -> dict[str, list[ModelConfig]]:
         """Load model candidates and build registry.
 
         Returns:
             Dictionary mapping logical_model -> List[ModelConfig]
         """
-        registry: Dict[str, List[ModelConfig]] = {}
+        registry: dict[str, list[ModelConfig]] = {}
 
         async with db.execute("""
             SELECT id, logical_model, provider_id, provider_model_id, tier, priority, enabled,
@@ -411,45 +411,47 @@ class ConfigManager:
                     "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM app_settings"
                 ) as cursor:
                     row = await cursor.fetchone()
-                    if row:
-                        if (
-                            row["max_updated"] and row["max_updated"] > self._last_settings_update
-                        ) or row["cnt"] != self._last_settings_count:
-                            return True
+                    if row and (
+                        (row["max_updated"] and row["max_updated"] > self._last_settings_update)
+                        or row["cnt"] != self._last_settings_count
+                    ):
+                        return True
 
                 # Check providers
                 async with db.execute(
                     "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM providers"
                 ) as cursor:
                     row = await cursor.fetchone()
-                    if row:
-                        if (
-                            row["max_updated"] and row["max_updated"] > self._last_providers_update
-                        ) or row["cnt"] != self._last_providers_count:
-                            return True
+                    if row and (
+                        (row["max_updated"] and row["max_updated"] > self._last_providers_update)
+                        or row["cnt"] != self._last_providers_count
+                    ):
+                        return True
 
                 # Check logical models
                 async with db.execute(
                     "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM logical_models"
                 ) as cursor:
                     row = await cursor.fetchone()
-                    if row:
-                        if (
+                    if row and (
+                        (
                             row["max_updated"]
                             and row["max_updated"] > self._last_logical_models_update
-                        ) or row["cnt"] != self._last_logical_models_count:
-                            return True
+                        )
+                        or row["cnt"] != self._last_logical_models_count
+                    ):
+                        return True
 
                 # Check model candidates
                 async with db.execute(
                     "SELECT MAX(updated_at) as max_updated, COUNT(*) as cnt FROM model_candidates"
                 ) as cursor:
                     row = await cursor.fetchone()
-                    if row:
-                        if (
-                            row["max_updated"] and row["max_updated"] > self._last_models_update
-                        ) or row["cnt"] != self._last_models_count:
-                            return True
+                    if row and (
+                        (row["max_updated"] and row["max_updated"] > self._last_models_update)
+                        or row["cnt"] != self._last_models_count
+                    ):
+                        return True
 
                 return False
 

@@ -11,7 +11,6 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from threading import Lock
-from typing import Dict
 
 WINDOW_SECONDS = 300  # 5-minute rolling window
 MAX_SAMPLES = 200  # cap per provider to bound memory
@@ -47,7 +46,7 @@ class LatencyTracker:
     """Thread-safe per-provider rolling latency window."""
 
     def __init__(self):
-        self._providers: Dict[str, _ProviderWindow] = {}
+        self._providers: dict[str, _ProviderWindow] = {}
         self._lock = Lock()
 
     def record(self, provider_id: str, latency_ms: float):
@@ -63,7 +62,7 @@ class LatencyTracker:
                 return {"p50": None, "p95": None, "avg": None, "samples": 0}
             return pw.stats()
 
-    def get_all_stats(self) -> Dict[str, dict]:
+    def get_all_stats(self) -> dict[str, dict]:
         with self._lock:
             return {pid: pw.stats() for pid, pw in self._providers.items()}
 

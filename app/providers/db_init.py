@@ -5,7 +5,6 @@ all registered providers that don't have records yet.
 """
 
 import logging
-from typing import Set
 
 import aiosqlite
 
@@ -70,7 +69,7 @@ async def auto_initialize_providers(db_path: str) -> None:
             raise
 
 
-async def _get_existing_provider_types(db: aiosqlite.Connection) -> Set[str]:
+async def _get_existing_provider_types(db: aiosqlite.Connection) -> set[str]:
     """Get set of provider types/IDs that already exist in database.
 
     Checks both provider_type and provider_id columns so that providers
@@ -114,12 +113,13 @@ async def _create_provider_record(db: aiosqlite.Connection, provider_type: str) 
                 break
 
     has_secrets = False
-    if api_key_env and os.environ.get(api_key_env):
-        has_secrets = True
-    elif provider_type == "ollama":
-        has_secrets = True
-    elif provider_type == "bedrock" and (
-        os.environ.get("AWS_PROFILE") or os.environ.get("AWS_ACCESS_KEY_ID")
+    if (
+        (api_key_env and os.environ.get(api_key_env))
+        or provider_type == "ollama"
+        or (
+            provider_type == "bedrock"
+            and (os.environ.get("AWS_PROFILE") or os.environ.get("AWS_ACCESS_KEY_ID"))
+        )
     ):
         has_secrets = True
 

@@ -20,7 +20,7 @@ import logging
 import random
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from app.db import get_db_connection, get_metrics_db_path
 from app.models.canonical import CanonicalRequest, CanonicalResponse
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def redact(text: Optional[str]) -> Optional[str]:
+def redact(text: str | None) -> str | None:
     """Strip PII / sensitive data from text before storage.
 
     Current implementation is a pass-through.  Swap in a regex-based or
@@ -57,8 +57,8 @@ class ShadowExperiment:
     shadow_provider_id: str
     shadow_model_id: str
     sample_rate: float  # 0.0–1.0
-    ingress_filter: Optional[str]  # null = all
-    model_filter: Optional[str]  # null = all
+    ingress_filter: str | None  # null = all
+    model_filter: str | None  # null = all
     enabled: bool
     created_at: int
     updated_at: int
@@ -154,20 +154,20 @@ async def init_shadow_tables():
 # ---------------------------------------------------------------------------
 
 
-async def list_experiments() -> List[dict]:
+async def list_experiments() -> list[dict]:
     async with get_db_connection(get_metrics_db_path()) as db:
         cursor = await db.execute("SELECT * FROM shadow_experiments ORDER BY created_at DESC")
         cols = [d[0] for d in cursor.description]
         rows = await cursor.fetchall()
-        return [dict(zip(cols, r)) for r in rows]
+        return [dict(zip(cols, r, strict=False)) for r in rows]
 
 
-async def get_experiment(experiment_id: int) -> Optional[dict]:
+async def get_experiment(experiment_id: int) -> dict | None:
     async with get_db_connection(get_metrics_db_path()) as db:
         cursor = await db.execute("SELECT * FROM shadow_experiments WHERE id = ?", (experiment_id,))
         cols = [d[0] for d in cursor.description]
         row = await cursor.fetchone()
-        return dict(zip(cols, row)) if row else None
+        return dict(zip(cols, row, strict=False)) if row else None
 
 
 async def create_experiment(data: dict) -> dict:
@@ -200,7 +200,7 @@ async def create_experiment(data: dict) -> dict:
         return await get_experiment(cursor.lastrowid)
 
 
-async def update_experiment(experiment_id: int, data: dict) -> Optional[dict]:
+async def update_experiment(experiment_id: int, data: dict) -> dict | None:
     now = int(time.time() * 1000)
     fields = []
     values = []
@@ -247,19 +247,19 @@ async def delete_experiment(experiment_id: int) -> bool:
 # ---------------------------------------------------------------------------
 
 
-async def get_active_experiments() -> List[dict]:
+async def get_active_experiments() -> list[dict]:
     """Return all enabled experiments (cached in config_manager in future)."""
     async with get_db_connection(get_metrics_db_path()) as db:
         cursor = await db.execute("SELECT * FROM shadow_experiments WHERE enabled = 1")
         cols = [d[0] for d in cursor.description]
         rows = await cursor.fetchall()
-        return [dict(zip(cols, r)) for r in rows]
+        return [dict(zip(cols, r, strict=False)) for r in rows]
 
 
 def match_experiment(
-    experiments: List[dict],
+    experiments: list[dict],
     request: CanonicalRequest,
-) -> Optional[dict]:
+) -> dict | None:
     """Find the first experiment that matches this request and passes the sample coin flip."""
     for exp in experiments:
         # Ingress filter
@@ -295,7 +295,7 @@ async def _execute_shadow_request(
     model_id: str,
     request: CanonicalRequest,
     config_snapshot: Any,
-    settings_snapshot: Dict[str, Any],
+    settings_snapshot: dict[str, Any],
 ) -> CanonicalResponse:
     """Execute a single non-streaming request against the shadow provider."""
     from app.routing.executor import execute_single_attempt
@@ -328,7 +328,7 @@ async def run_shadow(
     primary_response: CanonicalResponse,
     primary_latency_ms: float,
     config_snapshot: Any,
-    settings_snapshot: Dict[str, Any],
+    settings_snapshot: dict[str, Any],
     selected: str = "primary",
 ):
     """Execute the shadow request and log both results.
@@ -431,10 +431,10 @@ async def run_shadow(
 
 
 async def get_results(
-    experiment_id: Optional[int] = None,
+    experiment_id: int | None = None,
     limit: int = 50,
     offset: int = 0,
-) -> List[dict]:
+) -> list[dict]:
     async with get_db_connection(get_metrics_db_path()) as db:
         if experiment_id:
             cursor = await db.execute(
@@ -449,15 +449,15 @@ async def get_results(
             )
         cols = [d[0] for d in cursor.description]
         rows = await cursor.fetchall()
-        return [dict(zip(cols, r)) for r in rows]
+        return [dict(zip(cols, r, strict=False)) for r in rows]
 
 
-async def get_result(result_id: int) -> Optional[dict]:
+async def get_result(result_id: int) -> dict | None:
     async with get_db_connection(get_metrics_db_path()) as db:
         cursor = await db.execute("SELECT * FROM shadow_results WHERE id = ?", (result_id,))
         cols = [d[0] for d in cursor.description]
         row = await cursor.fetchone()
-        return dict(zip(cols, row)) if row else None
+        return dict(zip(cols, row, strict=False)) if row else None
 
 
 async def get_experiment_stats(experiment_id: int) -> dict:
@@ -482,7 +482,7 @@ async def get_experiment_stats(experiment_id: int) -> dict:
         )
         row = await cursor.fetchone()
         cols = [d[0] for d in cursor.description]
-        stats = dict(zip(cols, row))
+        stats = dict(zip(cols, row, strict=False))
 
         # Round averages
         for key in ["avg_primary_latency_ms", "avg_shadow_latency_ms"]:

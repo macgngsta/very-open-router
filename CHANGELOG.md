@@ -7,7 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Migrated to uv as the full package manager** — `uv.lock` lockfile for reproducible builds, `uv sync` replaces pip install, Dockerfile uses uv for dependency installation
+- **Structured logging via structlog** — JSON output in production (`LOG_FORMAT=json`), coloured console output in development; wraps stdlib so existing `logging.getLogger()` calls work unchanged
+- **Expanded ruff lint rules** — added `UP` (pyupgrade), `B` (bugbear), `SIM` (simplify), `RUF` (ruff-specific); all `Optional[X]` converted to `X | None`, `raise ... from e` added to all except blocks
+- **Bumped requires-python to >=3.11** — enables native `X | Y` union syntax and modern stdlib features
+- **Added pyright type checking** — basic mode, 0 errors, 84 warnings; configured in pyproject.toml
+- **Added pytest-xdist** — parallel test execution (`make test-parallel` or `pytest -n auto`), ~2x speedup
+- **Consolidated config into pyproject.toml** — removed separate `pytest.ini`, all tool config in one place
+- **Dockerfile uses uv** — `COPY --from=ghcr.io/astral-sh/uv`, `uv sync --frozen` for fast, reproducible Docker builds
+- **Added Makefile** — `make dev`, `make test`, `make test-parallel`, `make lint`, `make fmt`, `make typecheck`, `make check`
+
 ### Added
+- **Per-model/provider cache TTL overrides**
+  - Admin UI in Settings page for configuring custom cache TTL per model (`model:gpt-4o`) or provider (`provider:openai`)
+  - Admin API: `GET/PUT /admin/api/cache/ttl-overrides`
+  - Model-level overrides take priority over provider-level; falls back to default 300s
+  - TTL overrides stored in `app_settings` table and loaded on startup
+- **Trace context propagation**
+  - W3C `traceparent` header forwarded to upstream providers when OpenTelemetry is active
+  - Implemented in OpenAI, Anthropic, Gemini, and Azure OpenAI adapters via base `_trace_headers()` method
+  - Enables end-to-end distributed tracing across the router and upstream LLM APIs
+- **Shadow results export**
+  - `GET /admin/api/shadow/export?format=json|csv` endpoint for offline evaluation
+  - Export button in shadow admin UI with JSON and CSV options
+  - Supports filtering by experiment ID and configurable row limits
 - **Shadow Mode / A/B Testing**
   - Dedicated `shadow_experiments` and `shadow_results` tables in the metrics DB
   - One-row-per-comparison schema with full request context, primary and shadow response metadata (latency, tokens, content, errors) side by side
@@ -20,8 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - PII redaction hook (`redact()`) — pass-through by default, drop-in scrubber ready
 - **API Key Pool**
   - Per-provider round-robin key selection to spread rate limits across multiple API keys
+  - Weighted key selection — assign priority weights to preferred keys
+  - Auto-disable keys on 401/403 authentication errors
+  - 429 cooldown with Retry-After support — keys automatically recover after cooldown period
   - `provider_key_pool` table in the config DB
-  - Admin API: `GET/POST/DELETE /admin/api/keypool`, `GET /admin/api/keypool/stats`
+  - Admin API: `GET/POST/PUT/DELETE /admin/api/keypool`, `GET /admin/api/keypool/stats`
   - Automatic integration with adapter factory — pooled keys override the provider's default key
   - Pools sync from DB on startup and on key add/remove
 - **First-Run Setup Wizard**

@@ -23,7 +23,6 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from threading import Lock
-from typing import Optional
 
 from app.models.canonical import (
     CanonicalRequest,
@@ -108,7 +107,7 @@ class ResponseCache:
         self.default_ttl = default_ttl
         self.stats = CacheStats()
 
-    def get(self, request: CanonicalRequest) -> Optional[CanonicalResponse]:
+    def get(self, request: CanonicalRequest) -> CanonicalResponse | None:
         key = _cache_key(request)
         with self._lock:
             entry = self._store.get(key)
@@ -139,7 +138,7 @@ class ResponseCache:
         self,
         request: CanonicalRequest,
         response: CanonicalResponse,
-        ttl: Optional[float] = None,
+        ttl: float | None = None,
     ) -> None:
         if response.error:
             return
@@ -174,7 +173,7 @@ class ResponseCache:
             self.stats.entries = 0
             return count
 
-    def get_entry(self, request: CanonicalRequest) -> Optional[CacheEntry]:
+    def get_entry(self, request: CanonicalRequest) -> CacheEntry | None:
         """Get a raw cache entry (used by streaming replay)."""
         key = _cache_key(request)
         with self._lock:
@@ -199,6 +198,62 @@ class ResponseCache:
     def get_stats(self) -> dict:
         with self._lock:
             return self.stats.to_dict()
+
+
+def get_ttl_for_request(model: str, provider_id: str = "") -> float | None:
+    """Resolve a TTL override for a model or provider.
+
+    Checks the ``cache.ttl_overrides`` setting (JSON dict) with keys:
+      - ``model:<name>``  → TTL in seconds for a specific model
+      - ``provider:<id>`` → TTL in seconds for a specific provider
+
+    Model-level overrides take priority.  Returns None to use the default.
+    """
+    overrides = _ttl_overrides_cache.get("overrides")
+    if not overrides:
+        return None
+    # Model-specific first
+    model_ttl = overrides.get(f"model:{model}")
+    if model_ttl is not None:
+        return float(model_ttl)
+    # Provider-level fallback
+    if provider_id:
+        provider_ttl = overrides.get(f"provider:{provider_id}")
+        if provider_ttl is not None:
+            return float(provider_ttl)
+    return None
+
+
+# In-memory cache of the TTL overrides dict (reloaded via load_ttl_overrides)
+_ttl_overrides_cache: dict = {}
+
+
+async def load_ttl_overrides():
+    """Load TTL overrides from the database into memory."""
+    try:
+        from app.db import get_setting
+
+        raw = await get_setting("cache.ttl_overrides")
+        if raw and isinstance(raw, str):
+            import json as _json
+
+            _ttl_overrides_cache["overrides"] = _json.loads(raw)
+        elif isinstance(raw, dict):
+            _ttl_overrides_cache["overrides"] = raw
+        else:
+            _ttl_overrides_cache["overrides"] = {}
+    except Exception:
+        _ttl_overrides_cache["overrides"] = {}
+
+
+async def save_ttl_overrides(overrides: dict):
+    """Persist TTL overrides to the database and refresh memory cache."""
+    from app.db import set_setting
+
+    await set_setting(
+        "cache.ttl_overrides", overrides, description="Per-model/provider cache TTL overrides"
+    )
+    _ttl_overrides_cache["overrides"] = overrides
 
 
 # Singleton instance used by route handlers

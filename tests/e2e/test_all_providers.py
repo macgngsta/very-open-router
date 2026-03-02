@@ -17,9 +17,16 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Dict, List
 
+import pytest
 import requests
+
+# These are manual e2e tests that require a live running server.
+# Skip them in automated pytest runs.
+pytestmark = pytest.mark.skipif(
+    not os.environ.get("E2E_LIVE_SERVER"),
+    reason="Set E2E_LIVE_SERVER=1 to run live provider tests",
+)
 
 # Configuration
 BASE_URL = "http://localhost:8080"
@@ -94,7 +101,7 @@ class TestResults:
         self.passed = 0
         self.failed = 0
         self.skipped = 0
-        self.failures: List[str] = []
+        self.failures: list[str] = []
 
     def add_pass(self):
         self.passed += 1
@@ -149,7 +156,7 @@ def test_health_check() -> bool:
         return False
 
 
-def test_provider_health() -> Dict[str, bool]:
+def test_provider_health() -> dict[str, bool]:
     """Test 2: Provider health checks"""
     print_test("Provider Health Status")
     try:
