@@ -35,7 +35,9 @@
                                    class="toggle toggle-success toggle-sm"
                                    {% if provider.get('enabled', True) %}checked{% endif %}
                                    hx-post="/admin/api/providers/{{ provider.get('provider_id', '') }}/toggle"
-                                   hx-swap="none">
+                                   hx-swap="none"
+                                   hx-indicator="#toggle-spinner-{{ loop.index }}">
+                            <span id="toggle-spinner-{{ loop.index }}" class="htmx-indicator loading loading-spinner loading-xs ml-1"></span>
                         </td>
                         <td>
                             {% set hs = provider.get('health_status', 'available') %}
@@ -51,17 +53,32 @@
                             <span class="badge badge-outline badge-error badge-sm">{{ hs }}</span>
                             {% endif %}
                         </td>
-                        <td class="text-sm opacity-50">-</td>
+                        <td class="text-sm max-w-xs">
+                            {% if provider.get('last_error') %}
+                            <span class="text-error truncate block max-w-[200px]" title="{{ provider.last_error }}">{{ provider.last_error }}</span>
+                            {% else %}
+                            <span class="opacity-40">-</span>
+                            {% endif %}
+                        </td>
                         <td>
-                            <div class="join">
+                            <div class="flex gap-1 items-center flex-wrap">
                                 <a href="/admin/providers/{{ provider.get('provider_id', '') }}/edit"
-                                   class="btn btn-outline btn-xs join-item">Edit</a>
+                                   class="btn btn-outline btn-xs">Edit</a>
+                                <button hx-post="/admin/api/providers/{{ provider.get('provider_id', '') }}/test"
+                                        hx-target="#test-result-{{ loop.index }}"
+                                        hx-swap="innerHTML"
+                                        hx-indicator="#test-spinner-{{ loop.index }}"
+                                        class="btn btn-outline btn-xs">
+                                    <span id="test-spinner-{{ loop.index }}" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                                    Test
+                                </button>
                                 <button hx-delete="/admin/api/providers/{{ provider.get('provider_id', '') }}"
                                         hx-confirm="Are you sure you want to delete this provider?"
                                         hx-target="closest tr"
                                         hx-swap="delete swap:1s"
-                                        class="btn btn-outline btn-error btn-xs join-item">Delete</button>
+                                        class="btn btn-outline btn-error btn-xs">Delete</button>
                             </div>
+                            <div id="test-result-{{ loop.index }}" class="mt-1 text-xs"></div>
                         </td>
                     </tr>
                     {% endfor %}
@@ -72,4 +89,24 @@
 </div>
 
 <div id="provider-details"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.body.addEventListener('htmx:afterRequest', function(event) {
+    var xhr = event.detail.xhr;
+    var target = event.detail.target;
+    if (!target || !target.id || !target.id.startsWith('test-result-')) return;
+    if (!xhr || xhr.status < 200 || xhr.status >= 300) return;
+    try {
+        var data = JSON.parse(xhr.responseText);
+        if (data.success) {
+            target.innerHTML = '<span class="badge badge-success badge-sm">OK ' + data.latency_ms + 'ms</span>';
+        } else {
+            target.innerHTML = '<span class="badge badge-error badge-sm" title="' + (data.error || '') + '">Failed</span>';
+        }
+    } catch(e) {}
+});
+</script>
 {% endblock %}
