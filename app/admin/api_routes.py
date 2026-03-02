@@ -820,7 +820,10 @@ async def get_candidates_table_rows(
         c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
 
     candidates.sort(
-        key=lambda c: (not (c.get("enabled", True) and c["provider_enabled"]), c.get("logical_model", "")),
+        key=lambda c: (
+            not (c.get("enabled", True) and c["provider_enabled"]),
+            c.get("logical_model", ""),
+        ),
     )
 
     return templates.TemplateResponse(

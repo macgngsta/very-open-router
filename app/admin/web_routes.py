@@ -869,7 +869,10 @@ async def models_list(
 
         # Sort: active (enabled + provider healthy) first, then by logical_model
         candidates.sort(
-            key=lambda c: (not (c.get("enabled", True) and c["provider_enabled"]), c.get("logical_model", "")),
+            key=lambda c: (
+                not (c.get("enabled", True) and c["provider_enabled"]),
+                c.get("logical_model", ""),
+            ),
         )
 
         # Calculate counts for logical models
