@@ -75,6 +75,10 @@ async def build_failover_chain(
         logger.warning(f"No candidates found for logical model '{logical_model}'")
         return []
 
+    from app.latency_tracker import latency_tracker
+
+    latency_threshold_ms = settings_snapshot.get("routing.failover.latency_threshold_ms", 5000.0)
+
     candidate_list = []
     for model_config in candidates:
         if not model_config.enabled:
@@ -89,7 +93,15 @@ async def build_failover_chain(
             logger.debug(f"Skipping candidate with disabled provider: {provider_id}")
             continue
 
-        candidate_list.append((model_config.priority, provider_id, model_config.provider_model_id))
+        # Deprioritize providers with degraded latency
+        priority = model_config.priority
+        if latency_tracker.is_degraded(provider_id, threshold_ms=latency_threshold_ms):
+            logger.info(
+                f"Deprioritizing degraded provider {provider_id} (p95 > {latency_threshold_ms}ms)"
+            )
+            priority += 10000
+
+        candidate_list.append((priority, provider_id, model_config.provider_model_id))
 
     # Sort by priority (ascending - lower priority numbers go first)
     candidate_list.sort(key=lambda x: x[0])

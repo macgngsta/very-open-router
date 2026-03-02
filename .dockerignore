@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+.env
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+data/
+tests/
+docs/
+scripts/
+*.md
+Makefile
+.mise.toml
+uv.lock

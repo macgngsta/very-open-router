@@ -6,6 +6,16 @@ services:
       - "${PORT:-5001}:5001"
     volumes:
       - router-data:/data
+    restart: unless-stopped
+    environment:
+      - DATABASE_PATH=/data/router.sqlite
+      - METRICS_DATABASE_PATH=/data/metrics.sqlite
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/healthz')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   router-data:

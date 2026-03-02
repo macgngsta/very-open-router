@@ -1542,5 +1542,31 @@ async def cache_clear():
     return {"status": "ok", "entries_cleared": count}
 
 
+# ============================================================================
+# Latency stats
+# ============================================================================
+
+
+@api_router.get("/latency/stats", dependencies=[Depends(require_auth)])
+async def latency_stats():
+    """Rolling p50/p95/avg latency per provider (5-minute window)."""
+    from app.latency_tracker import latency_tracker
+
+    return latency_tracker.get_all_stats()
+
+
+# ============================================================================
+# Rate limiter stats
+# ============================================================================
+
+
+@api_router.get("/ratelimit/stats", dependencies=[Depends(require_auth)])
+async def ratelimit_stats():
+    """Current rate-limit usage per provider."""
+    from app.rate_limiter import rate_limiter
+
+    return rate_limiter.get_all_stats()
+
+
 # Export router for compatibility with main.py imports
 router = api_router
