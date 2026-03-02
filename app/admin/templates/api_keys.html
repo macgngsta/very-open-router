@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% block title %}API Keys{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">API Key Management</h1>
+        <p class="text-sm opacity-70 mt-1">Manage API keys for authenticating requests to the router.</p>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="document.getElementById('create-key-modal').showModal()">Create Key</button>
+</div>
+
+<!-- Keys Table -->
+<div class="card bg-base-100 shadow">
+    <div class="card-body p-0">
+        <div class="overflow-x-auto">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Prefix</th>
+                        <th>Enabled</th>
+                        <th>Quota</th>
+                        <th>Usage</th>
+                        <th>Created</th>
+                        <th>Last Used</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="api-keys-table">
+                    {% for key in api_keys %}
+                    <tr id="key-row-{{ key.id }}" class="hover:bg-base-300">
+                        <td class="font-semibold">{{ key.name }}</td>
+                        <td><kbd class="kbd kbd-sm">vor_{{ key.key_prefix }}_...</kbd></td>
+                        <td>
+                            <input type="checkbox"
+                                   class="toggle toggle-success toggle-sm"
+                                   {% if key.enabled %}checked{% endif %}
+                                   hx-put="/admin/api/api-keys/{{ key.id }}"
+                                   hx-vals='{"enabled": {{ "false" if key.enabled else "true" }}}'
+                                   hx-swap="none"
+                                   hx-headers='{"Content-Type": "application/json"}'>
+                        </td>
+                        <td>
+                            {% if key.quota_usd is not none %}
+                            ${{ "%.2f" | format(key.quota_usd) }}
+                            {% else %}
+                            <span class="opacity-50">Unlimited</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if key.used_usd %}
+                            ${{ "%.4f" | format(key.used_usd) }}
+                            {% if key.quota_usd %}
+                            <progress class="progress progress-sm w-16 ml-1 {% if key.used_usd / key.quota_usd > 0.8 %}progress-error{% elif key.used_usd / key.quota_usd > 0.5 %}progress-warning{% else %}progress-success{% endif %}"
+                                      value="{{ (key.used_usd / key.quota_usd * 100) | int }}" max="100"></progress>
+                            {% endif %}
+                            {% else %}
+                            <span class="opacity-50">$0.00</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <time class="timeago text-xs" datetime="{{ key.created_at }}">
+                                {{ key.created_at | format_timestamp }}
+                            </time>
+                        </td>
+                        <td>
+                            {% if key.last_used_at %}
+                            <time class="timeago text-xs" datetime="{{ key.last_used_at }}">
+                                {{ key.last_used_at | format_timestamp }}
+                            </time>
+                            {% else %}
+                            <span class="opacity-40">Never</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button hx-delete="/admin/api/api-keys/{{ key.id }}"
+                                    hx-confirm="Are you sure you want to delete key '{{ key.name }}'?"
+                                    hx-target="#key-row-{{ key.id }}"
+                                    hx-swap="outerHTML swap:1s"
+                                    class="btn btn-outline btn-error btn-xs">Delete</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% if not api_keys %}
+                    <tr>
+                        <td colspan="8" class="text-center opacity-50 py-8">No API keys created yet.</td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Newly created key display -->
+<div id="new-key-display" class="hidden mt-4">
+    <div role="alert" class="alert alert-warning">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 shrink-0 stroke-current" fill="none" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div>
+            <h3 class="font-bold">Save this key now!</h3>
+            <p class="text-sm">This key will not be shown again.</p>
+            <div class="flex items-center gap-2 mt-2">
+                <kbd id="new-key-value" class="kbd text-xs break-all"></kbd>
+                <button class="btn btn-ghost btn-xs" onclick="navigator.clipboard.writeText(document.getElementById('new-key-value').textContent); showToast('Copied to clipboard');">Copy</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Key Modal -->
+<dialog id="create-key-modal" class="modal">
+    <div class="modal-box">
+        <form method="dialog">
+            <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">&#10005;</button>
+        </form>
+        <h3 class="text-lg font-bold mb-4">Create API Key</h3>
+        <form id="create-key-form" onsubmit="createApiKey(event)">
+            <fieldset class="fieldset mb-4">
+                <label class="label">Name</label>
+                <input type="text" name="name" required placeholder="e.g. my-app-prod" class="input w-full" minlength="1" maxlength="100">
+            </fieldset>
+            <fieldset class="fieldset mb-4">
+                <label class="label">Quota (USD, optional)</label>
+                <input type="number" name="quota_usd" placeholder="Leave blank for unlimited" class="input w-full" min="0" step="0.01">
+            </fieldset>
+            <button type="submit" class="btn btn-primary btn-sm" id="create-key-btn">
+                <span id="create-key-spinner" class="hidden loading loading-spinner loading-xs"></span>
+                Create
+            </button>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function createApiKey(e) {
+    e.preventDefault();
+    var form = document.getElementById('create-key-form');
+    var btn = document.getElementById('create-key-btn');
+    var spinner = document.getElementById('create-key-spinner');
+    var name = form.querySelector('[name="name"]').value;
+    var quota = form.querySelector('[name="quota_usd"]').value;
+
+    btn.disabled = true;
+    spinner.classList.remove('hidden');
+
+    try {
+        var body = {name: name};
+        if (quota) body.quota_usd = parseFloat(quota);
+
+        var resp = await fetch('/admin/api/api-keys', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+
+        var data = await resp.json();
+        if (!resp.ok) {
+            showToast(data.detail || 'Failed to create key', 'error');
+            return;
+        }
+
+        document.getElementById('create-key-modal').close();
+        form.reset();
+
+        if (data.key) {
+            var display = document.getElementById('new-key-display');
+            document.getElementById('new-key-value').textContent = data.key;
+            display.classList.remove('hidden');
+        }
+
+        showToast('API key created');
+        setTimeout(function() { location.reload(); }, 1000);
+    } catch(err) {
+        showToast('Failed to create key', 'error');
+    } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+    }
+}
+</script>
+{% endblock %}
