@@ -48,18 +48,18 @@ All scripts expect to be run from the repository root directory:
 
 ```bash
 # Create test API key
-python scripts/create_test_api_key.py
+uv run python scripts/create_test_api_key.py
 
 # Setup providers
-python scripts/setup_providers.py
+uv run python scripts/setup_providers.py
 
 # Run diagnostics
-python scripts/quick_test.py
+uv run python scripts/quick_test.py
 ```
 
 ## Prerequisites
 
-- Virtual environment activated (`.venv`)
+- Dependencies installed (`uv sync`)
 - Database initialized (`data/router.sqlite`)
 - Environment variables configured (`.env`)
 - Server running for E2E tests

@@ -13,7 +13,7 @@ A self-hosted LLM gateway that routes requests across multiple providers with in
 | **Vendor lock-in** | None — standard OpenAI/Anthropic SDKs | Proprietary SDK recommended | Proprietary SDK required |
 | **Response caching** | Built-in LRU cache with TTL | Not available | Available on paid plans |
 | **Observability** | Built-in dashboard + request logs | Dashboard (SaaS) | Dashboard (SaaS) |
-| **Setup** | `make setup && make run` | Create account, get API key | Create account, get API key |
+| **Setup** | `make setup && make dev` | Create account, get API key | Create account, get API key |
 
 **In short:** Very Open Router gives you the routing, caching, and observability of a managed service while keeping everything on your own machines. No signup, no per-request fees, no data leaving your network.
 

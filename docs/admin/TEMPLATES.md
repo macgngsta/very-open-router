@@ -8,7 +8,7 @@ This directory contains Jinja2 templates for the LLM Gateway admin interface.
 
 **base.html** - Main layout template used by all pages
 - Navigation menu with active page highlighting
-- HTMX and Pico.css included via CDN
+- HTMX and DaisyUI v5 (Tailwind) included via CDN
 - Error/success message display
 - Consistent header and footer
 - Responsive container layout
@@ -225,7 +225,7 @@ document.body.addEventListener('htmx:responseError', function(event) {
 
 ## Responsive Design
 
-Templates use Pico.css which provides:
+Templates use DaisyUI v5 (Tailwind CSS) which provides:
 - Mobile-first responsive design
 - Automatic breakpoints
 - Grid layout for cards and forms
@@ -347,7 +347,7 @@ No errors should appear in browser console for:
 - Verify API endpoints return correct content-type
 
 ### Styles Not Applied
-- Check Pico.css CDN loaded
+- Check DaisyUI/Tailwind CDN loaded
 - Verify style.css path correct
 - Clear browser cache
 - Check dark mode preference

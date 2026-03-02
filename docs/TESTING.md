@@ -14,7 +14,7 @@ python3 quick_test.py
 ```
 
 This will verify:
-- ✓ Python version (3.9+)
+- ✓ Python version (3.11+)
 - ✓ Environment variables set
 - ✓ Directory structure correct
 - ✓ All files present
@@ -298,7 +298,7 @@ python3 quick_test.py
 # Setup
 cp .env.example .env           # Create env file
 python3 quick_test.py          # Check setup
-uv pip install -r requirements.txt # Install deps (or: pip install -r requirements.txt)
+uv sync                           # Install deps from lockfile
 
 # Run
 uvicorn app.main:app --reload  # Start server
@@ -382,8 +382,8 @@ curl https://api.openai.com/v1/models
 ## ✅ Testing Checklist
 
 ### Before You Start
-- [ ] Python 3.9+ installed
-- [ ] Dependencies installed (`uv pip install -r requirements.txt` or `pip install -r requirements.txt`)
+- [ ] Python 3.11+ installed (mise manages this automatically)
+- [ ] Dependencies installed (`uv sync`)
 - [ ] `.env` file configured with tokens
 - [ ] At least one provider API key set
 - [ ] `data/` directory exists

@@ -1,9 +1,14 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help dev test test-parallel test-cov lint fmt typecheck check install sync lock docker
+.PHONY: help setup dev test test-parallel test-cov lint fmt typecheck check install sync lock docker clean reset-db
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
+
+setup: ## First-time setup (install deps + create .env)
+	uv sync
+	@test -f .env || (cp .env.example .env 2>/dev/null || echo "ROUTER_ADMIN_TOKEN=$$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')\nROUTER_COOKIE_SECRET=$$(python3 -c 'import secrets;print(secrets.token_urlsafe(32))')" > .env && echo "Created .env with generated credentials")
+	@echo "\n✅ Setup complete. Edit .env with your provider API keys, then run: make dev"
 
 dev: ## Run dev server with hot-reload
 	uv run uvicorn app.main:app --reload --port 5001
@@ -18,10 +23,10 @@ test-cov: ## Run tests with coverage report
 	uv run pytest tests/ --cov=app --cov-report=term-missing -n auto
 
 lint: ## Run linter
-	uv run ruff check app/ tests/
+	uv run ruff check .
 
 fmt: ## Format code
-	uv run ruff format app/ tests/
+	uv run ruff format .
 
 typecheck: ## Run type checker
 	uv run pyright app/
@@ -39,3 +44,11 @@ lock: ## Regenerate lockfile
 
 docker: ## Build Docker image
 	docker build -t very-open-router .
+
+clean: ## Remove caches and build artifacts
+	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+	rm -rf build/ dist/ *.egg-info .pytest_cache .ruff_cache
+
+reset-db: ## Delete databases (recreated on next run)
+	rm -f data/*.sqlite data/*.db
+	@echo "Databases deleted. They will be recreated on next server start."
