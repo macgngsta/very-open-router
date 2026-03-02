@@ -317,11 +317,11 @@ def main():
         print_info("\nNext steps:")
         print("  1. Configure provider API keys in .env")
         print("  2. Start the server:")
-        print("     uvicorn app.main:app --host 0.0.0.0 --port 5001 --reload")
+        print("     uvicorn app.main:app --host 0.0.0.0 --port 6001 --reload")
         print("  3. Run automated tests:")
         print("     ./run_tests.sh")
         print("  4. Access admin console:")
-        print("     http://localhost:5001/admin")
+        print("     http://localhost:6001/admin")
         print("\nFor detailed testing, see: TESTING_GUIDE.md")
     else:
         print_error("Some checks failed")

@@ -70,8 +70,8 @@ mkdir -p data
 # --- Launch -----------------------------------------------------------------
 
 echo ""
-ok "Starting Very Open Router on http://localhost:5001"
-ok "Admin console: http://localhost:5001/admin"
+ok "Starting Very Open Router on http://localhost:6001"
+ok "Admin console: http://localhost:6001/admin"
 echo ""
 
-exec uv run uvicorn app.main:app --reload --port 5001
+exec uv run uvicorn app.main:app --reload --port 6001

@@ -3,7 +3,15 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-4">Dashboard</h1>
+<div class="flex items-center justify-between mb-4">
+    <h1 class="text-2xl font-bold">Dashboard</h1>
+    <button class="btn btn-ghost btn-sm"
+            hx-get="/admin?window={{ window_ms }}" hx-target="#dashboard-content" hx-swap="innerHTML"
+            hx-indicator="#refresh-spinner">
+        <span id="refresh-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+        Refresh
+    </button>
+</div>
 
 <!-- Time Window Selector -->
 <div class="flex items-center gap-3 mb-6">
@@ -21,14 +29,7 @@
     </fieldset>
 </div>
 
-<div id="dashboard-content" hx-get="/admin?window={{ window_ms }}" hx-trigger="every 10s" hx-swap="innerHTML">
+<div id="dashboard-content">
     {% include "dashboard_content.html" %}
-</div>
-
-<div class="toast toast-end">
-    <div role="alert" class="alert alert-info alert-soft htmx-indicator">
-        <span class="loading loading-spinner loading-xs"></span>
-        <span class="text-sm">Refreshing...</span>
-    </div>
 </div>
 {% endblock %}

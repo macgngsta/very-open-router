@@ -4,27 +4,13 @@
 <fieldset class="fieldset mb-4">
     <label class="label" for="base_url">Base URL</label>
     <input type="url" id="base_url" name="base_url"
-           value="{{ provider.get('config', {}).get('base_url', 'http://localhost:11434') if provider else 'http://localhost:11434' }}"
+           value="{{ provider.get('base_url', 'http://localhost:11434') if provider else 'http://localhost:11434' }}"
            placeholder="http://localhost:11434" required
            class="input w-full">
     <label class="label">URL of your Ollama instance</label>
 </fieldset>
 
-<fieldset class="fieldset mb-4">
-    <label class="label" for="timeout">Request Timeout (seconds)</label>
-    <input type="number" id="timeout" name="timeout"
-           value="{{ provider.get('config', {}).get('timeout', 120) if provider else 120 }}"
-           min="10" max="600"
-           class="input w-full">
-    <label class="label">Ollama can be slow for large models (10-600 seconds)</label>
-</fieldset>
-
-<div role="alert" class="alert alert-info">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-6 w-6 shrink-0 stroke-current">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-    </svg>
-    <div>
-        <p class="font-medium">Ollama runs locally and doesn't require API keys. Make sure Ollama is installed and running before using this provider.</p>
-        <p class="text-sm">Install Ollama from: <a href="https://ollama.ai" target="_blank" class="link link-primary">https://ollama.ai</a></p>
-    </div>
+<div role="alert" class="alert alert-info alert-soft">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-5 w-5 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <span class="text-sm">Ollama runs locally — no API key required. Install from <a href="https://ollama.ai" target="_blank" class="link link-primary">ollama.ai</a></span>
 </div>

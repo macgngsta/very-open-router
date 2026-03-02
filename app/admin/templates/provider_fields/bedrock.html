@@ -1,38 +1,16 @@
 <div class="divider"></div>
 <h3 class="text-lg font-semibold mb-3">AWS Bedrock Configuration</h3>
 
-<fieldset class="fieldset mb-4">
-    <label class="label" for="aws_access_key_id">AWS Access Key ID</label>
-    <input type="text" id="aws_access_key_id" name="aws_access_key_id"
-           value="{{ provider.get('config', {}).get('aws_access_key_id', '') if provider else '' }}"
-           placeholder="AKIA..." required
-           class="input w-full">
-    <label class="label">Your AWS access key ID</label>
-</fieldset>
-
-<fieldset class="fieldset mb-4">
-    <label class="label" for="aws_secret_access_key">AWS Secret Access Key</label>
-    <input type="password" id="aws_secret_access_key" name="aws_secret_access_key"
-           value="{{ provider.get('config', {}).get('aws_secret_access_key', '') if provider else '' }}"
-           placeholder="..." required
-           class="input w-full">
-    <label class="label">Your AWS secret access key</label>
-</fieldset>
+<div role="alert" class="alert alert-info alert-soft mb-4">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-5 w-5 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <span class="text-sm">Bedrock uses the boto3 credential chain: env vars (<kbd class="kbd kbd-xs">AWS_PROFILE</kbd>, <kbd class="kbd kbd-xs">AWS_ACCESS_KEY_ID</kbd>) or instance role. Set these in your <code>.env</code> file.</span>
+</div>
 
 <fieldset class="fieldset mb-4">
     <label class="label" for="aws_region">AWS Region</label>
     <input type="text" id="aws_region" name="aws_region"
-           value="{{ provider.get('config', {}).get('aws_region', 'us-east-1') if provider else 'us-east-1' }}"
+           value="{{ provider.get('region', 'us-east-1') if provider else 'us-east-1' }}"
            placeholder="us-east-1" required
            class="input w-full">
     <label class="label">AWS region for Bedrock (e.g., us-east-1, us-west-2)</label>
-</fieldset>
-
-<fieldset class="fieldset mb-4">
-    <label class="label" for="aws_session_token">AWS Session Token (optional)</label>
-    <input type="password" id="aws_session_token" name="aws_session_token"
-           value="{{ provider.get('config', {}).get('aws_session_token', '') if provider else '' }}"
-           placeholder="..."
-           class="input w-full">
-    <label class="label">Temporary session token for assumed roles</label>
 </fieldset>

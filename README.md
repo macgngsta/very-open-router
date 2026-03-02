@@ -51,7 +51,7 @@ Or step by step:
 ```bash
 make setup         # uv sync + create .env with secure tokens
 # Edit .env — add at least one provider API key
-make dev           # start on http://localhost:5001 with hot-reload
+make dev           # start on http://localhost:6001 with hot-reload
 ```
 
 Then point any OpenAI SDK at the router:
@@ -60,7 +60,7 @@ Then point any OpenAI SDK at the router:
 from openai import OpenAI
 
 client = OpenAI(
-    base_url="http://localhost:5001/v1",
+    base_url="http://localhost:6001/v1",
     api_key="your-api-key"
 )
 
@@ -71,7 +71,7 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-Open **http://localhost:5001/admin** to access the dashboard.
+Open **http://localhost:6001/admin** to access the dashboard.
 
 ## Using Docker
 
@@ -83,7 +83,7 @@ Or build manually:
 
 ```bash
 docker build -t very-open-router .
-docker run -d -p 5001:5001 -v $(pwd)/data:/data --env-file .env very-open-router
+docker run -d -p 6001:6001 -v $(pwd)/data:/data --env-file .env very-open-router
 ```
 
 ## Configuration
@@ -157,14 +157,14 @@ Admin API for cache management:
 
 ```bash
 # View cache stats
-curl -b "admin_session=..." http://localhost:5001/admin/api/cache/stats
+curl -b "admin_session=..." http://localhost:6001/admin/api/cache/stats
 
 # Clear cache
-curl -X POST -b "admin_session=..." http://localhost:5001/admin/api/cache/clear
+curl -X POST -b "admin_session=..." http://localhost:6001/admin/api/cache/clear
 
 # Get/set TTL overrides
-curl -b "admin_session=..." http://localhost:5001/admin/api/cache/ttl-overrides
-curl -X PUT -b "admin_session=..." http://localhost:5001/admin/api/cache/ttl-overrides \
+curl -b "admin_session=..." http://localhost:6001/admin/api/cache/ttl-overrides
+curl -X PUT -b "admin_session=..." http://localhost:6001/admin/api/cache/ttl-overrides \
   -H "Content-Type: application/json" \
   -d '{"model:gpt-4o": 60, "provider:openai": 120}'
 ```
@@ -176,7 +176,7 @@ curl -X PUT -b "admin_session=..." http://localhost:5001/admin/api/cache/ttl-ove
 ```python
 from openai import OpenAI
 
-client = OpenAI(base_url="http://localhost:5001/v1", api_key="your-key")
+client = OpenAI(base_url="http://localhost:6001/v1", api_key="your-key")
 
 # Non-streaming
 response = client.chat.completions.create(
@@ -199,7 +199,7 @@ for chunk in client.chat.completions.create(
 ```python
 import anthropic
 
-client = anthropic.Anthropic(base_url="http://localhost:5001", api_key="your-key")
+client = anthropic.Anthropic(base_url="http://localhost:6001", api_key="your-key")
 
 response = client.messages.create(
     model="claude-sonnet-4-20250514",
@@ -211,7 +211,7 @@ response = client.messages.create(
 ### curl
 
 ```bash
-curl http://localhost:5001/v1/chat/completions \
+curl http://localhost:6001/v1/chat/completions \
   -H "Authorization: Bearer your-key" \
   -H "Content-Type: application/json" \
   -d '{"model": "gpt-4o-mini", "messages": [{"role": "user", "content": "Hello"}]}'
@@ -294,20 +294,20 @@ The `docker-compose.yml` mounts a persistent volume for the SQLite databases. Co
 
 ```bash
 uv sync --no-dev
-uv run uvicorn app.main:app --host 0.0.0.0 --port 5001 --workers 2
+uv run uvicorn app.main:app --host 0.0.0.0 --port 6001 --workers 2
 ```
 
 For higher concurrency, adjust workers:
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 5001 --workers 4
+uvicorn app.main:app --host 0.0.0.0 --port 6001 --workers 4
 ```
 
 ### Behind a Reverse Proxy (nginx)
 
 ```nginx
 upstream router {
-    server 127.0.0.1:5001;
+    server 127.0.0.1:6001;
 }
 
 server {
@@ -329,15 +329,15 @@ server {
 
 ```bash
 # Liveness probe
-curl http://localhost:5001/healthz
+curl http://localhost:6001/healthz
 
 # Provider health
-curl http://localhost:5001/health/strategies
+curl http://localhost:6001/health/strategies
 ```
 
 ### Monitoring
 
-- **Admin dashboard**: `http://localhost:5001/admin` — real-time metrics, request logs, provider health, latency tracking
+- **Admin dashboard**: `http://localhost:6001/admin` — real-time metrics, request logs, provider health, latency tracking
 - **Request logs**: Stored in SQLite with full routing metadata
 - **Cache stats**: `GET /admin/api/cache/stats` — hit rate, entry count, evictions
 - **Prometheus** (optional): Set `PROMETHEUS_ENABLED=true` to expose `/metrics` with standard counters, histograms, and gauges

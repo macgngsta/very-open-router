@@ -20,7 +20,7 @@ setup: ## First-time setup (install deps + create .env)
 	@echo "\n✅ Setup complete. Edit .env with your provider API keys, then run: make dev"
 
 dev: ## Run dev server with hot-reload
-	uv run uvicorn app.main:app --reload --port 5001
+	uv run uvicorn app.main:app --reload --port 6001
 
 test: ## Run tests (stop on first failure)
 	uv run pytest tests/ -x -q

@@ -86,7 +86,7 @@ INFO:     Application startup complete.
 
 Open your browser and navigate to:
 
-**http://localhost:5001/admin**
+**http://localhost:6001/admin**
 
 You'll be redirected to the login page.
 
@@ -249,7 +249,7 @@ Adjust how the router scores candidates:
 ### OpenAI-compatible endpoint
 
 ```bash
-curl -X POST http://localhost:5001/v1/chat/completions \
+curl -X POST http://localhost:6001/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{
     "model": "auto",
@@ -260,7 +260,7 @@ curl -X POST http://localhost:5001/v1/chat/completions \
 ### Anthropic-compatible endpoint
 
 ```bash
-curl -X POST http://localhost:5001/v1/messages \
+curl -X POST http://localhost:6001/v1/messages \
   -H "Content-Type: application/json" \
   -H "anthropic-version: 2023-06-01" \
   -d '{

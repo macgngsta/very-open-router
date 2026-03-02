@@ -977,7 +977,7 @@ async def get_providers(enabled_only: bool = False) -> list[dict[str, Any]]:
         if enabled_only:
             query += " WHERE enabled = 1"
 
-        query += " ORDER BY priority ASC, provider_id ASC"
+        query += " ORDER BY enabled DESC, provider_id ASC"
 
         async with db.execute(query) as cursor:
             rows = await cursor.fetchall()
@@ -1233,7 +1233,7 @@ async def get_candidates(
         if enabled_only:
             query += " AND enabled = 1"
 
-        query += " ORDER BY priority ASC, id ASC"
+        query += " ORDER BY provider_id ASC, logical_model ASC, priority ASC"
 
         async with db.execute(query, params) as cursor:
             rows = await cursor.fetchall()

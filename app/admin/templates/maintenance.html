@@ -3,13 +3,21 @@
 {% block title %}Maintenance{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">Database Maintenance</h1>
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-2xl font-bold">Database Maintenance</h1>
+    <button class="btn btn-ghost btn-sm"
+            hx-get="/admin/api/maintenance/log-stats" hx-target="#log-stats" hx-swap="innerHTML"
+            hx-indicator="#maint-refresh-spinner">
+        <span id="maint-refresh-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+        Refresh
+    </button>
+</div>
 
 <!-- Log Statistics -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
         <h2 class="card-title">Log Statistics</h2>
-        <div id="log-stats" hx-get="/admin/api/maintenance/log-stats" hx-trigger="load, every 30s" hx-swap="innerHTML">
+        <div id="log-stats" hx-get="/admin/api/maintenance/log-stats" hx-trigger="load" hx-swap="innerHTML">
             <span class="loading loading-spinner loading-sm"></span> Loading...
         </div>
     </div>
