@@ -643,4 +643,9 @@ async def init_seed_data():
         logger.info("Seed data initialization complete")
     except Exception as e:
         logger.error(f"Error initializing seed data: {e}", exc_info=True)
-        raise
+        logger.error(
+            "Startup cannot continue. If your database is corrupt or has schema "
+            "issues, try deleting the database file and restarting. "
+            "The database will be recreated with fresh tables and seed data."
+        )
+        raise SystemExit(1) from e
