@@ -648,4 +648,4 @@ async def init_seed_data():
             "issues, try deleting the database file and restarting. "
             "The database will be recreated with fresh tables and seed data."
         )
-        raise SystemExit(1)
+        raise SystemExit(1) from e
