@@ -300,12 +300,7 @@ async def init_db():
 
     await init_shadow_tables()
 
-    # Initialize seed data if tables are empty
-    from app.admin.seed import init_seed_data
-
-    await init_seed_data()
-
-    # Run database migrations
+    # Run database migrations before seed data so schema is up-to-date
     from app.migrations.migration_manager import MigrationManager
 
     migration_manager = MigrationManager(settings.database_path)
@@ -313,6 +308,11 @@ async def init_db():
         await migration_manager.run_migrations()
     except Exception as e:
         logger.error(f"Error running migrations: {e}", exc_info=True)
+
+    # Initialize seed data if tables are empty (must run after migrations)
+    from app.admin.seed import init_seed_data
+
+    await init_seed_data()
 
 
 async def write_health(
