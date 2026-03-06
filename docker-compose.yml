@@ -6,8 +6,9 @@ services:
       - "${PORT:-6001}:6001"
     volumes:
       - router-data:/data
-      - ~/.aws:/root/.aws:ro
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - DATABASE_PATH=/data/router.sqlite
       - METRICS_DATABASE_PATH=/data/metrics.sqlite

@@ -1,0 +1,6 @@
+# Auto-included when ~/.aws exists on the host.
+# Mounts AWS config and SSO cache so Bedrock can use host SSO credentials.
+services:
+  router:
+    volumes:
+      - ~/.aws:/root/.aws:ro

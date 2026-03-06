@@ -227,10 +227,12 @@ async def validate_bedrock_model(provider: dict, candidate: dict) -> dict[str, A
     except ClientError as e:
         error_code = e.response["Error"]["Code"]
         if error_code == "AccessDeniedException":
+            # Can't list models — accept any well-formed Bedrock model ID
+            latency = (time.time() - start) * 1000
             return {
-                "ok": False,
-                "message": f"Access denied. Check IAM permissions for region {provider.get('region', 'us-east-1')}",
-                "latency_ms": 0,
+                "ok": True,
+                "message": "Skipped (no ListFoundationModels permission)",
+                "latency_ms": latency,
             }
         return {
             "ok": False,
