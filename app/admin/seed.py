@@ -71,6 +71,10 @@ async def seed_default_settings():
             "value": {"openai_chat": "openai", "anthropic_messages": "anthropic"},
             "description": "Pass-through provider per ingress protocol",
         },
+        "routing.passthrough.model_override.by_ingress": {
+            "value": {"openai_chat": "", "anthropic_messages": ""},
+            "description": "Force ALL requests for an ingress to a single model (overrides per-model mapping)",
+        },
         "routing.passthrough.model_map.by_ingress": {
             "value": {"anthropic_messages": {}, "openai_chat": {}},
             "description": "Optional model name mapping for pass-through mode",

@@ -3,4 +3,6 @@
 services:
   router:
     volumes:
-      - ~/.aws:/root/.aws:ro
+      - ~/.aws/config:/root/.aws/config:ro
+      - ~/.aws/credentials:/root/.aws/credentials:ro
+      - ~/.aws/sso:/root/.aws/sso
