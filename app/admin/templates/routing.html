@@ -81,7 +81,7 @@
                            value="{{ config.routing.passthrough.model_override.by_ingress.get('openai_chat', '') if config.routing.passthrough.model_override.by_ingress else '' }}"
                            placeholder="e.g. us.anthropic.claude-sonnet-4-20250514-v1:0"
                            class="input w-full" id="override-openai">
-                    <span class="label-text-alt opacity-60">Leave empty to use per-model mapping below</span>
+                    <span class="text-xs opacity-60">Leave empty to use per-model mapping below</span>
                 </fieldset>
                 <fieldset class="fieldset">
                     <label class="label">Anthropic Messages Override</label>
@@ -89,7 +89,7 @@
                            value="{{ config.routing.passthrough.model_override.by_ingress.get('anthropic_messages', '') if config.routing.passthrough.model_override.by_ingress else '' }}"
                            placeholder="e.g. us.anthropic.claude-sonnet-4-20250514-v1:0"
                            class="input w-full" id="override-anthropic">
-                    <span class="label-text-alt opacity-60">Leave empty to use per-model mapping below</span>
+                    <span class="text-xs opacity-60">Leave empty to use per-model mapping below</span>
                 </fieldset>
             </div>
             <div id="override-badges" class="mb-4"></div>

@@ -72,6 +72,8 @@ async def create_adapter(
             provider_config["_pooled_key"] = pooled_key
         provider_config = dict(provider_config or {})
         provider_config["api_key"] = pooled_key
+        # Clear env references so _build_adapter_kwargs doesn't override the pool key
+        provider_config.pop("api_key_env", None)
 
     # Build adapter kwargs
     try:
@@ -121,8 +123,18 @@ def _build_adapter_kwargs(provider_type: str, provider_config: dict[str, Any]) -
 
     kwargs = {}
 
+    # If a pooled key was injected, it must take priority over env vars
+    _pooled_key_active = "_pooled_key" in provider_config
+
     for field in schema.config_fields:
         value = None
+
+        # 0. If key pool injected an api_key, use it directly (skip env resolution)
+        if _pooled_key_active and field.name == "api_key" and "api_key" in provider_config:
+            value = provider_config["api_key"]
+            if value is not None:
+                kwargs[field.name] = value
+                continue
 
         # 1. Check env var reference stored in provider config (e.g., api_key_env)
         env_ref_key = f"{field.name}_env"
