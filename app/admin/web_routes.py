@@ -232,17 +232,13 @@ async def _needs_setup() -> bool:
 
     async with get_db_connection(settings.database_path) as db:
         # Check for any enabled provider (some like Ollama/Bedrock don't need keys)
-        cursor = await db.execute(
-            "SELECT COUNT(*) FROM providers WHERE enabled = 1"
-        )
+        cursor = await db.execute("SELECT COUNT(*) FROM providers WHERE enabled = 1")
         row = await cursor.fetchone()
         if (row[0] or 0) > 0:
             return False
 
         # Check if setup was explicitly skipped
-        cursor = await db.execute(
-            "SELECT value FROM app_settings WHERE key = 'setup.skipped'"
-        )
+        cursor = await db.execute("SELECT value FROM app_settings WHERE key = 'setup.skipped'")
         row = await cursor.fetchone()
         if row:
             return False
@@ -721,7 +717,9 @@ async def routing_config(
 
         # Get logical models for default selection
         logical_models = (
-            list(config.logical_models.keys()) if config.logical_models else ["fast", "balanced", "powerful", "frontier"]
+            list(config.logical_models.keys())
+            if config.logical_models
+            else ["fast", "balanced", "powerful", "frontier"]
         )
 
         # Build chain preview
@@ -959,7 +957,9 @@ async def models_list(
             c for c in candidates if c.get("enabled", True) and c.get("provider_enabled", True)
         ]
         inactive_candidates = [
-            c for c in candidates if not (c.get("enabled", True) and c.get("provider_enabled", True))
+            c
+            for c in candidates
+            if not (c.get("enabled", True) and c.get("provider_enabled", True))
         ]
         active_candidates.sort(key=lambda c: c.get("logical_model", ""))
         inactive_candidates.sort(key=lambda c: c.get("logical_model", ""))
