@@ -13,6 +13,7 @@ authentication via session cookies (except /admin/login).
 """
 
 import contextlib
+import json
 import logging
 from pathlib import Path
 
@@ -736,6 +737,19 @@ async def routing_config(
         except Exception as e:
             logger.warning(f"Could not generate CSRF token: {e}")
 
+        # Serialize model map JSON for JavaScript initialization
+        model_map_by_ingress = config.settings.get("routing.passthrough.model_map.by_ingress", {})
+        model_map_openai = (
+            model_map_by_ingress.get("openai_chat", {})
+            if isinstance(model_map_by_ingress, dict)
+            else {}
+        )
+        model_map_anthropic = (
+            model_map_by_ingress.get("anthropic_messages", {})
+            if isinstance(model_map_by_ingress, dict)
+            else {}
+        )
+
         return templates.TemplateResponse(
             "routing.html",
             {
@@ -745,6 +759,12 @@ async def routing_config(
                 "logical_models": logical_models,
                 "chain_preview": chain_preview,
                 "csrf_token": csrf_token,
+                "model_map_openai_json": json.dumps(
+                    model_map_openai if isinstance(model_map_openai, dict) else {}
+                ),
+                "model_map_anthropic_json": json.dumps(
+                    model_map_anthropic if isinstance(model_map_anthropic, dict) else {}
+                ),
             },
         )
     except Exception as e:

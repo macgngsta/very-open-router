@@ -42,10 +42,10 @@ class OllamaAdapter(ProviderAdapter):
                     name="base_url",
                     type="url",
                     label="Base URL",
-                    description="Ollama server URL",
+                    description="Ollama server URL (use host.docker.internal instead of localhost when running in Docker)",
                     required=True,
-                    default="http://localhost:11434",
-                    placeholder="http://localhost:11434",
+                    default="http://host.docker.internal:11434",
+                    placeholder="http://host.docker.internal:11434",
                     env_var_name="OLLAMA_BASE_URL",
                 )
             ],

@@ -12,6 +12,7 @@ All endpoints require authentication via session cookie (except login).
 """
 
 import contextlib
+import json
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -1233,6 +1234,38 @@ async def update_passthrough_config(request: Request):
             "routing.passthrough.provider_by_ingress",
             by_ingress,
             description="Pass-through provider per ingress protocol",
+            updated_by="admin",
+        )
+
+        # Save model override per ingress
+        model_override = {
+            "openai_chat": str(
+                form_data.get("routing.passthrough.model_override.openai_chat", "")
+            ).strip(),
+            "anthropic_messages": str(
+                form_data.get("routing.passthrough.model_override.anthropic_messages", "")
+            ).strip(),
+        }
+        await db.set_setting(
+            "routing.passthrough.model_override.by_ingress",
+            model_override,
+            description="Force ALL requests for an ingress to a single model",
+            updated_by="admin",
+        )
+
+        # Save model mapping per ingress
+        model_map = {"openai_chat": {}, "anthropic_messages": {}}
+        for ingress in ("openai_chat", "anthropic_messages"):
+            raw = str(form_data.get(f"routing.passthrough.model_map.{ingress}", ""))
+            if raw:
+                with contextlib.suppress(Exception):
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, dict):
+                        model_map[ingress] = parsed
+        await db.set_setting(
+            "routing.passthrough.model_map.by_ingress",
+            model_map,
+            description="Optional model name mapping for pass-through mode",
             updated_by="admin",
         )
 

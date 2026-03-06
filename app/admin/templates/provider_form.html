@@ -24,7 +24,7 @@
                             <label class="label text-xs py-0">Provider ID</label>
                             <input type="text" id="provider_id" name="provider_id" required
                                    pattern="[a-zA-Z0-9_-]+"
-                                   placeholder="my-provider-1"
+                                   placeholder="e.g. openai-1"
                                    class="input input-sm w-full">
                         </fieldset>
                         {% endif %}
@@ -171,6 +171,32 @@
 <script>
 var isEdit = {{ 'true' if provider else 'false' }};
 var providerId = "{{ provider.get('provider_id', '') if provider else '' }}";
+var userEditedId = false;
+var existingProviders = [];
+
+// Auto-generate provider ID from type selection
+(async function() {
+    if (isEdit) return;
+    try {
+        var resp = await fetch('/admin/api/providers');
+        var data = await resp.json();
+        existingProviders = (data || []).map(function(p) { return p.provider_id; });
+    } catch(e) {}
+
+    var idField = document.getElementById('provider_id');
+    var typeField = document.getElementById('provider_type');
+
+    idField.addEventListener('input', function() { userEditedId = true; });
+
+    typeField.addEventListener('change', function() {
+        if (userEditedId) return;
+        var type = typeField.value;
+        if (!type) { idField.value = ''; return; }
+        var n = 1;
+        while (existingProviders.indexOf(type + '-' + n) !== -1) n++;
+        idField.value = type + '-' + n;
+    });
+})();
 
 async function submitProvider(e) {
     e.preventDefault();

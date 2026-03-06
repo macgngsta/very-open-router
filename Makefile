@@ -52,8 +52,13 @@ sync: ## Sync lockfile and install
 lock: ## Regenerate lockfile
 	uv lock
 
-docker: ## Build Docker image
-	docker build -t very-open-router .
+docker: ## Build and run via Docker Compose (auto-detects ~/.aws for Bedrock)
+	@COMPOSE_FILES="-f docker-compose.yml"; \
+	if [ -d "$$HOME/.aws" ]; then \
+		echo "Detected ~/.aws — mounting for Bedrock SSO credentials"; \
+		COMPOSE_FILES="$$COMPOSE_FILES -f docker-compose.aws.yml"; \
+	fi; \
+	docker compose $$COMPOSE_FILES up -d --build
 
 clean: ## Remove caches and build artifacts
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true

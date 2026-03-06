@@ -71,6 +71,52 @@
                 </fieldset>
             </div>
 
+            <!-- Model Override -->
+            <div class="divider text-sm opacity-70">Model Override</div>
+            <p class="text-sm opacity-70 mb-3">Force ALL requests for an ingress to a single model, regardless of what the client sends.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <fieldset class="fieldset">
+                    <label class="label">OpenAI Chat Override</label>
+                    <input type="text" name="routing.passthrough.model_override.openai_chat"
+                           value="{{ config.routing.passthrough.model_override.by_ingress.get('openai_chat', '') if config.routing.passthrough.model_override.by_ingress else '' }}"
+                           placeholder="e.g. us.anthropic.claude-sonnet-4-20250514-v1:0"
+                           class="input w-full" id="override-openai">
+                    <span class="text-xs opacity-60">Leave empty to use per-model mapping below</span>
+                </fieldset>
+                <fieldset class="fieldset">
+                    <label class="label">Anthropic Messages Override</label>
+                    <input type="text" name="routing.passthrough.model_override.anthropic_messages"
+                           value="{{ config.routing.passthrough.model_override.by_ingress.get('anthropic_messages', '') if config.routing.passthrough.model_override.by_ingress else '' }}"
+                           placeholder="e.g. us.anthropic.claude-sonnet-4-20250514-v1:0"
+                           class="input w-full" id="override-anthropic">
+                    <span class="text-xs opacity-60">Leave empty to use per-model mapping below</span>
+                </fieldset>
+            </div>
+            <div id="override-badges" class="mb-4"></div>
+
+            <!-- Model Mapping (collapsible) -->
+            <div class="collapse collapse-arrow bg-base-200 mb-4" id="model-mapping-section">
+                <input type="checkbox" />
+                <div class="collapse-title text-sm font-semibold">Per-Model Mapping</div>
+                <div class="collapse-content pt-2">
+                    <p class="text-sm opacity-70 mb-3">Map specific client model names to provider model IDs. Only active when override is empty.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="label text-sm font-semibold">OpenAI Chat Mappings</label>
+                            <div id="map-openai-rows"></div>
+                            <button type="button" class="btn btn-xs btn-ghost mt-1" onclick="addMappingRow('openai')">+ Add mapping</button>
+                            <input type="hidden" name="routing.passthrough.model_map.openai_chat" id="map-openai-json">
+                        </div>
+                        <div>
+                            <label class="label text-sm font-semibold">Anthropic Messages Mappings</label>
+                            <div id="map-anthropic-rows"></div>
+                            <button type="button" class="btn btn-xs btn-ghost mt-1" onclick="addMappingRow('anthropic')">+ Add mapping</button>
+                            <input type="hidden" name="routing.passthrough.model_map.anthropic_messages" id="map-anthropic-json">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div id="passthrough-status" class="mb-2"></div>
             <button type="submit" class="btn btn-primary btn-sm">
                 <span id="passthrough-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
@@ -316,6 +362,79 @@ document.body.addEventListener('htmx:afterSwap', function(event) {
     if (target.textContent.includes('saved')) {
         setTimeout(function() { target.innerHTML = ''; }, 3000);
     }
+});
+
+// --- Model Override badges ---
+function updateOverrideBadges() {
+    var html = '';
+    var openai = document.getElementById('override-openai').value.trim();
+    var anthropic = document.getElementById('override-anthropic').value.trim();
+    if (openai) html += '<span class="badge badge-info badge-sm mr-2">OpenAI Chat: All requests &rarr; ' + escapeHtml(openai) + '</span>';
+    if (anthropic) html += '<span class="badge badge-info badge-sm mr-2">Anthropic: All requests &rarr; ' + escapeHtml(anthropic) + '</span>';
+    document.getElementById('override-badges').innerHTML = html;
+
+    // Disable mapping section when override is active
+    var mapSection = document.getElementById('model-mapping-section');
+    if (openai && anthropic) {
+        mapSection.classList.add('opacity-50');
+    } else {
+        mapSection.classList.remove('opacity-50');
+    }
+}
+
+function escapeHtml(text) {
+    var d = document.createElement('div');
+    d.textContent = text;
+    return d.innerHTML;
+}
+
+document.getElementById('override-openai').addEventListener('input', updateOverrideBadges);
+document.getElementById('override-anthropic').addEventListener('input', updateOverrideBadges);
+updateOverrideBadges();
+
+// --- Model Mapping rows ---
+var modelMaps = { openai: {}, anthropic: {} };
+try { modelMaps.openai = JSON.parse('{{ model_map_openai_json|default("{}", true) }}'); } catch(e) {}
+try { modelMaps.anthropic = JSON.parse('{{ model_map_anthropic_json|default("{}", true) }}'); } catch(e) {}
+
+function addMappingRow(ingress, clientModel, providerModel) {
+    var container = document.getElementById('map-' + ingress + '-rows');
+    var row = document.createElement('div');
+    row.className = 'flex gap-2 mb-1 items-center';
+    row.innerHTML = '<input type="text" placeholder="Client model (e.g. gpt-4o)" value="' + escapeHtml(clientModel || '') + '" class="input input-sm flex-1 map-client">' +
+        '<span class="opacity-50">&rarr;</span>' +
+        '<input type="text" placeholder="Provider model ID" value="' + escapeHtml(providerModel || '') + '" class="input input-sm flex-1 map-provider">' +
+        '<button type="button" class="btn btn-xs btn-ghost btn-circle" onclick="this.parentElement.remove(); serializeMapping(\'' + ingress + '\')">&times;</button>';
+    row.querySelectorAll('input').forEach(function(inp) {
+        inp.addEventListener('input', function() { serializeMapping(ingress); });
+    });
+    container.appendChild(row);
+    serializeMapping(ingress);
+}
+
+function serializeMapping(ingress) {
+    var container = document.getElementById('map-' + ingress + '-rows');
+    var rows = container.querySelectorAll('div');
+    var result = {};
+    rows.forEach(function(row) {
+        var client = row.querySelector('.map-client').value.trim();
+        var provider = row.querySelector('.map-provider').value.trim();
+        if (client && provider) result[client] = provider;
+    });
+    var key = ingress === 'openai' ? 'openai_chat' : 'anthropic_messages';
+    document.getElementById('map-' + ingress + '-json').value = JSON.stringify(result);
+}
+
+// Initialize existing mappings
+Object.keys(modelMaps.openai).forEach(function(k) { addMappingRow('openai', k, modelMaps.openai[k]); });
+Object.keys(modelMaps.anthropic).forEach(function(k) { addMappingRow('anthropic', k, modelMaps.anthropic[k]); });
+serializeMapping('openai');
+serializeMapping('anthropic');
+
+// Serialize before form submit
+document.getElementById('passthrough-form').addEventListener('htmx:configRequest', function() {
+    serializeMapping('openai');
+    serializeMapping('anthropic');
 });
 </script>
 {% endblock %}
