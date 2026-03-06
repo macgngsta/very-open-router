@@ -54,6 +54,32 @@ class OllamaAdapter(ProviderAdapter):
     def _build_health_probe(self, base_url: str) -> tuple:
         return f"{base_url.rstrip('/')}/api/tags", {}
 
+    async def test_connection(self) -> dict[str, Any]:
+        """Test Ollama connectivity by hitting the /api/tags endpoint directly."""
+        import time
+
+        start_time = time.time()
+        probe_url = f"{self.base_url}/api/tags"
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(probe_url, timeout=10.0)
+            latency_ms = (time.time() - start_time) * 1000
+            reachable = response.status_code < 500
+            return {
+                "success": reachable,
+                "latency_ms": round(latency_ms, 2),
+                "error": None if reachable else f"HTTP {response.status_code}",
+                "details": {"status_code": response.status_code, "base_url": self.base_url},
+            }
+        except Exception as e:
+            latency_ms = (time.time() - start_time) * 1000
+            return {
+                "success": False,
+                "latency_ms": round(latency_ms, 2),
+                "error": str(e),
+                "details": {"base_url": self.base_url, "exception_type": type(e).__name__},
+            }
+
     def _canonical_to_ollama(self, request: CanonicalRequest) -> dict[str, Any]:
         """Convert canonical request to Ollama format."""
         messages = []

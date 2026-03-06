@@ -108,21 +108,30 @@ async def discover_ollama_models(provider: dict) -> list[dict[str, Any]]:
     """Discover Ollama models."""
     base_url = provider.get("base_url", "http://localhost:11434")
 
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        response = await client.get(f"{base_url}/api/tags")
-        response.raise_for_status()
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(f"{base_url}/api/tags")
+            response.raise_for_status()
+    except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+        hint = ""
+        if "localhost" in base_url or "127.0.0.1" in base_url:
+            hint = (
+                " If running in Docker, use 'http://host.docker.internal:11434' "
+                "instead of 'localhost' to reach the host machine."
+            )
+        raise ValueError(f"Cannot connect to Ollama at {base_url}.{hint}") from e
 
-        data = response.json()
-        models = data.get("models", [])
+    data = response.json()
+    models = data.get("models", [])
 
-        return [
-            {
-                "id": m["name"],
-                "size": m.get("size"),
-                "modified_at": m.get("modified_at"),
-            }
-            for m in models
-        ]
+    return [
+        {
+            "id": m["name"],
+            "size": m.get("size"),
+            "modified_at": m.get("modified_at"),
+        }
+        for m in models
+    ]
 
 
 async def discover_bedrock_models(provider: dict) -> list[dict[str, Any]]:
@@ -130,17 +139,20 @@ async def discover_bedrock_models(provider: dict) -> list[dict[str, Any]]:
     import asyncio
 
     import boto3
-    from botocore.config import Config
     from botocore.exceptions import ClientError, NoCredentialsError
 
     region = provider.get("region", "us-east-1")
-
-    config = Config(region_name=region, connect_timeout=30, read_timeout=30)
+    metadata = provider.get("metadata") or {}
+    aws_profile = metadata.get("aws_profile") or os.getenv("AWS_PROFILE")
 
     def _list_models():
         """Synchronous boto3 call to run in thread pool."""
         try:
-            client = boto3.client("bedrock", config=config)
+            session_kwargs = {"region_name": region}
+            if aws_profile:
+                session_kwargs["profile_name"] = aws_profile
+            session = boto3.Session(**session_kwargs)
+            client = session.client("bedrock")
             response = client.list_foundation_models()
             return response.get("modelSummaries", [])
         except NoCredentialsError:

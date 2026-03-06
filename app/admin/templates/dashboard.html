@@ -5,6 +5,89 @@
 {% block content %}
 <div class="flex items-center justify-between mb-4">
     <h1 class="text-2xl font-bold">Dashboard</h1>
+    <button class="btn btn-primary btn-sm gap-2" onclick="document.getElementById('setup-drawer').checked = true">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg>
+        Add Provider
+    </button>
+</div>
+
+<!-- Add Provider Slide-out Drawer -->
+<div class="drawer drawer-end z-40">
+    <input id="setup-drawer" type="checkbox" class="drawer-toggle" />
+    <div class="drawer-side">
+        <label for="setup-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+        <div class="bg-base-100 min-h-full w-96 max-w-[90vw] shadow-xl">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold">Add Provider</h2>
+                    <label for="setup-drawer" class="btn btn-ghost btn-sm btn-circle">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </label>
+                </div>
+                <p class="text-sm opacity-70 mb-6">Configure a new provider to start routing requests.</p>
+
+                <form method="POST" action="/admin/setup" class="space-y-4">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                    <fieldset class="fieldset">
+                        <label class="label font-semibold">Provider</label>
+                        <select name="provider_type" id="drawer_provider_type" class="select w-full" required onchange="toggleDrawerApiKey()">
+                            <option value="">Select a provider...</option>
+                            <option value="openai">OpenAI</option>
+                            <option value="anthropic">Anthropic</option>
+                            <option value="gemini">Google Gemini</option>
+                            <option value="groq">Groq</option>
+                            <option value="together">Together AI</option>
+                            <option value="fireworks">Fireworks AI</option>
+                            <option value="mistral">Mistral AI</option>
+                            <option value="deepseek">DeepSeek</option>
+                            <option value="xai">xAI (Grok)</option>
+                            <option value="openrouter">OpenRouter</option>
+                            <option value="ollama">Ollama (local)</option>
+                            <option value="bedrock">AWS Bedrock</option>
+                        </select>
+                    </fieldset>
+
+                    <fieldset class="fieldset" id="drawer_api_key_field">
+                        <label class="label font-semibold">API Key</label>
+                        <input type="password" name="api_key" class="input w-full"
+                               placeholder="sk-..." autocomplete="off">
+                    </fieldset>
+
+                    <fieldset class="fieldset">
+                        <label class="label cursor-pointer justify-start gap-2">
+                            <input type="checkbox" name="set_default" value="1" checked class="checkbox checkbox-primary checkbox-sm">
+                            <span class="text-sm">Set as default provider</span>
+                        </label>
+                    </fieldset>
+
+                    <div class="flex justify-end mt-6">
+                        <button type="submit" class="btn btn-primary btn-sm">Save Provider</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Time Window & Refresh Controls -->
+<div class="flex items-center justify-between mb-6">
+    <fieldset class="fieldset">
+        <div class="flex items-center gap-2">
+            <label for="window" class="label py-0">Time Window:</label>
+            <select id="window" name="window" class="select select-sm"
+                    hx-get="/admin" hx-trigger="change" hx-target="#dashboard-content" hx-swap="innerHTML">
+                <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
+                <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
+                <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
+                <option value="604800000" {% if window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
+            </select>
+        </div>
+    </fieldset>
     <div class="flex items-center gap-2">
         <label class="label cursor-pointer gap-2 text-sm">
             <span class="opacity-60">Auto-refresh</span>
@@ -20,22 +103,6 @@
     </div>
 </div>
 
-<!-- Time Window Selector -->
-<div class="flex items-center gap-3 mb-6">
-    <fieldset class="fieldset">
-        <div class="flex items-center gap-2">
-            <label for="window" class="label py-0">Time Window:</label>
-            <select id="window" name="window" class="select select-sm"
-                    hx-get="/admin" hx-trigger="change" hx-target="#dashboard-content" hx-swap="innerHTML">
-                <option value="3600000" {% if window_ms == 3600000 %}selected{% endif %}>Last Hour</option>
-                <option value="21600000" {% if window_ms == 21600000 %}selected{% endif %}>Last 6 Hours</option>
-                <option value="86400000" {% if window_ms == 86400000 %}selected{% endif %}>Last 24 Hours</option>
-                <option value="604800000" {% if window_ms == 604800000 %}selected{% endif %}>Last 7 Days</option>
-            </select>
-        </div>
-    </fieldset>
-</div>
-
 <div id="dashboard-content"
      hx-get="/admin?window={{ window_ms }}"
      hx-trigger="every 30s"
@@ -47,6 +114,13 @@
 
 {% block scripts %}
 <script>
+function toggleDrawerApiKey() {
+    var noKeyProviders = ['ollama', 'bedrock'];
+    var selected = document.getElementById('drawer_provider_type').value;
+    var field = document.getElementById('drawer_api_key_field');
+    field.style.display = noKeyProviders.includes(selected) ? 'none' : '';
+}
+
 function toggleAutoRefresh(enabled) {
     var el = document.getElementById('dashboard-content');
     if (enabled) {

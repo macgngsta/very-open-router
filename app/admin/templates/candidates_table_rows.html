@@ -1,74 +1,161 @@
-{% for candidate in candidates %}
-<tr id="candidate-row-{{ candidate.id }}" class="hover:bg-base-300">
-    <td>
-        <div class="flex items-center gap-1.5">
-            {% if candidate.tier == 'low' %}
-            <span class="badge badge-info badge-sm hidden md:inline-flex">low</span>
-            <span class="badge badge-info badge-xs md:hidden">l</span>
-            {% elif candidate.tier == 'mid' %}
-            <span class="badge badge-warning badge-sm hidden md:inline-flex">mid</span>
-            <span class="badge badge-warning badge-xs md:hidden">m</span>
-            {% elif candidate.tier == 'high' %}
-            <span class="badge badge-error badge-sm hidden md:inline-flex">high</span>
-            <span class="badge badge-error badge-xs md:hidden">h</span>
-            {% else %}
-            <span class="badge badge-ghost badge-sm hidden md:inline-flex">{{ candidate.tier }}</span>
-            <span class="badge badge-ghost badge-xs md:hidden">{{ candidate.tier[:1] }}</span>
-            {% endif %}
-            <span>{{ candidate.logical_model }}</span>
+{% if active_candidates is not defined %}
+    {% set active_candidates = candidates | selectattr('enabled') | list %}
+    {% set inactive_candidates = candidates | rejectattr('enabled') | list %}
+{% endif %}
+
+<div class="overflow-x-auto">
+    <table class="table table-sm">
+        <thead>
+            <tr>
+                <th>Health</th>
+                <th>Model</th>
+                <th class="hidden md:table-cell">Provider</th>
+                <th>Provider Model</th>
+                <th class="hidden md:table-cell">Cost (per 1k)</th>
+                <th class="hidden lg:table-cell">Avg Latency</th>
+                <th class="hidden lg:table-cell">Success Rate</th>
+                <th>Enabled</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for candidate in active_candidates %}
+            <tr id="candidate-row-{{ candidate.id }}" class="hover:bg-base-300">
+                <td>
+                    {% if candidate.get('provider_enabled', true) %}
+                    <span class="badge badge-success badge-sm">active</span>
+                    {% else %}
+                    <span class="badge badge-outline badge-warning badge-sm">provider off</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <div class="flex items-center gap-1.5">
+                        {{ candidate.tier | tier_badge }}
+                        <span>{{ candidate.logical_model }}</span>
+                    </div>
+                </td>
+                <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
+                <td>
+                    <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
+                    <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                </td>
+                <td class="hidden md:table-cell">
+                    {% if candidate.cost_per_1k_prompt_tokens %}
+                    ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
+                    {% else %}
+                    <span class="opacity-50">N/A</span>
+                    {% endif %}
+                </td>
+                <td class="hidden lg:table-cell opacity-50">-</td>
+                <td class="hidden lg:table-cell opacity-50">-</td>
+                <td>
+                    <input type="checkbox"
+                           class="toggle toggle-success toggle-xs"
+                           checked
+                           hx-put="/admin/api/candidates/{{ candidate.id }}"
+                           hx-vals='{"enabled": false}'
+                           hx-swap="none"
+                           hx-headers='{"Content-Type": "application/json"}'
+                           hx-on::after-request="htmx.ajax('GET', '/admin/api/candidates/table-rows', '#candidates-table')">
+                </td>
+                <td>
+                    <div class="flex gap-1 items-center flex-wrap">
+                        {% if candidate.get('provider_enabled', true) %}
+                        <button class="btn btn-xs btn-outline"
+                                hx-post="/admin/api/candidates/{{ candidate.id }}/test"
+                                hx-target="#test-result-{{ candidate.id }}"
+                                hx-swap="innerHTML"
+                                hx-indicator="#test-spinner-{{ candidate.id }}">
+                            <span id="test-spinner-{{ candidate.id }}" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                            Test
+                        </button>
+                        {% endif %}
+                        <button class="btn btn-xs btn-outline btn-error"
+                                hx-delete="/admin/api/candidates/{{ candidate.id }}"
+                                hx-confirm="Delete {{ candidate.provider_model_id }} from {{ candidate.logical_model }}?"
+                                hx-target="#candidate-row-{{ candidate.id }}"
+                                hx-swap="outerHTML swap:1s">
+                            Delete
+                        </button>
+                    </div>
+                    <div id="test-result-{{ candidate.id }}" class="mt-1"></div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="collapse collapse-arrow bg-base-200/50 border-t border-base-300">
+    <input type="checkbox" />
+    <div class="collapse-title text-sm font-medium py-3 min-h-0">
+        <span class="opacity-60">Inactive candidates</span>
+        <span class="badge badge-ghost badge-sm ml-1">{{ inactive_candidates | length }}</span>
+    </div>
+    <div class="collapse-content p-0">
+        {% if inactive_candidates %}
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <tbody>
+                    {% for candidate in inactive_candidates %}
+                    <tr id="candidate-row-{{ candidate.id }}" class="opacity-60 hover:opacity-100">
+                        <td>
+                            {% if not candidate.get('enabled', true) %}
+                            <span class="badge badge-outline badge-sm">disabled</span>
+                            {% else %}
+                            <span class="badge badge-outline badge-warning badge-sm">provider off</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="flex items-center gap-1.5">
+                                {{ candidate.tier | tier_badge }}
+                                <span>{{ candidate.logical_model }}</span>
+                            </div>
+                        </td>
+                        <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
+                        <td>
+                            <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
+                            <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                        </td>
+                        <td class="hidden md:table-cell">
+                            {% if candidate.cost_per_1k_prompt_tokens %}
+                            ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
+                            {% else %}
+                            <span class="opacity-50">N/A</span>
+                            {% endif %}
+                        </td>
+                        <td class="hidden lg:table-cell opacity-50">-</td>
+                        <td class="hidden lg:table-cell opacity-50">-</td>
+                        <td>
+                            {% if not candidate.get('enabled', true) %}
+                            <input type="checkbox"
+                                   class="toggle toggle-success toggle-xs"
+                                   hx-put="/admin/api/candidates/{{ candidate.id }}"
+                                   hx-vals='{"enabled": true}'
+                                   hx-swap="none"
+                                   hx-headers='{"Content-Type": "application/json"}'
+                                   hx-on::after-request="htmx.ajax('GET', '/admin/api/candidates/table-rows', '#candidates-table')">
+                            {% else %}
+                            <input type="checkbox" class="toggle toggle-success toggle-xs" checked disabled
+                                   title="Provider is disabled">
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button class="btn btn-xs btn-outline btn-error"
+                                    hx-delete="/admin/api/candidates/{{ candidate.id }}"
+                                    hx-confirm="Delete {{ candidate.provider_model_id }} from {{ candidate.logical_model }}?"
+                                    hx-target="#candidate-row-{{ candidate.id }}"
+                                    hx-swap="outerHTML swap:1s">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-    </td>
-    <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
-    <td>
-        <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
-        <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
-    </td>
-    <td class="hidden md:table-cell">
-        {% if candidate.cost_per_1k_prompt_tokens %}
-        ${{ "%.4f" | format(candidate.cost_per_1k_prompt_tokens) }}
         {% else %}
-        <span class="opacity-50">N/A</span>
+        <p class="text-xs opacity-50 p-4">No inactive candidates.</p>
         {% endif %}
-    </td>
-    <td>
-        {% if candidate.get('provider_enabled', true) %}
-        <span class="badge badge-success badge-sm">active</span>
-        {% else %}
-        <span class="badge badge-outline badge-sm">inactive</span>
-        {% endif %}
-    </td>
-    <td class="hidden lg:table-cell opacity-50">-</td>
-    <td class="hidden lg:table-cell opacity-50">-</td>
-    <td>
-        <input type="checkbox"
-               class="toggle toggle-success toggle-xs"
-               {% if candidate.get('enabled', true) %}checked{% endif %}
-               hx-put="/admin/api/candidates/{{ candidate.id }}"
-               hx-vals='{"enabled": {{ "false" if candidate.get("enabled", true) else "true" }}}'
-               hx-swap="none"
-               hx-headers='{"Content-Type": "application/json"}'>
-    </td>
-    <td>
-        <div class="flex gap-1 items-center flex-wrap">
-            {% if candidate.get('provider_enabled', true) %}
-            <button class="btn btn-xs btn-outline"
-                    hx-post="/admin/api/candidates/{{ candidate.id }}/test"
-                    hx-target="#test-result-{{ candidate.id }}"
-                    hx-swap="innerHTML"
-                    hx-indicator="#test-spinner-{{ candidate.id }}">
-                <span id="test-spinner-{{ candidate.id }}" class="htmx-indicator loading loading-spinner loading-xs"></span>
-                Test
-            </button>
-            {% endif %}
-            <button class="btn btn-xs btn-outline btn-error"
-                    hx-delete="/admin/api/candidates/{{ candidate.id }}"
-                    hx-confirm="Delete {{ candidate.provider_model_id }} from {{ candidate.logical_model }}?"
-                    hx-target="#candidate-row-{{ candidate.id }}"
-                    hx-swap="outerHTML swap:1s">
-                Delete
-            </button>
-        </div>
-        <div id="test-result-{{ candidate.id }}" class="mt-1"></div>
-    </td>
-</tr>
-{% endfor %}
+    </div>
+</div>

@@ -2,7 +2,6 @@
 name = "very-open-router"
 version = "0.2.1"
 description = "Intelligent HTTP gateway for routing LLM requests across multiple providers"
-readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [

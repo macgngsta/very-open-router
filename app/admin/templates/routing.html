@@ -11,24 +11,29 @@
     <div class="card-body">
         <h2 class="card-title">Routing Mode</h2>
 
-        <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML" hx-indicator="#mode-spinner">
-            {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML" hx-indicator="#mode-spinner">
+                {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
 
-            <fieldset class="fieldset mb-4">
-                <label class="label">Global Default Mode</label>
-                <select name="routing.mode.global" required class="select w-full max-w-xs">
-                    <option value="passthrough" {% if config.routing.mode.global == 'passthrough' %}selected{% endif %}>Pass-through (send to one provider)</option>
-                    <option value="failover" {% if config.routing.mode.global == 'failover' %}selected{% endif %}>Failover (try next on failure)</option>
-                    <option value="smart" {% if config.routing.mode.global == 'smart' %}selected{% endif %}>Smart (auto-select best provider)</option>
-                </select>
-            </fieldset>
+                <fieldset class="fieldset mb-4">
+                    <label class="label">Global Default Mode</label>
+                    <select name="routing.mode.global" id="routing-mode-select" required class="select w-full" onchange="updateModeDescription()">
+                        <option value="passthrough" {% if config.routing.mode.global == 'passthrough' %}selected{% endif %}>Pass-through</option>
+                        <option value="failover" {% if config.routing.mode.global == 'failover' %}selected{% endif %}>Failover</option>
+                        <option value="smart" {% if config.routing.mode.global == 'smart' %}selected{% endif %}>Smart</option>
+                    </select>
+                </fieldset>
 
-            <div id="mode-status" class="mb-2"></div>
-            <button type="submit" class="btn btn-primary btn-sm">
-                <span id="mode-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
-                Save
-            </button>
-        </form>
+                <div id="mode-status" class="mb-2"></div>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <span id="mode-spinner" class="htmx-indicator loading loading-spinner loading-xs"></span>
+                    Save
+                </button>
+            </form>
+
+            <div id="mode-description" class="bg-base-200 rounded-box p-4 text-sm space-y-2">
+            </div>
+        </div>
     </div>
 </div>
 
@@ -264,10 +269,52 @@
 
 {% block scripts %}
 <script>
+var modeDescriptions = {
+    passthrough: {
+        title: 'Pass-through',
+        desc: 'Sends each request directly to a single configured provider without any fallback or load balancing.',
+        pros: ['Lowest latency — no routing overhead', 'Predictable behavior — same provider every time', 'Simplest to debug and reason about'],
+        cons: ['No resilience — if the provider is down, requests fail', 'No cost optimization'],
+        best: 'Single-provider setups, or when you need deterministic routing to a specific provider.'
+    },
+    failover: {
+        title: 'Failover',
+        desc: 'Tries providers in priority order. If one fails with a retryable error (429, 5xx), it automatically tries the next candidate in the chain.',
+        pros: ['High availability — survives provider outages', 'Configurable retry behavior and timeout per attempt', 'Priority-based ordering gives you control'],
+        cons: ['Higher tail latency when retries happen', 'Requires multiple providers configured for the same logical model'],
+        best: 'Production workloads where uptime matters more than cost, or when you have multiple providers for the same models.'
+    },
+    smart: {
+        title: 'Smart',
+        desc: 'Analyzes each request to classify its complexity, then routes to the best-fit model and provider based on cost, latency, and error rate weights.',
+        pros: ['Cost-optimized — simple requests go to cheaper models', 'Automatic tier selection via classifier', 'Weighted scoring balances cost vs. performance'],
+        cons: ['Classifier adds small latency overhead', 'Requires logical models and candidates to be properly configured', 'More complex to debug'],
+        best: 'Multi-model setups where you want to automatically match request complexity to the right tier of model.'
+    }
+};
+
+function updateModeDescription() {
+    var mode = document.getElementById('routing-mode-select').value;
+    var info = modeDescriptions[mode];
+    if (!info) return;
+    var html = '<h3 class="font-semibold text-base">' + info.title + '</h3>';
+    html += '<p class="opacity-80">' + info.desc + '</p>';
+    html += '<div class="mt-2"><span class="font-medium text-success">Pros:</span><ul class="list-disc list-inside opacity-80 ml-1">';
+    info.pros.forEach(function(p) { html += '<li>' + p + '</li>'; });
+    html += '</ul></div>';
+    html += '<div class="mt-1"><span class="font-medium text-error">Cons:</span><ul class="list-disc list-inside opacity-80 ml-1">';
+    info.cons.forEach(function(c) { html += '<li>' + c + '</li>'; });
+    html += '</ul></div>';
+    html += '<div class="mt-1"><span class="font-medium">Best for:</span> <span class="opacity-80">' + info.best + '</span></div>';
+    document.getElementById('mode-description').innerHTML = html;
+}
+
+updateModeDescription();
+
 document.body.addEventListener('htmx:afterSwap', function(event) {
-    const target = event.detail.target;
+    var target = event.detail.target;
     if (target.textContent.includes('saved')) {
-        setTimeout(() => { target.innerHTML = ''; }, 3000);
+        setTimeout(function() { target.innerHTML = ''; }, 3000);
     }
 });
 </script>

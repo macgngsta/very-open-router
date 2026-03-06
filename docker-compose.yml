@@ -6,6 +6,7 @@ services:
       - "${PORT:-6001}:6001"
     volumes:
       - router-data:/data
+      - ~/.aws:/root/.aws:ro
     restart: unless-stopped
     environment:
       - DATABASE_PATH=/data/router.sqlite

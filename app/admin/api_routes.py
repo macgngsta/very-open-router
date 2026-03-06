@@ -671,7 +671,9 @@ async def test_provider_connection(provider_id: str):
     from app.routing.router import create_adapter
 
     try:
-        test_model = (provider.get("metadata") or {}).get("default_model", "test-model")
+        test_model = (provider.get("metadata") or {}).get("default_model") or "test-model"
+        # For providers that don't need a real model for connectivity checks,
+        # use a placeholder. The adapter's test_connection() handles this.
         adapter = await create_adapter(provider_id, test_model, provider)
 
         # Run connection test
@@ -802,32 +804,32 @@ async def get_candidates_table_rows(
     Returns:
         HTML table rows
     """
-    from pathlib import Path
-
-    from fastapi.templating import Jinja2Templates
-
-    templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+    from app.admin.web_routes import _resolve_provider_health, templates
 
     candidates = await db.get_candidates(
         logical_model=logical_model, provider_id=provider_id, tier=tier, enabled_only=enabled_only
     )
 
     providers = await db.get_providers()
-    from app.admin.web_routes import _resolve_provider_health
 
     provider_health = {p["provider_id"]: _resolve_provider_health(p) for p in providers}
     for c in candidates:
         c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
 
-    candidates.sort(
-        key=lambda c: (
-            not (c.get("enabled", True) and c["provider_enabled"]),
-            c.get("logical_model", ""),
-        ),
-    )
+    active = []
+    inactive = []
+    for c in candidates:
+        if c.get("enabled", True) and c.get("provider_enabled", True):
+            active.append(c)
+        else:
+            inactive.append(c)
+
+    active.sort(key=lambda c: c.get("logical_model", ""))
+    inactive.sort(key=lambda c: c.get("logical_model", ""))
 
     return templates.TemplateResponse(
-        "candidates_table_rows.html", {"request": request, "candidates": candidates}
+        "candidates_table_rows.html",
+        {"request": request, "active_candidates": active, "inactive_candidates": inactive},
     )
 
 
@@ -1132,10 +1134,7 @@ async def get_current_routing_mode(
             "smart": "badge-success",
         }.get(display_mode, "badge-ghost")
 
-        html = f"""<div class="hidden sm:flex items-center gap-2 ml-1"
-             hx-get="/admin/api/routing/current-mode"
-             hx-trigger="load"
-             hx-swap="outerHTML">
+        html = f"""<div class="hidden sm:flex items-center gap-2 ml-1">
         <a href="/admin/routing" class="badge {mode_badge_class} badge-sm hover:opacity-80" title="Routing: {mode_label}">{mode_label}</a>
     </div>"""
 

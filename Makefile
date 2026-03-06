@@ -31,8 +31,9 @@ test-parallel: ## Run tests in parallel
 test-cov: ## Run tests with coverage report
 	uv run pytest tests/ --cov=app --cov-report=term-missing -n auto
 
-lint: ## Run linter
+lint: ## Run linter + format check
 	uv run ruff check .
+	uv run ruff format --check .
 
 fmt: ## Format code
 	uv run ruff format .

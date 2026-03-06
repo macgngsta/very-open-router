@@ -36,3 +36,5 @@ Thumbs.db
 
 # Local scripts with credentials
 update_aws_credentials.sh
+
+screenshots/

@@ -28,8 +28,8 @@
             <table class="table table-sm">
                 <thead>
                     <tr>
-                        <th>Provider</th>
                         <th>Health</th>
+                        <th>Provider</th>
                         <th>Latency (p50 / p95)</th>
                         <th>RPM</th>
                         <th>Calls</th>
@@ -40,8 +40,8 @@
                 </thead>
                 <tbody>
                     {% for provider in providers %}
+                    {% if provider.current_health != 'inactive' %}
                     <tr class="hover:bg-base-300">
-                        <td class="font-medium">{{ provider.provider_id }}</td>
                         <td>
                             {% if provider.current_health == 'available' or provider.current_health == 'ok' %}
                             <span class="badge badge-success badge-sm">active</span>
@@ -49,14 +49,13 @@
                             <span class="badge badge-outline badge-warning badge-sm">missing key</span>
                             {% elif provider.current_health == 'expired_creds' %}
                             <span class="badge badge-outline badge-warning badge-sm">expired creds</span>
-                            {% elif provider.current_health == 'inactive' %}
-                            <span class="badge badge-outline badge-sm">inactive</span>
                             {% elif provider.current_health == 'error' %}
                             <span class="badge badge-outline badge-error badge-sm">error</span>
                             {% else %}
                             <span class="badge badge-outline badge-sm">{{ provider.current_health }}</span>
                             {% endif %}
                         </td>
+                        <td class="font-medium">{{ provider.provider_id }}</td>
                         <td>
                             {% set lat = latency_stats.get(provider.provider_id, {}) if latency_stats else {} %}
                             {% if lat.get('p50') is not none %}
@@ -91,6 +90,7 @@
                             {% endif %}
                         </td>
                     </tr>
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -156,23 +156,28 @@
             </div>
         </div>
 
-        {% if smart_stats and (smart_stats.low_count or smart_stats.mid_count or smart_stats.high_count) %}
-        <h3 class="text-lg font-semibold">Smart Tier Distribution</h3>
+        {% if smart_stats and (smart_stats.fast_count or smart_stats.balanced_count or smart_stats.powerful_count or smart_stats.frontier_count) %}
+        <h3 class="text-lg font-semibold">Smart Model Distribution</h3>
         <div class="stats stats-vertical lg:stats-horizontal shadow w-full">
             <div class="stat">
-                <div class="stat-title">Low</div>
-                <div class="stat-value text-lg text-info">{{ smart_stats.low_count }}</div>
-                <div class="stat-desc">{{ smart_stats.low_pct }}%</div>
+                <div class="stat-title">Fast</div>
+                <div class="stat-value text-lg text-info">{{ smart_stats.fast_count }}</div>
+                <div class="stat-desc">{{ smart_stats.fast_pct }}%</div>
             </div>
             <div class="stat">
-                <div class="stat-title">Mid</div>
-                <div class="stat-value text-lg text-warning">{{ smart_stats.mid_count }}</div>
-                <div class="stat-desc">{{ smart_stats.mid_pct }}%</div>
+                <div class="stat-title">Balanced</div>
+                <div class="stat-value text-lg text-warning">{{ smart_stats.balanced_count }}</div>
+                <div class="stat-desc">{{ smart_stats.balanced_pct }}%</div>
             </div>
             <div class="stat">
-                <div class="stat-title">High</div>
-                <div class="stat-value text-lg text-error">{{ smart_stats.high_count }}</div>
-                <div class="stat-desc">{{ smart_stats.high_pct }}%</div>
+                <div class="stat-title">Powerful</div>
+                <div class="stat-value text-lg text-error">{{ smart_stats.powerful_count }}</div>
+                <div class="stat-desc">{{ smart_stats.powerful_pct }}%</div>
+            </div>
+            <div class="stat">
+                <div class="stat-title">Frontier</div>
+                <div class="stat-value text-lg text-accent">{{ smart_stats.frontier_count }}</div>
+                <div class="stat-desc">{{ smart_stats.frontier_pct }}%</div>
             </div>
         </div>
         {% endif %}
