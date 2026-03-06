@@ -50,7 +50,10 @@ async def route_smart(
     use_tier_filter = True
 
     # Map logical model directly to tier if it's an explicit tier request
-    tier_logical_models = {"fast": "low", "balanced": "mid", "powerful": "high", "frontier": "ultra"}
+    tier_logical_models = {
+        "fast": "low", "balanced": "mid", "powerful": "high", "frontier": "ultra",
+        "low": "low", "mid": "mid", "high": "high", "ultra": "ultra",
+    }
     if logical_model in tier_logical_models:
         tier = tier_logical_models[logical_model]
         use_tier_filter = False  # Don't filter by tier when user explicitly requests a tier

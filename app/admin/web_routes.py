@@ -92,7 +92,7 @@ def tier_badge(tier, size="sm"):
     from markupsafe import Markup
 
     if not tier:
-        return Markup('<span class="badge badge-ghost badge-{size}">—</span>'.format(size=size))
+        return Markup(f'<span class="badge badge-ghost badge-{size}">—</span>')
 
     badge_map = {
         # Cost tiers
@@ -112,11 +112,7 @@ def tier_badge(tier, size="sm"):
         "auto": "badge-ghost",
     }
     cls = badge_map.get(tier, "badge-ghost")
-    return Markup(
-        '<span class="badge {cls} badge-{size}">{tier}</span>'.format(
-            cls=cls, size=size, tier=tier
-        )
-    )
+    return Markup(f'<span class="badge {cls} badge-{size}">{tier}</span>')
 
 
 # Register custom filters

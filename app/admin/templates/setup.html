@@ -25,7 +25,7 @@
 
                 <fieldset class="fieldset">
                     <label class="label font-semibold">Provider</label>
-                    <select name="provider_type" id="provider_type" class="select select-bordered w-full" required onchange="toggleApiKey()">
+                    <select name="provider_type" id="provider_type" class="select w-full" required onchange="toggleApiKey()">
                         <option value="">Select a provider...</option>
                         <option value="openai">OpenAI</option>
                         <option value="anthropic">Anthropic</option>
@@ -44,7 +44,7 @@
 
                 <fieldset class="fieldset" id="api_key_field">
                     <label class="label font-semibold">API Key</label>
-                    <input type="password" name="api_key" class="input input-bordered w-full"
+                    <input type="password" name="api_key" class="input w-full"
                            placeholder="sk-..." autocomplete="off">
                 </fieldset>
 

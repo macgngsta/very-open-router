@@ -513,7 +513,7 @@ class TestFormGenerator:
         html = self._generate()
         assert "input-bordered" not in html
         assert "select-bordered" not in html
-        assert 'class="input w-full"' in html
+        assert 'class="input input-sm w-full"' in html
 
     def test_form_generator_no_label_text_alt(self):
         html = self._generate()

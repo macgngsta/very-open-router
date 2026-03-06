@@ -35,7 +35,7 @@ def generate_provider_form_html(
         return '<div class="alert alert-info alert-soft py-2 text-xs"><span>No configuration required for this provider.</span></div>'
 
     html_parts = []
-    html_parts.append('<div class="card card-compact bg-base-100 shadow"><div class="card-body">')
+    html_parts.append('<div class="card card-sm bg-base-100 shadow"><div class="card-body">')
     html_parts.append(
         f'<h3 class="text-sm font-semibold opacity-70 mb-1">'
         f"{escape(schema.display_name or provider_type)}</h3>"
