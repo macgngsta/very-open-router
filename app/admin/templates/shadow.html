@@ -146,12 +146,12 @@
 
             <fieldset class="fieldset mb-3">
                 <label class="label font-semibold">Experiment Name</label>
-                <input type="text" name="name" class="input input-bordered w-full" placeholder="gpt4o-vs-claude" required>
+                <input type="text" name="name" class="input w-full" placeholder="gpt4o-vs-claude" required>
             </fieldset>
 
             <fieldset class="fieldset mb-3">
                 <label class="label font-semibold">Mode</label>
-                <select name="mode" class="select select-bordered w-full">
+                <select name="mode" class="select w-full">
                     <option value="shadow">Shadow (primary always returned)</option>
                     <option value="ab">A/B (faster response returned)</option>
                 </select>
@@ -160,31 +160,31 @@
             <div class="grid grid-cols-2 gap-3">
                 <fieldset class="fieldset">
                     <label class="label font-semibold">Primary Provider ID</label>
-                    <input type="text" name="primary_provider_id" class="input input-bordered w-full" required>
+                    <input type="text" name="primary_provider_id" class="input w-full" required>
                 </fieldset>
                 <fieldset class="fieldset">
                     <label class="label font-semibold">Primary Model ID</label>
-                    <input type="text" name="primary_model_id" class="input input-bordered w-full" required>
+                    <input type="text" name="primary_model_id" class="input w-full" required>
                 </fieldset>
                 <fieldset class="fieldset">
                     <label class="label font-semibold">Shadow Provider ID</label>
-                    <input type="text" name="shadow_provider_id" class="input input-bordered w-full" required>
+                    <input type="text" name="shadow_provider_id" class="input w-full" required>
                 </fieldset>
                 <fieldset class="fieldset">
                     <label class="label font-semibold">Shadow Model ID</label>
-                    <input type="text" name="shadow_model_id" class="input input-bordered w-full" required>
+                    <input type="text" name="shadow_model_id" class="input w-full" required>
                 </fieldset>
             </div>
 
             <fieldset class="fieldset mt-3">
                 <label class="label font-semibold">Sample Rate (%)</label>
-                <input type="number" name="sample_rate_pct" class="input input-bordered w-full"
+                <input type="number" name="sample_rate_pct" class="input w-full"
                        value="10" min="1" max="100" step="1">
             </fieldset>
 
             <fieldset class="fieldset mt-3">
                 <label class="label font-semibold">Model Filter (optional)</label>
-                <input type="text" name="model_filter" class="input input-bordered w-full" placeholder="e.g. gpt-4o">
+                <input type="text" name="model_filter" class="input w-full" placeholder="e.g. gpt-4o">
             </fieldset>
 
             <div class="modal-action">

@@ -4,9 +4,9 @@ from app.constants import (
     DEFAULT_MODE,
     DEFAULT_TIER,
     LOGICAL_MODEL_AUTO,
-    LOGICAL_MODEL_HIGH,
-    LOGICAL_MODEL_LOW,
-    LOGICAL_MODEL_MID,
+    LOGICAL_MODEL_BALANCED,
+    LOGICAL_MODEL_FAST,
+    LOGICAL_MODEL_POWERFUL,
     MODE_FAILOVER,
     MODE_PASSTHROUGH,
     MODE_SMART,
@@ -29,7 +29,7 @@ class TestTierConstants:
 
     def test_valid_tiers_list(self):
         """Test that VALID_TIERS contains all tier values."""
-        assert len(VALID_TIERS) == 3
+        assert len(VALID_TIERS) == 4
         assert TIER_LOW in VALID_TIERS
         assert TIER_MID in VALID_TIERS
         assert TIER_HIGH in VALID_TIERS
@@ -69,11 +69,11 @@ class TestLogicalModelConstants:
         """Test auto logical model constant."""
         assert LOGICAL_MODEL_AUTO == "auto"
 
-    def test_tier_logical_models(self):
-        """Test that tier logical models match tier constants."""
-        assert LOGICAL_MODEL_LOW == TIER_LOW
-        assert LOGICAL_MODEL_MID == TIER_MID
-        assert LOGICAL_MODEL_HIGH == TIER_HIGH
+    def test_capability_logical_models(self):
+        """Test that capability logical models have correct values."""
+        assert LOGICAL_MODEL_FAST == "fast"
+        assert LOGICAL_MODEL_BALANCED == "balanced"
+        assert LOGICAL_MODEL_POWERFUL == "powerful"
 
 
 class TestConstantsConsistency:
@@ -100,6 +100,6 @@ class TestConstantsConsistency:
     def test_logical_model_names_are_strings(self):
         """Test that all logical model names are strings."""
         assert isinstance(LOGICAL_MODEL_AUTO, str)
-        assert isinstance(LOGICAL_MODEL_LOW, str)
-        assert isinstance(LOGICAL_MODEL_MID, str)
-        assert isinstance(LOGICAL_MODEL_HIGH, str)
+        assert isinstance(LOGICAL_MODEL_FAST, str)
+        assert isinstance(LOGICAL_MODEL_BALANCED, str)
+        assert isinstance(LOGICAL_MODEL_POWERFUL, str)

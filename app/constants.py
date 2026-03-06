@@ -13,9 +13,10 @@ consistency and prevent hardcoded magic strings.
 TIER_LOW = "low"  # Small, fast models for simple requests
 TIER_MID = "mid"  # Medium models for general-purpose requests
 TIER_HIGH = "high"  # Large, capable models for complex requests
+TIER_ULTRA = "ultra"  # Most capable models for the hardest tasks
 
 # Valid tier values (used for validation)
-VALID_TIERS = [TIER_LOW, TIER_MID, TIER_HIGH]
+VALID_TIERS = [TIER_LOW, TIER_MID, TIER_HIGH, TIER_ULTRA]
 
 # Default tier when classifier fails or is disabled
 DEFAULT_TIER = TIER_MID
@@ -40,8 +41,12 @@ DEFAULT_MODE = MODE_SMART
 
 LOGICAL_MODEL_AUTO = "auto"  # Triggers smart classification and tier selection
 
-# Note: Logical models can also be named after tiers ("low", "mid", "high")
-# to allow explicit tier requests without classification.
-LOGICAL_MODEL_LOW = TIER_LOW
-LOGICAL_MODEL_MID = TIER_MID
-LOGICAL_MODEL_HIGH = TIER_HIGH
+# Logical model names — these are the names clients use to request a model.
+LOGICAL_MODEL_FAST = "fast"
+LOGICAL_MODEL_BALANCED = "balanced"
+LOGICAL_MODEL_POWERFUL = "powerful"
+LOGICAL_MODEL_FRONTIER = "frontier"
+LOGICAL_MODEL_TOOLS = "tools"
+LOGICAL_MODEL_VISION = "vision"
+LOGICAL_MODEL_THINKING = "thinking"
+LOGICAL_MODEL_EMBEDDING = "embedding"

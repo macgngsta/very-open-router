@@ -44,9 +44,16 @@ class BedrockAdapter(ProviderAdapter):
         super().__init__(provider_id, model_id)
         self.aws_region = aws_region
         self.aws_profile = aws_profile
-        self.aws_access_key_id = aws_access_key_id
-        self.aws_secret_access_key = aws_secret_access_key
-        self.aws_session_token = aws_session_token
+        # If a profile is set, ignore explicit credentials to avoid stale
+        # keys from the default credential chain overriding SSO.
+        if aws_profile:
+            self.aws_access_key_id = None
+            self.aws_secret_access_key = None
+            self.aws_session_token = None
+        else:
+            self.aws_access_key_id = aws_access_key_id
+            self.aws_secret_access_key = aws_secret_access_key
+            self.aws_session_token = aws_session_token
 
     @classmethod
     def get_config_schema(cls) -> ProviderConfigSchema:
@@ -137,33 +144,25 @@ class BedrockAdapter(ProviderAdapter):
         return self._get_boto_session().client("bedrock-runtime")
 
     async def test_connection(self) -> dict[str, Any]:
-        """Test Bedrock connectivity via invoke with a tiny prompt."""
+        """Test Bedrock connectivity by verifying AWS credentials via STS."""
         import time
 
         start_time = time.time()
         try:
             session = self._get_boto_session()
-            client = session.client("bedrock-runtime")
-            body = json.dumps(
-                {
-                    "anthropic_version": "bedrock-2023-05-31",
-                    "messages": [{"role": "user", "content": "hi"}],
-                    "max_tokens": 1,
-                }
-            )
+            sts = session.client("sts")
             loop = asyncio.get_event_loop()
-            # Use a known inference-profile-compatible model
-            test_model = self.model_id or "us.anthropic.claude-3-5-haiku-20241022-v1:0"
-            resp = await loop.run_in_executor(
-                None, partial(client.invoke_model, modelId=test_model, body=body)
-            )
-            json.loads(resp["body"].read())
+            identity = await loop.run_in_executor(None, sts.get_caller_identity)
             latency_ms = (time.time() - start_time) * 1000
             return {
                 "success": True,
                 "latency_ms": round(latency_ms, 2),
                 "error": None,
-                "details": {"region": self.aws_region, "profile": self.aws_profile},
+                "details": {
+                    "region": self.aws_region,
+                    "profile": self.aws_profile,
+                    "arn": identity.get("Arn"),
+                },
             }
         except Exception as e:
             latency_ms = (time.time() - start_time) * 1000

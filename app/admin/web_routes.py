@@ -87,9 +87,38 @@ def format_number(num):
         return str(num)
 
 
+def tier_badge(tier, size="sm"):
+    """Return HTML badge markup for a tier or capability name."""
+    from markupsafe import Markup
+
+    if not tier:
+        return Markup(f'<span class="badge badge-ghost badge-{size}">—</span>')
+
+    badge_map = {
+        # Cost tiers
+        "low": "badge-info",
+        "mid": "badge-warning",
+        "high": "badge-error",
+        "ultra": "badge-accent",
+        # Capability logical models
+        "fast": "badge-info",
+        "balanced": "badge-warning",
+        "powerful": "badge-error",
+        "frontier": "badge-accent",
+        "tools": "badge-secondary",
+        "vision": "badge-primary",
+        "thinking": "badge-success",
+        "embedding": "badge-neutral",
+        "auto": "badge-ghost",
+    }
+    cls = badge_map.get(tier, "badge-ghost")
+    return Markup(f'<span class="badge {cls} badge-{size}">{tier}</span>')
+
+
 # Register custom filters
 templates.env.filters["format_timestamp"] = format_timestamp
 templates.env.filters["format_number"] = format_number
+templates.env.filters["tier_badge"] = tier_badge
 
 
 # ============================================================================
@@ -197,20 +226,22 @@ async def logout(response: Response):
 
 
 async def _needs_setup() -> bool:
-    """Check if any provider has a configured API key (DB or env)."""
+    """Check if any provider is configured (with or without API key)."""
     from app.config import settings
     from app.db import get_db_connection
 
     async with get_db_connection(settings.database_path) as db:
-        cursor = await db.execute(
-            "SELECT COUNT(*) FROM providers WHERE enabled = 1 AND "
-            "(api_key IS NOT NULL AND api_key != '')"
-        )
+        # Check for any enabled provider (some like Ollama/Bedrock don't need keys)
+        cursor = await db.execute("SELECT COUNT(*) FROM providers WHERE enabled = 1")
         row = await cursor.fetchone()
-        has_db_keys = (row[0] or 0) > 0
+        if (row[0] or 0) > 0:
+            return False
 
-    if has_db_keys:
-        return False
+        # Check if setup was explicitly skipped
+        cursor = await db.execute("SELECT value FROM app_settings WHERE key = 'setup.skipped'")
+        row = await cursor.fetchone()
+        if row:
+            return False
 
     # Check if any env-based keys are set
     env_keys = [
@@ -225,7 +256,6 @@ async def _needs_setup() -> bool:
         settings.deepseek_api_key,
         settings.xai_api_key,
         settings.openrouter_api_key,
-        settings.internal_api_key,
     ]
     return not any(k for k in env_keys if k)
 
@@ -278,6 +308,7 @@ async def setup_wizard_submit(
         "xai": "xAI (Grok)",
         "openrouter": "OpenRouter",
         "ollama": "Ollama",
+        "bedrock": "AWS Bedrock",
     }
     display_name = display_names.get(provider_type, provider_type)
     now = int(time.time() * 1000)
@@ -313,6 +344,34 @@ async def setup_wizard_submit(
         await app.main.config_manager.load_config()
 
     return RedirectResponse(url="/admin/setup?success=true", status_code=303)
+
+
+@router.post("/admin/setup/skip", response_class=HTMLResponse)
+async def setup_wizard_skip(
+    request: Request,
+    admin_session: str | None = Cookie(None),
+):
+    if not await check_auth(request, admin_session):
+        return RedirectResponse(url="/admin/login", status_code=303)
+
+    import time
+
+    from app.config import settings
+    from app.db import get_db_connection
+
+    now = int(time.time() * 1000)
+    async with get_db_connection(settings.database_path) as db:
+        await db.execute(
+            """
+            INSERT OR REPLACE INTO app_settings
+                (key, value, value_type, description, updated_at, updated_by)
+            VALUES (?, '1', 'string', 'Setup wizard skipped', ?, 'setup')
+            """,
+            ("setup.skipped", now),
+        )
+        await db.commit()
+
+    return RedirectResponse(url="/admin", status_code=303)
 
 
 # ============================================================================
@@ -351,7 +410,11 @@ def _check_bedrock_credentials() -> str:
         return "missing_key"
 
     try:
-        sts = boto3.client("sts")
+        import os
+
+        profile = os.environ.get("AWS_PROFILE")
+        session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+        sts = session.client("sts")
         sts.get_caller_identity()
         return "available"
     except NoCredentialsError:
@@ -441,6 +504,10 @@ async def dashboard(
         is_htmx = request.headers.get("HX-Request") == "true"
         template_name = "dashboard_content.html" if is_htmx else "dashboard.html"
 
+        csrf_token = None
+        with contextlib.suppress(Exception):
+            csrf_token = generate_csrf_token(admin_session)
+
         return templates.TemplateResponse(
             template_name,
             {
@@ -456,6 +523,7 @@ async def dashboard(
                 "cache_stats": cache_stats,
                 "latency_stats": latency_all,
                 "ratelimit_stats": ratelimit_all,
+                "csrf_token": csrf_token,
             },
         )
     except Exception as e:
@@ -625,7 +693,7 @@ async def routing_config(
                     "error": "Configuration is not available. The database may need initialization.",
                     "config": ConfigObject({}),
                     "providers": [],
-                    "logical_models": ["low", "mid", "high"],
+                    "logical_models": ["fast", "balanced", "powerful", "frontier"],
                     "chain_preview": {},
                     "csrf_token": None,
                 },
@@ -649,7 +717,9 @@ async def routing_config(
 
         # Get logical models for default selection
         logical_models = (
-            list(config.logical_models.keys()) if config.logical_models else ["low", "mid", "high"]
+            list(config.logical_models.keys())
+            if config.logical_models
+            else ["fast", "balanced", "powerful", "frontier"]
         )
 
         # Build chain preview
@@ -686,7 +756,7 @@ async def routing_config(
                 "error": f"Failed to load configuration: {e!s}",
                 "config": ConfigObject({}),
                 "providers": [],
-                "logical_models": ["low", "mid", "high"],
+                "logical_models": ["fast", "balanced", "powerful", "frontier"],
                 "chain_preview": {},
                 "csrf_token": None,
             },
@@ -748,6 +818,7 @@ async def provider_new(
     from app.providers.registry import get_all_provider_schemas
 
     provider_schemas = get_all_provider_schemas()
+    logical_models = await get_logical_models()
 
     return templates.TemplateResponse(
         "provider_form.html",
@@ -756,6 +827,7 @@ async def provider_new(
             "provider": None,  # No existing provider data
             "mode": "create",
             "provider_schemas": provider_schemas,
+            "logical_models": logical_models,
         },
     )
 
@@ -812,9 +884,20 @@ async def provider_edit(
             )
 
         # Get all provider schemas for the dropdown
+        from app.admin.form_generator import generate_provider_form_html
         from app.providers.registry import get_all_provider_schemas
 
         provider_schemas = get_all_provider_schemas()
+        logical_models = await get_logical_models()
+
+        generated_fields_html = generate_provider_form_html(
+            provider.get("provider_type", ""), current_values=provider
+        )
+
+        # Fetch candidates for this provider
+        from app.db import get_candidates
+
+        candidates = await get_candidates(provider_id=provider_id)
 
         return templates.TemplateResponse(
             "provider_form.html",
@@ -823,6 +906,9 @@ async def provider_edit(
                 "provider": provider,
                 "mode": "edit",
                 "provider_schemas": provider_schemas,
+                "logical_models": logical_models,
+                "generated_fields_html": generated_fields_html,
+                "candidates": candidates,
             },
         )
     except Exception as e:
@@ -867,13 +953,16 @@ async def models_list(
         for c in candidates:
             c["provider_enabled"] = provider_health.get(c["provider_id"]) == "available"
 
-        # Sort: active (enabled + provider healthy) first, then by logical_model
-        candidates.sort(
-            key=lambda c: (
-                not (c.get("enabled", True) and c["provider_enabled"]),
-                c.get("logical_model", ""),
-            ),
-        )
+        active_candidates = [
+            c for c in candidates if c.get("enabled", True) and c.get("provider_enabled", True)
+        ]
+        inactive_candidates = [
+            c
+            for c in candidates
+            if not (c.get("enabled", True) and c.get("provider_enabled", True))
+        ]
+        active_candidates.sort(key=lambda c: c.get("logical_model", ""))
+        inactive_candidates.sort(key=lambda c: c.get("logical_model", ""))
 
         # Calculate counts for logical models
         models_with_counts = []
@@ -899,7 +988,8 @@ async def models_list(
             {
                 "request": request,
                 "logical_models": models_with_counts,
-                "candidates": candidates,
+                "active_candidates": active_candidates,
+                "inactive_candidates": inactive_candidates,
                 "providers": providers,
             },
         )

@@ -1,32 +1,31 @@
-<div class="divider"></div>
-<h3 class="text-lg font-semibold mb-3">Internal Provider Configuration</h3>
-
-{% if provider and provider.get('api_key_env') %}
-<div role="alert" class="alert alert-info alert-soft mb-4">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-5 w-5 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <span class="text-sm">API key loaded from env var <kbd class="kbd kbd-xs">{{ provider.get('api_key_env') }}</kbd></span>
-</div>
-{% endif %}
-
-<fieldset class="fieldset mb-4">
-    <label class="label" for="base_url">Base URL</label>
-    <input type="url" id="base_url" name="base_url"
-           value="{{ provider.get('base_url', '') if provider else '' }}"
-           placeholder="https://internal-llm.company.com/v1" required
-           class="input w-full">
-    <label class="label">URL of your internal OpenAI-compatible endpoint</label>
-</fieldset>
-
-<fieldset class="fieldset mb-4">
-    <label class="label" for="api_key">API Key (if required)</label>
-    <input type="password" id="api_key" name="api_key"
-           value="{{ provider.get('api_key', '') if provider else '' }}"
-           placeholder="..."
-           class="input w-full">
-    <label class="label">Leave blank if not required or to keep existing</label>
-</fieldset>
-
-<div role="alert" class="alert alert-info alert-soft">
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-5 w-5 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <span class="text-sm">For any OpenAI-compatible endpoint (vLLM, LiteLLM, etc.)</span>
+<div class="card card-sm bg-base-100 shadow">
+    <div class="card-body">
+        <h3 class="text-sm font-semibold opacity-70 mb-1">Internal / Custom</h3>
+        {% if provider and provider.get('api_key_env') %}
+        <div role="alert" class="alert alert-info alert-soft py-2 mb-2">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-4 w-4 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-xs">API key loaded from <kbd class="kbd kbd-xs">{{ provider.get('api_key_env') }}</kbd></span>
+        </div>
+        {% endif %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <fieldset class="fieldset">
+                <label class="label text-xs py-0">Base URL</label>
+                <input type="url" id="base_url" name="base_url"
+                       value="{{ provider.get('base_url', '') if provider else '' }}"
+                       placeholder="https://internal-llm.company.com/v1" required
+                       class="input input-sm w-full">
+            </fieldset>
+            <fieldset class="fieldset">
+                <label class="label text-xs py-0">API Key (optional)</label>
+                <input type="password" id="api_key" name="api_key"
+                       value="{{ provider.get('api_key', '') if provider else '' }}"
+                       placeholder="..."
+                       class="input input-sm w-full">
+            </fieldset>
+        </div>
+        <div role="alert" class="alert alert-info alert-soft py-2 mt-2">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="h-4 w-4 shrink-0 stroke-current"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-xs">For any OpenAI-compatible endpoint (vLLM, LiteLLM, etc.)</span>
+        </div>
+    </div>
 </div>

@@ -349,6 +349,18 @@ async def migrate_model_registry():
         bedrock_has_creds = (
             settings.aws_profile is not None or settings.aws_access_key_id is not None
         )
+        if not bedrock_has_creds:
+            try:
+                import os
+
+                import boto3
+
+                profile = os.environ.get("AWS_PROFILE")
+                session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+                session.client("sts").get_caller_identity()
+                bedrock_has_creds = True
+            except Exception:
+                pass
 
         providers_config = [
             {
@@ -415,15 +427,6 @@ async def migrate_model_registry():
             _compat_provider(
                 "openrouter", "OpenRouter", "openrouter_api_key", "OPENROUTER_API_KEY"
             ),
-            {
-                "provider_id": "internal",
-                "provider_type": "internal",
-                "display_name": "Internal/Custom",
-                "base_url": settings.internal_base_url,
-                "api_key": settings.internal_api_key,
-                "api_key_env": "INTERNAL_API_KEY",
-                "enabled": settings.internal_base_url is not None,
-            },
         ]
 
         for provider_config in providers_config:
@@ -480,9 +483,10 @@ async def migrate_model_registry():
 
                 # Map to logical model based on tier
                 logical_model_mappings = {
-                    "low": "low",
-                    "mid": "mid",
-                    "high": "high",
+                    "low": "fast",
+                    "mid": "balanced",
+                    "high": "powerful",
+                    "ultra": "frontier",
                 }
 
                 logical_model = logical_model_mappings.get(tier, "mid")
@@ -544,9 +548,14 @@ async def create_default_logical_models():
 
     Creates the following logical models:
     - "auto": Automatically select best model based on request
-    - "low": Low-cost models
-    - "mid": Mid-tier models
-    - "high": High-performance models
+    - "fast": Quick, cheap models
+    - "balanced": General-purpose models
+    - "powerful": High-performance models
+    - "frontier": Most capable models
+    - "tools": Function calling models
+    - "vision": Image understanding models
+    - "thinking": Reasoning models
+    - "embedding": Text embedding models
     """
     logger.info("Creating default logical models...")
 
@@ -555,28 +564,63 @@ async def create_default_logical_models():
             "model_name": "auto",
             "display_name": "Auto",
             "description": "Automatically select best model based on request complexity",
-            "tier": "mid",  # Default tier for auto; actual tier determined by classification
-            "enabled": True,
-        },
-        {
-            "model_name": "low",
-            "display_name": "Low Cost",
-            "description": "Low-cost models for simple tasks",
-            "tier": "low",
-            "enabled": True,
-        },
-        {
-            "model_name": "mid",
-            "display_name": "Mid-Tier",
-            "description": "Mid-tier models balancing cost and performance",
             "tier": "mid",
             "enabled": True,
         },
         {
-            "model_name": "high",
-            "display_name": "High Performance",
+            "model_name": "fast",
+            "display_name": "Fast",
+            "description": "Quick, cheap models for simple tasks",
+            "tier": "low",
+            "enabled": True,
+        },
+        {
+            "model_name": "balanced",
+            "display_name": "Balanced",
+            "description": "General-purpose models balancing cost and performance",
+            "tier": "mid",
+            "enabled": True,
+        },
+        {
+            "model_name": "powerful",
+            "display_name": "Powerful",
             "description": "High-performance models for complex tasks",
             "tier": "high",
+            "enabled": True,
+        },
+        {
+            "model_name": "frontier",
+            "display_name": "Frontier",
+            "description": "Most capable cutting-edge models",
+            "tier": "ultra",
+            "enabled": True,
+        },
+        {
+            "model_name": "tools",
+            "display_name": "Tools",
+            "description": "Models optimized for function calling",
+            "tier": "mid",
+            "enabled": True,
+        },
+        {
+            "model_name": "vision",
+            "display_name": "Vision",
+            "description": "Models with image understanding",
+            "tier": "mid",
+            "enabled": True,
+        },
+        {
+            "model_name": "thinking",
+            "display_name": "Thinking",
+            "description": "Models with reasoning and chain-of-thought",
+            "tier": "high",
+            "enabled": True,
+        },
+        {
+            "model_name": "embedding",
+            "display_name": "Embedding",
+            "description": "Text embedding models",
+            "tier": "low",
             "enabled": True,
         },
     ]
