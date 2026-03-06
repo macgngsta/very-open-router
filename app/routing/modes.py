@@ -133,8 +133,18 @@ async def map_passthrough_model(
     Returns:
         Mapped model name (or original if no mapping exists)
     """
-    model_map_by_ingress = settings_snapshot.get("routing.passthrough.model_map.by_ingress", {})
+    # 1. Check model override for this ingress
+    override_by_ingress = settings_snapshot.get("routing.passthrough.model_override.by_ingress", {})
+    if isinstance(override_by_ingress, dict):
+        override_model = override_by_ingress.get(ingress_protocol, "")
+        if override_model:
+            logger.debug(
+                f"Model override for {ingress_protocol}: '{requested_model}' → '{override_model}'"
+            )
+            return override_model
 
+    # 2. Check per-model mapping for this ingress
+    model_map_by_ingress = settings_snapshot.get("routing.passthrough.model_map.by_ingress", {})
     if isinstance(model_map_by_ingress, dict):
         ingress_map = model_map_by_ingress.get(ingress_protocol, {})
         if isinstance(ingress_map, dict):
@@ -143,5 +153,5 @@ async def map_passthrough_model(
                 logger.debug(f"Mapped model '{requested_model}' → '{mapped_model}'")
                 return mapped_model
 
-    # No mapping, return original
+    # 3. No mapping, return original
     return requested_model

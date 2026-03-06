@@ -52,17 +52,23 @@ class LogRetentionMigration(Migration):
         )
 
         # Ensure we have an index on started_at for efficient cleanup
-        # This might already exist from init_db, but we add it here for safety
-        await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_request_log_started_cleanup
-            ON request_log(started_at)
-        """)
+        # These tables live in the metrics DB; this migration runs against the
+        # config DB, so the tables may not exist here. Silently skip if absent.
+        try:  # noqa: SIM105
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_request_log_started_cleanup
+                ON request_log(started_at)
+            """)
+        except Exception:
+            pass
 
-        # Add index on health_checks for cleanup as well
-        await db.execute("""
-            CREATE INDEX IF NOT EXISTS idx_health_checks_cleanup
-            ON health_checks(checked_at)
-        """)
+        try:  # noqa: SIM105
+            await db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_health_checks_cleanup
+                ON health_checks(checked_at)
+            """)
+        except Exception:
+            pass
 
         await db.commit()
 

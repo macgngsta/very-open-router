@@ -134,8 +134,64 @@ async def discover_ollama_models(provider: dict) -> list[dict[str, Any]]:
     ]
 
 
+BEDROCK_KNOWN_MODELS = [
+    # Anthropic Claude
+    {
+        "id": "us.anthropic.claude-opus-4-20250514-v1:0",
+        "name": "Claude Opus 4",
+        "provider_name": "Anthropic",
+    },
+    {
+        "id": "us.anthropic.claude-opus-4-6-v1[1m]",
+        "name": "Claude Opus 4.6 (1M)",
+        "provider_name": "Anthropic",
+    },
+    {
+        "id": "us.anthropic.claude-sonnet-4-20250514-v1:0",
+        "name": "Claude Sonnet 4",
+        "provider_name": "Anthropic",
+    },
+    {
+        "id": "us.anthropic.claude-sonnet-4-6-20250610-v1:0",
+        "name": "Claude Sonnet 4.6",
+        "provider_name": "Anthropic",
+    },
+    {
+        "id": "us.anthropic.claude-sonnet-4-6[1m]",
+        "name": "Claude Sonnet 4.6 (1M)",
+        "provider_name": "Anthropic",
+    },
+    {
+        "id": "us.anthropic.claude-3-5-haiku-20241022-v1:0",
+        "name": "Claude 3.5 Haiku",
+        "provider_name": "Anthropic",
+    },
+    # Amazon Nova
+    {"id": "us.amazon.nova-pro-v1:0", "name": "Amazon Nova Pro", "provider_name": "Amazon"},
+    {"id": "us.amazon.nova-lite-v1:0", "name": "Amazon Nova Lite", "provider_name": "Amazon"},
+    {"id": "us.amazon.nova-micro-v1:0", "name": "Amazon Nova Micro", "provider_name": "Amazon"},
+    # Meta Llama
+    {
+        "id": "us.meta.llama3-3-70b-instruct-v1:0",
+        "name": "Llama 3.3 70B Instruct",
+        "provider_name": "Meta",
+    },
+    {
+        "id": "us.meta.llama3-2-11b-instruct-v1:0",
+        "name": "Llama 3.2 11B Instruct",
+        "provider_name": "Meta",
+    },
+    # DeepSeek
+    {"id": "us.deepseek.r1-v1:0", "name": "DeepSeek R1", "provider_name": "DeepSeek"},
+]
+
+
 async def discover_bedrock_models(provider: dict) -> list[dict[str, Any]]:
-    """Discover AWS Bedrock models."""
+    """Discover AWS Bedrock models.
+
+    Tries the ListFoundationModels API first. If that fails due to missing
+    permissions, falls back to a curated list of well-known models.
+    """
     import asyncio
 
     import boto3
@@ -147,37 +203,32 @@ async def discover_bedrock_models(provider: dict) -> list[dict[str, Any]]:
 
     def _list_models():
         """Synchronous boto3 call to run in thread pool."""
-        try:
-            session_kwargs = {"region_name": region}
-            if aws_profile:
-                session_kwargs["profile_name"] = aws_profile
-            session = boto3.Session(**session_kwargs)
-            client = session.client("bedrock")
-            response = client.list_foundation_models()
-            return response.get("modelSummaries", [])
-        except NoCredentialsError:
-            raise ValueError(
-                "AWS credentials not configured. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables or configure AWS CLI."
-            ) from None
-        except ClientError as e:
-            error_code = e.response["Error"]["Code"]
-            if error_code == "UnrecognizedClientException":
-                raise ValueError("Invalid AWS credentials") from e
-            elif error_code == "AccessDeniedException":
-                raise ValueError(
-                    f"Access denied. Ensure IAM user has 'bedrock:ListFoundationModels' permission in region {region}"
-                ) from e
-            else:
-                raise ValueError(f"AWS error: {e.response['Error']['Message']}") from e
+        session_kwargs = {"region_name": region}
+        if aws_profile:
+            session_kwargs["profile_name"] = aws_profile
+        session = boto3.Session(**session_kwargs)
+        client = session.client("bedrock")
+        response = client.list_foundation_models()
+        return response.get("modelSummaries", [])
 
-    # Run blocking boto3 call in thread pool
-    models = await asyncio.to_thread(_list_models)
-
-    return [
-        {
-            "id": m["modelId"],
-            "name": m.get("modelName", m["modelId"]),
-            "provider_name": m.get("providerName"),
-        }
-        for m in models
-    ]
+    try:
+        models = await asyncio.to_thread(_list_models)
+        return [
+            {
+                "id": m["modelId"],
+                "name": m.get("modelName", m["modelId"]),
+                "provider_name": m.get("providerName"),
+            }
+            for m in models
+        ]
+    except (NoCredentialsError, ClientError) as e:
+        is_access_denied = (
+            isinstance(e, ClientError) and e.response["Error"]["Code"] == "AccessDeniedException"
+        )
+        if isinstance(e, NoCredentialsError) or is_access_denied:
+            logger.warning(
+                "Cannot list Bedrock models via API (%s), using known model list",
+                type(e).__name__,
+            )
+            return list(BEDROCK_KNOWN_MODELS)
+        raise ValueError(f"AWS error: {e}") from e

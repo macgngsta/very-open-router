@@ -72,6 +72,8 @@ async def create_adapter(
             provider_config["_pooled_key"] = pooled_key
         provider_config = dict(provider_config or {})
         provider_config["api_key"] = pooled_key
+        # Clear env references so _build_adapter_kwargs doesn't override the pool key
+        provider_config.pop("api_key_env", None)
 
     # Build adapter kwargs
     try:
@@ -102,15 +104,16 @@ def _build_adapter_kwargs(provider_type: str, provider_config: dict[str, Any]) -
     """Build adapter constructor kwargs from config schema.
 
     Resolution order for each field (first non-None wins):
-    1. Direct value in provider_config (e.g., config["api_key"])
-    2. Env var reference in provider_config (e.g., config["api_key_env"] = "GEMINI_API_KEY")
-    3. Schema-defined env var (e.g., field.env_var_name = "OPENAI_API_KEY")
+    1. Env var reference in provider_config (e.g., config["api_key_env"] = "GEMINI_API_KEY")
+    2. Schema-defined env var (e.g., field.env_var_name = "OPENAI_API_KEY")
+    3. Direct value in provider_config / DB (e.g., config["api_key"])
     4. Settings attribute matching field name
     5. Schema default value
     6. Raise error if required and still missing
 
-    For env var resolution, both os.environ and the pydantic Settings object
-    are checked (Settings loads from .env files which os.getenv does not see).
+    Environment variables take priority over DB-stored values so that
+    Docker/deployment overrides (e.g., OLLAMA_BASE_URL) work correctly
+    even when seed data has stored a default in the database.
     """
     schema = get_provider_schema(provider_type)
     if schema is None:
@@ -120,25 +123,34 @@ def _build_adapter_kwargs(provider_type: str, provider_config: dict[str, Any]) -
 
     kwargs = {}
 
+    # If a pooled key was injected, it must take priority over env vars
+    _pooled_key_active = "_pooled_key" in provider_config
+
     for field in schema.config_fields:
         value = None
 
-        # 1. Check provider_config directly
-        if field.name in provider_config:
+        # 0. If key pool injected an api_key, use it directly (skip env resolution)
+        if _pooled_key_active and field.name == "api_key" and "api_key" in provider_config:
+            value = provider_config["api_key"]
+            if value is not None:
+                kwargs[field.name] = value
+                continue
+
+        # 1. Check env var reference stored in provider config (e.g., api_key_env)
+        env_ref_key = f"{field.name}_env"
+        env_var_from_config = provider_config.get(env_ref_key)
+        if env_var_from_config:
+            value = _resolve_env_value(env_var_from_config, field.type)
+
+        # 2. Check schema's default env var name
+        if value is None and field.env_var_name:
+            value = _resolve_env_value(field.env_var_name, field.type)
+
+        # 3. Check provider_config directly (DB values)
+        if value is None and field.name in provider_config:
             config_value = provider_config[field.name]
             if config_value is not None:
                 value = config_value
-
-        # 2. Check env var reference stored in provider config (e.g., api_key_env)
-        if value is None:
-            env_ref_key = f"{field.name}_env"
-            env_var_from_config = provider_config.get(env_ref_key)
-            if env_var_from_config:
-                value = _resolve_env_value(env_var_from_config, field.type)
-
-        # 3. Check schema's default env var name
-        if value is None and field.env_var_name:
-            value = _resolve_env_value(field.env_var_name, field.type)
 
         # 4. Check settings attribute
         if value is None and hasattr(settings, field.name):
