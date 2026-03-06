@@ -32,16 +32,20 @@ def generate_provider_form_html(
         return f'<div class="alert alert-error"><span>Unknown provider type: {escape(provider_type)}</span></div>'
 
     if not schema.config_fields:
-        return '<div class="alert alert-info"><span>No configuration required for this provider.</span></div>'
+        return '<div class="alert alert-info alert-soft py-2 text-xs"><span>No configuration required for this provider.</span></div>'
 
-    # Generate fields
     html_parts = []
-    html_parts.append('<div class="space-y-0">')
+    html_parts.append('<div class="card card-compact bg-base-100 shadow"><div class="card-body">')
+    html_parts.append(
+        f'<h3 class="text-sm font-semibold opacity-70 mb-1">'
+        f"{escape(schema.display_name or provider_type)}</h3>"
+    )
+    html_parts.append('<div class="grid grid-cols-1 md:grid-cols-2 gap-3">')
 
     for field in schema.config_fields:
         html_parts.append(_generate_field_html(field, current_values))
 
-    html_parts.append("</div>")
+    html_parts.append("</div></div></div>")
 
     return "\n".join(html_parts)
 
@@ -58,13 +62,11 @@ def _generate_field_html(field: ConfigField, current_values: dict[str, Any]) -> 
     """
     current_value = current_values.get(field.name, field.default)
 
-    # Start field wrapper
-    parts = ['<fieldset class="fieldset mb-4">']
+    parts = ['<fieldset class="fieldset">']
 
-    # Label
     required_marker = ' <span class="text-error">*</span>' if field.required else ""
     parts.append(
-        f'<label class="label" for="config-{escape(field.name)}">'
+        f'<label class="label text-xs py-0" for="config-{escape(field.name)}">'
         f"{escape(field.label)}{required_marker}</label>"
     )
 
@@ -111,7 +113,7 @@ def _generate_text_field(field: ConfigField, current_value: Any) -> str:
         f"{value_attr} "
         f"{placeholder_attr} "
         f"{required_attr} "
-        f'class="input w-full">'
+        f'class="input input-sm w-full">'
     )
 
 
@@ -128,7 +130,7 @@ def _generate_password_field(field: ConfigField, current_value: Any) -> str:
         f"{value_attr} "
         f"{placeholder_attr} "
         f"{required_attr} "
-        f'class="input w-full" '
+        f'class="input input-sm w-full" '
         f'autocomplete="off">'
     )
 
@@ -146,7 +148,7 @@ def _generate_url_field(field: ConfigField, current_value: Any) -> str:
         f"{value_attr} "
         f"{placeholder_attr} "
         f"{required_attr} "
-        f'class="input w-full">'
+        f'class="input input-sm w-full">'
     )
 
 
@@ -167,7 +169,7 @@ def _generate_integer_field(field: ConfigField, current_value: Any) -> str:
         f"{required_attr} "
         f"{min_attr} "
         f"{max_attr} "
-        f'class="input w-full">'
+        f'class="input input-sm w-full">'
     )
 
 
@@ -176,13 +178,13 @@ def _generate_boolean_field(field: ConfigField, current_value: Any) -> str:
     checked_attr = "checked" if current_value else ""
 
     return (
-        f'<label class="label cursor-pointer justify-start gap-3">'
+        f'<label class="label cursor-pointer justify-start gap-2">'
         f'<input type="checkbox" '
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
         f"{checked_attr} "
         f'value="true" '
-        f'class="checkbox checkbox-primary">'
+        f'class="checkbox checkbox-primary checkbox-sm">'
         f'<input type="hidden" name="config_{escape(field.name)}_exists" value="1">'
         f"</label>"
     )
@@ -200,7 +202,7 @@ def _generate_select_field(field: ConfigField, current_value: Any) -> str:
         f'id="config-{escape(field.name)}" '
         f'name="config_{escape(field.name)}" '
         f"{required_attr} "
-        f'class="select w-full">'
+        f'class="select select-sm w-full">'
     ]
 
     # Add empty option if not required

@@ -5,7 +5,7 @@
             <button class="btn btn-sm btn-circle btn-ghost" onclick="this.closest('dialog').close(); this.closest('dialog').remove();">✕</button>
         </div>
 
-        <form hx-post="/admin/api/candidates" hx-target="#candidates-table" hx-swap="outerHTML">
+        <form id="modal-candidate-form" onsubmit="submitModalCandidate(event)">
             <fieldset class="fieldset mb-3">
                 <label class="label">Logical Model</label>
                 <select name="logical_model" required class="select w-full">
@@ -44,6 +44,7 @@
                     <option value="low">Low (fast, cheap models)</option>
                     <option value="mid">Mid (balanced models)</option>
                     <option value="high">High (best quality)</option>
+                    <option value="ultra">Ultra (most capable)</option>
                 </select>
                 <label class="label">Performance tier for routing decisions</label>
             </fieldset>
@@ -99,14 +100,41 @@
 </dialog>
 
 <script>
-document.body.addEventListener('htmx:afterRequest', function(event) {
-    if (event.detail.successful && event.detail.target.id === 'candidates-table') {
-        const dialog = document.querySelector('#candidate-modal dialog');
-        if (dialog) {
-            dialog.close();
-            dialog.remove();
+async function submitModalCandidate(e) {
+    e.preventDefault();
+    var form = document.getElementById('modal-candidate-form');
+    var body = {
+        logical_model: form.querySelector('[name="logical_model"]').value,
+        provider_id: form.querySelector('[name="provider_id"]').value,
+        provider_model_id: form.querySelector('[name="provider_model_id"]').value,
+        tier: form.querySelector('[name="tier"]').value,
+        priority: parseInt(form.querySelector('[name="priority"]').value) || 100,
+        enabled: form.querySelector('[name="enabled"]').checked,
+        supports_streaming: form.querySelector('[name="supports_streaming"]').checked,
+        supports_tools: form.querySelector('[name="supports_tools"]').checked,
+        supports_vision: form.querySelector('[name="supports_vision"]').checked
+    };
+    var costPrompt = form.querySelector('[name="cost_per_1k_prompt_tokens"]');
+    var costCompletion = form.querySelector('[name="cost_per_1k_completion_tokens"]');
+    if (costPrompt && costPrompt.value) body.cost_per_1k_prompt_tokens = parseFloat(costPrompt.value);
+    if (costCompletion && costCompletion.value) body.cost_per_1k_completion_tokens = parseFloat(costCompletion.value);
+
+    try {
+        var resp = await fetch('/admin/api/candidates', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+        if (resp.ok) {
+            var dialog = document.querySelector('#candidate-modal dialog');
+            if (dialog) { dialog.close(); dialog.remove(); }
+            htmx.trigger('#candidates-table', 'load');
+        } else {
+            var data = await resp.json();
+            alert(data.detail || 'Failed to create candidate');
         }
-        htmx.trigger('#candidates-table', 'load');
+    } catch(err) {
+        alert('Request failed: ' + err.message);
     }
-});
+}
 </script>

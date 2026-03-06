@@ -3,227 +3,242 @@
 {% block title %}{% if provider %}Edit Provider{% else %}Add Provider{% endif %}{% endblock %}
 
 {% block content %}
-<div class="flex items-center gap-2 mb-6">
-    <a href="/admin/providers" class="btn btn-ghost btn-sm">
+<div class="flex items-center gap-2 mb-4">
+    <a href="/admin/providers" class="btn btn-ghost btn-sm btn-circle">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
         </svg>
-        Back
     </a>
-    <h1 class="text-2xl font-bold">{% if provider %}Edit Provider: {{ provider.get('provider_id', '') }}{% else %}Add New Provider{% endif %}</h1>
+    <h1 class="text-lg font-bold">{% if provider %}Edit: {{ provider.get('provider_id', '') }}{% else %}Add Provider{% endif %}</h1>
 </div>
 
-<div class="card bg-base-100 shadow">
-    <div class="card-body">
-        <form hx-post="/admin/api/providers{% if provider %}/{{ provider.get('provider_id', '') }}{% endif %}"
-              hx-target="#form-container"
-              hx-swap="outerHTML">
-            <div id="form-container">
-                {% if not provider %}
-                <fieldset class="fieldset mb-4">
-                    <label class="label" for="provider_id">
-                        Provider ID
-                    </label>
-                    <input type="text" id="provider_id" name="provider_id" required
-                           pattern="[a-zA-Z0-9_-]+"
-                           placeholder="my-provider-1"
-                           class="input w-full">
-                    <label class="label">
-                        Unique identifier (alphanumeric, dashes, underscores)
-                    </label>
-                </fieldset>
-                {% endif %}
+<form id="provider-form" onsubmit="submitProvider(event)">
+        <div id="form-container" class="space-y-4">
 
-                <fieldset class="fieldset mb-4">
-                    <label class="label" for="display_name">
-                        Display Name
-                    </label>
-                    <input type="text" id="display_name" name="display_name" required
-                           value="{{ provider.get('display_name', '') if provider else '' }}"
-                           placeholder="My Primary OpenAI"
-                           class="input w-full">
-                    <label class="label">
-                        Human-readable name for this provider
-                    </label>
-                </fieldset>
+            <!-- Identity -->
+            <div class="card card-compact bg-base-100 shadow">
+                <div class="card-body">
+                    <div class="grid grid-cols-1 {% if not provider %}md:grid-cols-3{% else %}md:grid-cols-2{% endif %} gap-3">
+                        {% if not provider %}
+                        <fieldset class="fieldset">
+                            <label class="label text-xs py-0">Provider ID</label>
+                            <input type="text" id="provider_id" name="provider_id" required
+                                   pattern="[a-zA-Z0-9_-]+"
+                                   placeholder="my-provider-1"
+                                   class="input input-sm w-full">
+                        </fieldset>
+                        {% endif %}
 
-                <fieldset class="fieldset mb-4">
-                    <label class="label" for="provider_type">
-                        Provider Type
-                    </label>
-                    <select id="provider_type" name="provider_type" required
-                            class="select w-full"
-                            hx-get="/admin/providers/form-fields"
-                            hx-target="#provider-fields"
-                            hx-swap="innerHTML"
-                            {% if provider %}disabled{% endif %}>
-                        <option value="">Select provider type...</option>
-                        <option value="openai" {% if provider and provider.get('provider_type') == 'openai' %}selected{% endif %}>OpenAI</option>
-                        <option value="anthropic" {% if provider and provider.get('provider_type') == 'anthropic' %}selected{% endif %}>Anthropic</option>
-                        <option value="gemini" {% if provider and provider.get('provider_type') == 'gemini' %}selected{% endif %}>Google Gemini</option>
-                        <option value="bedrock" {% if provider and provider.get('provider_type') == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
-                        <option value="ollama" {% if provider and provider.get('provider_type') == 'ollama' %}selected{% endif %}>Ollama</option>
-                        <option value="groq" {% if provider and provider.get('provider_type') == 'groq' %}selected{% endif %}>Groq</option>
-                        <option value="together" {% if provider and provider.get('provider_type') == 'together' %}selected{% endif %}>Together AI</option>
-                        <option value="fireworks" {% if provider and provider.get('provider_type') == 'fireworks' %}selected{% endif %}>Fireworks AI</option>
-                        <option value="mistral" {% if provider and provider.get('provider_type') == 'mistral' %}selected{% endif %}>Mistral AI</option>
-                        <option value="deepseek" {% if provider and provider.get('provider_type') == 'deepseek' %}selected{% endif %}>DeepSeek</option>
-                        <option value="xai" {% if provider and provider.get('provider_type') == 'xai' %}selected{% endif %}>xAI (Grok)</option>
-                        <option value="openrouter" {% if provider and provider.get('provider_type') == 'openrouter' %}selected{% endif %}>OpenRouter</option>
-                        <option value="azure_openai" {% if provider and provider.get('provider_type') == 'azure_openai' %}selected{% endif %}>Azure OpenAI</option>
-                        <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal/Custom</option>
-                    </select>
-                </fieldset>
+                        <fieldset class="fieldset">
+                            <label class="label text-xs py-0">Display Name</label>
+                            <input type="text" id="display_name" name="display_name" required
+                                   value="{{ provider.get('display_name', '') if provider else '' }}"
+                                   placeholder="My Primary OpenAI"
+                                   class="input input-sm w-full">
+                        </fieldset>
 
-                <div id="provider-fields">
-                    {% if provider and provider.get('provider_type') %}
-                        {% include 'provider_fields/' + provider.get('provider_type') + '.html' ignore missing %}
-                    {% endif %}
-                </div>
-
-                <div class="divider"></div>
-
-                <h3 class="text-lg font-semibold mb-3">General Settings</h3>
-
-                <fieldset class="fieldset mb-4">
-                    <label class="label cursor-pointer justify-start gap-3">
-                        <input type="checkbox" name="enabled" class="checkbox checkbox-primary"
-                               {% if not provider or provider.get('enabled', True) %}checked{% endif %}>
-                        Enable this provider
-                    </label>
-                </fieldset>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <fieldset class="fieldset">
-                        <label class="label" for="priority">
-                            Priority
-                        </label>
-                        <input type="number" id="priority" name="priority"
-                               value="{{ provider.get('priority', 100) if provider else 100 }}"
-                               min="0" max="1000"
-                               class="input w-full">
-                        <label class="label">
-                            Higher priority providers are preferred (0-1000)
-                        </label>
-                    </fieldset>
-
-                    <fieldset class="fieldset">
-                        <label class="label" for="timeout">
-                            Request Timeout (seconds)
-                        </label>
-                        <input type="number" id="timeout" name="timeout"
-                               value="{{ provider.get('timeout', 30) if provider else 30 }}"
-                               min="1" max="300"
-                               class="input w-full">
-                        <label class="label">
-                            Maximum time to wait for responses (1-300 seconds)
-                        </label>
-                    </fieldset>
-                </div>
-
-                <div class="divider"></div>
-
-                <h3 class="text-lg font-semibold mb-3">Model Configuration</h3>
-
-                <div id="models-list" class="space-y-4">
-                    {% if provider and provider.get('models') %}
-                        {% for model in provider.get('models', []) %}
-                        <div class="card bg-base-200 model-entry">
-                            <div class="card-body p-4">
-                                <div class="flex justify-between items-center mb-2">
-                                    <h4 class="font-medium">Model {{ loop.index }}</h4>
-                                    <button type="button" class="btn btn-ghost btn-xs text-error remove-model">Remove</button>
-                                </div>
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                    <fieldset class="fieldset">
-                                        <label class="label py-1">Logical Model Name</label>
-                                        <input type="text" name="models[{{ loop.index0 }}][logical_name]"
-                                               value="{{ model.get('logical_name', '') if model is mapping else model }}" required
-                                               class="input input-sm w-full">
-                                    </fieldset>
-                                    <fieldset class="fieldset">
-                                        <label class="label py-1">Provider Model ID</label>
-                                        <input type="text" name="models[{{ loop.index0 }}][provider_model]"
-                                               value="{{ model.get('provider_model', '') if model is mapping else '' }}" required
-                                               class="input input-sm w-full">
-                                    </fieldset>
-                                    <fieldset class="fieldset">
-                                        <label class="label py-1">Tier</label>
-                                        <select name="models[{{ loop.index0 }}][tier]" required class="select select-sm w-full">
-                                            <option value="low" {% if (model.get('tier') if model is mapping else '') == 'low' %}selected{% endif %}>Low</option>
-                                            <option value="mid" {% if (model.get('tier') if model is mapping else '') == 'mid' %}selected{% endif %}>Mid</option>
-                                            <option value="high" {% if (model.get('tier') if model is mapping else '') == 'high' %}selected{% endif %}>High</option>
-                                        </select>
-                                    </fieldset>
-                                </div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                        <p class="text-sm opacity-60">No models configured. Add models below.</p>
-                    {% endif %}
-                </div>
-
-                <button type="button" id="add-model" class="btn btn-outline btn-sm mt-4">Add Model</button>
-
-                <div class="divider"></div>
-
-                <div class="flex gap-2">
-                    <button type="submit" class="btn btn-primary">{% if provider %}Update{% else %}Create{% endif %} Provider</button>
-                    <a href="/admin/providers" class="btn btn-ghost">Cancel</a>
+                        <fieldset class="fieldset">
+                            <label class="label text-xs py-0">Provider Type</label>
+                            <select id="provider_type" name="provider_type" required
+                                    class="select select-sm w-full"
+                                    hx-get="/admin/providers/form-fields"
+                                    hx-target="#provider-fields"
+                                    hx-swap="innerHTML"
+                                    {% if provider %}disabled{% endif %}>
+                                <option value="">Select type...</option>
+                                <option value="openai" {% if provider and provider.get('provider_type') == 'openai' %}selected{% endif %}>OpenAI</option>
+                                <option value="anthropic" {% if provider and provider.get('provider_type') == 'anthropic' %}selected{% endif %}>Anthropic</option>
+                                <option value="gemini" {% if provider and provider.get('provider_type') == 'gemini' %}selected{% endif %}>Google Gemini</option>
+                                <option value="bedrock" {% if provider and provider.get('provider_type') == 'bedrock' %}selected{% endif %}>AWS Bedrock</option>
+                                <option value="ollama" {% if provider and provider.get('provider_type') == 'ollama' %}selected{% endif %}>Ollama</option>
+                                <option value="groq" {% if provider and provider.get('provider_type') == 'groq' %}selected{% endif %}>Groq</option>
+                                <option value="together" {% if provider and provider.get('provider_type') == 'together' %}selected{% endif %}>Together AI</option>
+                                <option value="fireworks" {% if provider and provider.get('provider_type') == 'fireworks' %}selected{% endif %}>Fireworks AI</option>
+                                <option value="mistral" {% if provider and provider.get('provider_type') == 'mistral' %}selected{% endif %}>Mistral AI</option>
+                                <option value="deepseek" {% if provider and provider.get('provider_type') == 'deepseek' %}selected{% endif %}>DeepSeek</option>
+                                <option value="xai" {% if provider and provider.get('provider_type') == 'xai' %}selected{% endif %}>xAI (Grok)</option>
+                                <option value="openrouter" {% if provider and provider.get('provider_type') == 'openrouter' %}selected{% endif %}>OpenRouter</option>
+                                <option value="azure_openai" {% if provider and provider.get('provider_type') == 'azure_openai' %}selected{% endif %}>Azure OpenAI</option>
+                                <option value="internal" {% if provider and provider.get('provider_type') == 'internal' %}selected{% endif %}>Internal/Custom</option>
+                            </select>
+                        </fieldset>
+                    </div>
                 </div>
             </div>
-        </form>
-    </div>
-</div>
+
+            <!-- Provider-specific fields -->
+            <div id="provider-fields">
+                {% if provider and provider.get('provider_type') %}
+                    {% if provider.get('provider_type') in ['openai', 'anthropic', 'bedrock', 'ollama', 'internal'] %}
+                        {% include 'provider_fields/' + provider.get('provider_type') + '.html' %}
+                    {% elif generated_fields_html is defined and generated_fields_html %}
+                        {{ generated_fields_html | safe }}
+                    {% endif %}
+                {% endif %}
+            </div>
+
+            <!-- Settings -->
+            <div class="card card-compact bg-base-100 shadow">
+                <div class="card-body">
+                    <h3 class="text-sm font-semibold opacity-70 mb-1">Settings</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+                        <fieldset class="fieldset">
+                            <label class="label cursor-pointer justify-start gap-2 py-0">
+                                <input type="checkbox" name="enabled" class="checkbox checkbox-primary checkbox-sm"
+                                       {% if not provider or provider.get('enabled', True) %}checked{% endif %}>
+                                <span class="text-sm">Enabled</span>
+                            </label>
+                        </fieldset>
+                        <fieldset class="fieldset">
+                            <label class="label text-xs py-0">Priority</label>
+                            <input type="number" id="priority" name="priority"
+                                   value="{{ provider.get('priority', 100) if provider else 100 }}"
+                                   min="0" max="1000"
+                                   class="input input-sm w-full">
+                        </fieldset>
+                        <fieldset class="fieldset">
+                            <label class="label text-xs py-0">Timeout (sec)</label>
+                            <input type="number" id="timeout" name="timeout"
+                                   value="{{ provider.get('timeout', 30) if provider else 30 }}"
+                                   min="1" max="300"
+                                   class="input input-sm w-full">
+                        </fieldset>
+                    </div>
+                </div>
+            </div>
+
+            {% if provider and candidates is defined %}
+            <!-- Model Candidates (read-only) -->
+            <div class="card card-compact bg-base-100 shadow">
+                <div class="card-body">
+                    <div class="flex items-center justify-between mb-1">
+                        <h3 class="text-sm font-semibold opacity-70">Model Candidates</h3>
+                        <a href="/admin/models/candidates/new?provider_id={{ provider.get('provider_id', '') }}" class="btn btn-outline btn-xs">Add on Models Page</a>
+                    </div>
+
+                    {% if candidates %}
+                    <div class="overflow-x-auto">
+                        <table class="table table-xs">
+                            <thead>
+                                <tr>
+                                    <th>Logical Model</th>
+                                    <th>Provider Model ID</th>
+                                    <th>Tier</th>
+                                    <th>Priority</th>
+                                    <th>Enabled</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for c in candidates %}
+                                <tr>
+                                    <td>{{ c.logical_model }}</td>
+                                    <td><kbd class="kbd kbd-xs">{{ c.provider_model_id }}</kbd></td>
+                                    <td>{{ c.tier | tier_badge("xs") }}</td>
+                                    <td>{{ c.priority }}</td>
+                                    <td>
+                                        {% if c.get('enabled', true) %}
+                                        <span class="badge badge-success badge-xs">yes</span>
+                                        {% else %}
+                                        <span class="badge badge-outline badge-xs">no</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-xs opacity-50">No model candidates configured. <a href="/admin/models/candidates/new?provider_id={{ provider.get('provider_id', '') }}" class="link link-primary">Add one</a>.</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Actions -->
+            <div id="form-status"></div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm" id="submit-btn">
+                    <span id="submit-spinner" class="hidden loading loading-spinner loading-xs"></span>
+                    {% if provider %}Update{% else %}Create{% endif %} Provider
+                </button>
+                <a href="/admin/providers" class="btn btn-ghost btn-sm">Cancel</a>
+            </div>
+        </div>
+</form>
 {% endblock %}
 
 {% block scripts %}
 <script>
-let modelCount = {{ provider.get('models', []) | length if provider and provider.get('models') else 0 }};
+var isEdit = {{ 'true' if provider else 'false' }};
+var providerId = "{{ provider.get('provider_id', '') if provider else '' }}";
 
-document.getElementById('add-model').addEventListener('click', function() {
-    const modelsList = document.getElementById('models-list');
-    const card = document.createElement('div');
-    card.className = 'card bg-base-200 model-entry';
-    card.innerHTML = `
-        <div class="card-body p-4">
-            <div class="flex justify-between items-center mb-2">
-                <h4 class="font-medium">Model ${modelCount + 1}</h4>
-                <button type="button" class="btn btn-ghost btn-xs text-error remove-model">Remove</button>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <fieldset class="fieldset">
-                    <label class="label py-1">Logical Model Name</label>
-                    <input type="text" name="models[${modelCount}][logical_name]" required class="input input-sm w-full">
-                </fieldset>
-                <fieldset class="fieldset">
-                    <label class="label py-1">Provider Model ID</label>
-                    <input type="text" name="models[${modelCount}][provider_model]" required class="input input-sm w-full">
-                </fieldset>
-                <fieldset class="fieldset">
-                    <label class="label py-1">Tier</label>
-                    <select name="models[${modelCount}][tier]" required class="select select-sm w-full">
-                        <option value="low">Low</option>
-                        <option value="mid" selected>Mid</option>
-                        <option value="high">High</option>
-                    </select>
-                </fieldset>
-            </div>
-        </div>
-    `;
-    modelsList.appendChild(card);
-    modelCount++;
+async function submitProvider(e) {
+    e.preventDefault();
+    var form = document.getElementById('provider-form');
+    var btn = document.getElementById('submit-btn');
+    var spinner = document.getElementById('submit-spinner');
+    var status = document.getElementById('form-status');
 
-    card.querySelector('.remove-model').addEventListener('click', function() {
-        card.remove();
+    btn.disabled = true;
+    spinner.classList.remove('hidden');
+    status.innerHTML = '';
+
+    var body = {};
+
+    if (!isEdit) {
+        body.provider_id = form.querySelector('[name="provider_id"]').value;
+    }
+
+    var displayName = form.querySelector('[name="display_name"]');
+    if (displayName) body.display_name = displayName.value;
+
+    var providerType = form.querySelector('[name="provider_type"]');
+    if (providerType && !providerType.disabled) body.provider_type = providerType.value;
+
+    var enabled = form.querySelector('[name="enabled"]');
+    if (enabled) body.enabled = enabled.checked;
+
+    var priority = form.querySelector('[name="priority"]');
+    if (priority) body.priority = parseInt(priority.value) || 100;
+
+    var timeout = form.querySelector('[name="timeout"]');
+    if (timeout) body.timeout_seconds = parseInt(timeout.value) || 30;
+
+    // Collect provider-specific fields
+    var providerFields = form.querySelectorAll('#provider-fields input, #provider-fields select');
+    providerFields.forEach(function(field) {
+        if (field.name && field.value) {
+            if (field.type === 'password' && !field.value) return;
+            body[field.name] = field.value;
+        }
     });
-});
 
-document.querySelectorAll('.remove-model').forEach(button => {
-    button.addEventListener('click', function() {
-        this.closest('.model-entry').remove();
-    });
-});
+    var method = isEdit ? 'PUT' : 'POST';
+    var url = isEdit ? '/admin/api/providers/' + providerId : '/admin/api/providers';
+
+    try {
+        var resp = await fetch(url, {
+            method: method,
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body)
+        });
+
+        var data = await resp.json();
+        if (!resp.ok) {
+            var errMsg = data.detail || 'Failed to save provider';
+            if (typeof errMsg === 'object') errMsg = JSON.stringify(errMsg);
+            status.innerHTML = '<div class="alert alert-error text-sm py-2 mt-2">' + errMsg + '</div>';
+            return;
+        }
+
+        status.innerHTML = '<div class="alert alert-success text-sm py-2 mt-2">Provider saved</div>';
+        setTimeout(function() { window.location.href = '/admin/providers'; }, 800);
+    } catch(err) {
+        status.innerHTML = '<div class="alert alert-error text-sm py-2 mt-2">Request failed: ' + err.message + '</div>';
+    } finally {
+        btn.disabled = false;
+        spinner.classList.add('hidden');
+    }
+}
 </script>
 {% endblock %}

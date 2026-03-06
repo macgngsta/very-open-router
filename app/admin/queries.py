@@ -398,9 +398,10 @@ async def get_smart_routing_stats(window_ms: int) -> dict[str, Any]:
             """
             SELECT
                 COUNT(*) as total_smart_requests,
-                SUM(CASE WHEN logical_model = 'low' THEN 1 ELSE 0 END) as low_count,
-                SUM(CASE WHEN logical_model = 'mid' THEN 1 ELSE 0 END) as mid_count,
-                SUM(CASE WHEN logical_model = 'high' THEN 1 ELSE 0 END) as high_count,
+                SUM(CASE WHEN logical_model = 'fast' THEN 1 ELSE 0 END) as fast_count,
+                SUM(CASE WHEN logical_model = 'balanced' THEN 1 ELSE 0 END) as balanced_count,
+                SUM(CASE WHEN logical_model = 'powerful' THEN 1 ELSE 0 END) as powerful_count,
+                SUM(CASE WHEN logical_model = 'frontier' THEN 1 ELSE 0 END) as frontier_count,
                 SUM(
                     CASE WHEN classification_json IS NOT NULL
                     AND json_extract(classification_json, '$.used_classifier') = 1
@@ -414,18 +415,21 @@ async def get_smart_routing_stats(window_ms: int) -> dict[str, Any]:
             row = await cursor.fetchone()
 
             total = row["total_smart_requests"] or 0
-            low_count = row["low_count"] or 0
-            mid_count = row["mid_count"] or 0
-            high_count = row["high_count"] or 0
+            fast_count = row["fast_count"] or 0
+            balanced_count = row["balanced_count"] or 0
+            powerful_count = row["powerful_count"] or 0
+            frontier_count = row["frontier_count"] or 0
             classifier_used_count = row["classifier_used_count"] or 0
 
             return {
-                "low_count": low_count,
-                "low_pct": round((low_count / total * 100) if total > 0 else 0, 1),
-                "mid_count": mid_count,
-                "mid_pct": round((mid_count / total * 100) if total > 0 else 0, 1),
-                "high_count": high_count,
-                "high_pct": round((high_count / total * 100) if total > 0 else 0, 1),
+                "fast_count": fast_count,
+                "fast_pct": round((fast_count / total * 100) if total > 0 else 0, 1),
+                "balanced_count": balanced_count,
+                "balanced_pct": round((balanced_count / total * 100) if total > 0 else 0, 1),
+                "powerful_count": powerful_count,
+                "powerful_pct": round((powerful_count / total * 100) if total > 0 else 0, 1),
+                "frontier_count": frontier_count,
+                "frontier_pct": round((frontier_count / total * 100) if total > 0 else 0, 1),
                 "classifier_used_count": classifier_used_count,
                 "classifier_used_pct": round(
                     (classifier_used_count / total * 100) if total > 0 else 0, 1

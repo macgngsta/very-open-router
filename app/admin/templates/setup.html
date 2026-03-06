@@ -6,7 +6,7 @@
 <div class="max-w-2xl mx-auto">
     <div class="text-center mb-8">
         <h1 class="text-3xl font-bold mb-2">Welcome to Very Open Router</h1>
-        <p class="text-base-content/70">Let's get you set up. Enter at least one provider API key to start routing requests.</p>
+        <p class="text-base-content/70">Let's get you set up. Configure at least one provider to start routing requests.</p>
     </div>
 
     {% if success %}
@@ -25,7 +25,7 @@
 
                 <fieldset class="fieldset">
                     <label class="label font-semibold">Provider</label>
-                    <select name="provider_type" class="select select-bordered w-full" required>
+                    <select name="provider_type" id="provider_type" class="select select-bordered w-full" required onchange="toggleApiKey()">
                         <option value="">Select a provider...</option>
                         <option value="openai">OpenAI</option>
                         <option value="anthropic">Anthropic</option>
@@ -38,14 +38,14 @@
                         <option value="xai">xAI (Grok)</option>
                         <option value="openrouter">OpenRouter</option>
                         <option value="ollama">Ollama (local)</option>
+                        <option value="bedrock">AWS Bedrock</option>
                     </select>
                 </fieldset>
 
-                <fieldset class="fieldset">
+                <fieldset class="fieldset" id="api_key_field">
                     <label class="label font-semibold">API Key</label>
                     <input type="password" name="api_key" class="input input-bordered w-full"
                            placeholder="sk-..." autocomplete="off">
-                    <p class="text-xs text-base-content/50 mt-1">Not required for Ollama (local models).</p>
                 </fieldset>
 
                 <fieldset class="fieldset">
@@ -55,7 +55,7 @@
                 </fieldset>
 
                 <div class="card-actions justify-end mt-4">
-                    <a href="/admin" class="btn btn-ghost">Skip for now</a>
+                    <button type="submit" formaction="/admin/setup/skip" formmethod="POST" class="btn btn-ghost">Skip for now</button>
                     <button type="submit" class="btn btn-primary">Save & Continue</button>
                 </div>
             </form>
@@ -66,4 +66,15 @@
         <p>You can add more providers later from the <strong>Providers</strong> page.</p>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleApiKey() {
+    var noKeyProviders = ['ollama', 'bedrock'];
+    var selected = document.getElementById('provider_type').value;
+    var field = document.getElementById('api_key_field');
+    field.style.display = noKeyProviders.includes(selected) ? 'none' : '';
+}
+</script>
 {% endblock %}

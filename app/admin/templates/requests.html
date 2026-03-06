@@ -119,13 +119,7 @@
                             <td><kbd class="kbd kbd-sm">{{ request.routed_model_id or '-' }}</kbd></td>
                             <td>
                                 {% if request.tier %}
-                                {% if request.tier == 'low' %}
-                                <span class="badge badge-info badge-sm">{{ request.tier }}</span>
-                                {% elif request.tier == 'mid' %}
-                                <span class="badge badge-warning badge-sm">{{ request.tier }}</span>
-                                {% elif request.tier == 'high' %}
-                                <span class="badge badge-error badge-sm">{{ request.tier }}</span>
-                                {% endif %}
+                                {{ request.tier | tier_badge }}
                                 {% else %}
                                 <span class="opacity-50">-</span>
                                 {% endif %}
