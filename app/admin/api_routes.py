@@ -1239,8 +1239,12 @@ async def update_passthrough_config(request: Request):
 
         # Save model override per ingress
         model_override = {
-            "openai_chat": str(form_data.get("routing.passthrough.model_override.openai_chat", "")).strip(),
-            "anthropic_messages": str(form_data.get("routing.passthrough.model_override.anthropic_messages", "")).strip(),
+            "openai_chat": str(
+                form_data.get("routing.passthrough.model_override.openai_chat", "")
+            ).strip(),
+            "anthropic_messages": str(
+                form_data.get("routing.passthrough.model_override.anthropic_messages", "")
+            ).strip(),
         }
         await db.set_setting(
             "routing.passthrough.model_override.by_ingress",

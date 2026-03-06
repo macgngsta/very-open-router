@@ -138,7 +138,9 @@ async def map_passthrough_model(
     if isinstance(override_by_ingress, dict):
         override_model = override_by_ingress.get(ingress_protocol, "")
         if override_model:
-            logger.debug(f"Model override for {ingress_protocol}: '{requested_model}' → '{override_model}'")
+            logger.debug(
+                f"Model override for {ingress_protocol}: '{requested_model}' → '{override_model}'"
+            )
             return override_model
 
     # 2. Check per-model mapping for this ingress
