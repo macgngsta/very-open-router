@@ -36,9 +36,7 @@ CHAT_PAYLOAD = {
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Benchmark latency overhead of Very Open Router"
-    )
+    parser = argparse.ArgumentParser(description="Benchmark latency overhead of Very Open Router")
     parser.add_argument(
         "--provider-url",
         required=True,

@@ -24,9 +24,7 @@ MAX_P95_LATENCY_S = 5.0
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Chaos test for Very Open Router failover"
-    )
+    parser = argparse.ArgumentParser(description="Chaos test for Very Open Router failover")
     parser.add_argument(
         "--url",
         default="http://localhost:6001",
@@ -163,17 +161,14 @@ def main() -> None:
         chain = find_failover_chain(providers)
         if len(chain) < 2:
             print(
-                "Error: No failover chain found. Need 2+ enabled providers "
-                "of the same type.",
+                "Error: No failover chain found. Need 2+ enabled providers of the same type.",
                 file=sys.stderr,
             )
             sys.exit(1)
 
         primary = chain[0]
         primary_id = primary.get("provider_id", primary.get("id", ""))
-        print(
-            f"Found failover chain: {[p.get('provider_id', p.get('id', '')) for p in chain]}"
-        )
+        print(f"Found failover chain: {[p.get('provider_id', p.get('id', '')) for p in chain]}")
         print(f"Primary provider: {primary_id}")
 
         # Step 3: Save original config and misconfigure primary

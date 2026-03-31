@@ -242,7 +242,7 @@ if settings.router_admin_token:
     if _token.lower() in _PLACEHOLDER_TOKENS or len(_token) < 16:
         raise RuntimeError(
             "ROUTER_ADMIN_TOKEN is set to a placeholder or is too short (min 16 chars). "
-            "Generate a secure token: python3 -c \"import secrets; print(secrets.token_urlsafe(32))\""
+            'Generate a secure token: python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
         )
 
     # R5: Ephemeral cookie secret if not set

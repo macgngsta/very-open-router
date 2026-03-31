@@ -25,9 +25,7 @@ METRICS_FILE = DATA_DIR / "dogfood-metrics.jsonl"
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Collect a metrics snapshot from Very Open Router"
-    )
+    parser = argparse.ArgumentParser(description="Collect a metrics snapshot from Very Open Router")
     parser.add_argument(
         "--url",
         default="http://localhost:6001",
