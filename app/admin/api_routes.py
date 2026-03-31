@@ -17,7 +17,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app import db
 from app.admin import queries
@@ -72,6 +72,8 @@ class ErrorResponse(BaseModel):
 class ProviderCreate(BaseModel):
     """Request body for creating a provider."""
 
+    model_config = ConfigDict(extra="allow")
+
     provider_id: str
     provider_type: str
     display_name: str
@@ -90,6 +92,8 @@ class ProviderCreate(BaseModel):
 
 class ProviderUpdate(BaseModel):
     """Request body for updating a provider."""
+
+    model_config = ConfigDict(extra="allow")
 
     provider_type: str | None = None
     display_name: str | None = None
@@ -112,6 +116,79 @@ class ProviderToggleResponse(BaseModel):
     provider_id: str
     enabled: bool
     message: str
+
+
+# DB columns that accept provider config directly
+_PROVIDER_DB_COLUMNS = {
+    "provider_type",
+    "display_name",
+    "base_url",
+    "api_key",
+    "api_key_env",
+    "region",
+    "enabled",
+    "priority",
+    "max_retries",
+    "timeout_seconds",
+    "rate_limit_rpm",
+    "rate_limit_tpm",
+}
+
+
+def _route_provider_config_fields(
+    provider_data: dict,
+    provider_type: str | None = None,
+) -> dict:
+    """Route provider config fields to DB columns or metadata.
+
+    Handles:
+    1. Schema field names that map to different DB columns (e.g., aws_region -> region)
+    2. Provider-specific fields that don't have DB columns -> stored in metadata["config"]
+
+    Args:
+        provider_data: Raw dict from Pydantic model (including extras)
+        provider_type: Provider type for schema lookup
+
+    Returns:
+        Dict ready for DB operations with config fields properly routed
+    """
+    from app.providers.registry import get_provider_schema
+
+    result = {}
+    config_overflow = {}
+
+    # Build alias map from schema (db_column -> schema field name)
+    schema_alias_map: dict[str, str] = {}  # schema_name -> db_column
+    if provider_type:
+        schema = get_provider_schema(provider_type)
+        if schema:
+            for field in schema.config_fields:
+                if field.db_column:
+                    schema_alias_map[field.name] = field.db_column
+
+    for key, value in provider_data.items():
+        if value is None:
+            continue
+        # Check if this schema field name maps to a DB column alias
+        if key in schema_alias_map:
+            result[schema_alias_map[key]] = value
+        elif key in _PROVIDER_DB_COLUMNS or key in ("provider_id", "metadata"):
+            result[key] = value
+        else:
+            # Provider-specific field -> store in metadata["config"]
+            config_overflow[key] = value
+
+    # Merge config overflow into metadata["config"]
+    if config_overflow:
+        existing_metadata = result.get("metadata") or {}
+        if isinstance(existing_metadata, str):
+            existing_metadata = json.loads(existing_metadata)
+        existing_config = existing_metadata.get("config", {})
+        existing_config.update(config_overflow)
+        existing_metadata["config"] = existing_config
+        result["metadata"] = existing_metadata
+
+    return result
 
 
 class CandidateCreate(BaseModel):
@@ -504,14 +581,19 @@ async def create_provider(provider: ProviderCreate):
         Created provider information
     """
     try:
-        provider_id = await db.create_provider(provider.model_dump())
+        # Route extra config fields to DB columns or metadata
+        raw_data = provider.model_dump()
+        if provider.model_extra:
+            raw_data.update(provider.model_extra)
+        routed_data = _route_provider_config_fields(raw_data, provider.provider_type)
+        provider_id = await db.create_provider(routed_data)
 
         # Log audit entry
         await db.write_audit_log(
             action="create",
             entity_type="provider",
             entity_id=provider_id,
-            changes=provider.model_dump(),
+            changes=routed_data,
             changed_by="admin",
         )
 
@@ -557,11 +639,21 @@ async def update_provider(provider_id: str, updates: ProviderUpdate):
     Raises:
         HTTPException: 404 if provider not found
     """
-    # Filter out None values
-    update_dict = {k: v for k, v in updates.model_dump().items() if v is not None}
+    # Filter out None values, include extras from Pydantic
+    raw_dict = {k: v for k, v in updates.model_dump().items() if v is not None}
+    if updates.model_extra:
+        raw_dict.update({k: v for k, v in updates.model_extra.items() if v is not None})
 
-    if not update_dict:
+    if not raw_dict:
         raise HTTPException(status_code=400, detail="No fields to update")
+
+    # Look up provider type for schema-aware field routing
+    provider = await db.get_provider(provider_id)
+    if not provider:
+        raise HTTPException(status_code=404, detail=f"Provider not found: {provider_id}")
+
+    provider_type = raw_dict.get("provider_type") or provider.get("provider_type")
+    update_dict = _route_provider_config_fields(raw_dict, provider_type)
 
     success = await db.update_provider(provider_id, update_dict)
 

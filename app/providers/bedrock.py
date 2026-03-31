@@ -79,6 +79,7 @@ class BedrockAdapter(ProviderAdapter):
                     default="us-east-1",
                     placeholder="us-east-1",
                     env_var_name="AWS_REGION",
+                    db_column="region",
                 ),
                 ConfigField(
                     name="aws_profile",

@@ -26,6 +26,10 @@ class ConfigField(BaseModel):
     options: list[str] | None = Field(default=None, description="Options for select fields")
     min_value: int | None = Field(default=None, description="Minimum value for integer fields")
     max_value: int | None = Field(default=None, description="Maximum value for integer fields")
+    db_column: str | None = Field(
+        default=None,
+        description="DB column name if different from field name (e.g., 'region' for 'aws_region')",
+    )
 
 
 class ProviderConfigSchema(BaseModel):
