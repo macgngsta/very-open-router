@@ -503,12 +503,15 @@ async def dashboard(
 
         # Compute system status counts for the status line
         healthy_count = sum(
-            1 for p in merged_providers
+            1
+            for p in merged_providers
             if p.get("enabled", True) and p.get("current_health") in ("available", "ok")
         )
         needs_attention_count = sum(
-            1 for p in merged_providers
-            if p.get("enabled", True) and p.get("current_health") not in ("available", "ok", "inactive")
+            1
+            for p in merged_providers
+            if p.get("enabled", True)
+            and p.get("current_health") not in ("available", "ok", "inactive")
         )
 
         # Compute onboarding checklist state

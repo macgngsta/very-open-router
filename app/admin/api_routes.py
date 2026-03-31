@@ -1073,7 +1073,9 @@ async def get_attention_status(request: Request):
                 f'need{"s" if unhealthy_count == 1 else ""} attention"></span>'
             )
         else:
-            dot_html = '<span class="vor-dot vor-dot-success" aria-label="All providers healthy"></span>'
+            dot_html = (
+                '<span class="vor-dot vor-dot-success" aria-label="All providers healthy"></span>'
+            )
 
         return HTMLResponse(dot_html)
     except Exception as e:
@@ -1100,7 +1102,9 @@ async def recommended_setup():
     enabled_providers = [p for p in providers if p.get("enabled", True)]
 
     if not enabled_providers:
-        raise HTTPException(status_code=400, detail="No enabled providers found. Add a provider first.")
+        raise HTTPException(
+            status_code=400, detail="No enabled providers found. Add a provider first."
+        )
 
     # Pick the first healthy+enabled provider, fall back to first enabled
     from app.admin.web_routes import _resolve_provider_health
