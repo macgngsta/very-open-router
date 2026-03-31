@@ -1,7 +1,7 @@
 ---
 title: "fix: Provider config fields silently dropped on save"
 type: fix
-status: active
+status: completed
 date: 2026-03-31
 ---
 
@@ -91,7 +91,7 @@ Additionally, the DB has only 4 config columns (`base_url`, `api_key`, `api_key_
 
 ## Implementation Units
 
-- [ ] **Unit 1: Strip `config_` prefix in JS and add config-to-DB field mapping in API**
+- [x] **Unit 1: Strip `config_` prefix in JS and add config-to-DB field mapping in API**
 
   **Goal:** Make form submissions from both static and dynamic forms save correctly to the database.
 
@@ -127,7 +127,7 @@ Additionally, the DB has only 4 config columns (`base_url`, `api_key`, `api_key_
   - Creating and updating a Bedrock provider via API persists `aws_region` as `region` and `aws_profile` in metadata
   - Existing OpenAI/Anthropic provider updates still work
 
-- [ ] **Unit 2: Remove static templates, unify on dynamic form generator**
+- [x] **Unit 2: Remove static templates, unify on dynamic form generator**
 
   **Goal:** Eliminate the dual rendering path so all provider types use the dynamic form generator with consistent field naming.
 
@@ -167,7 +167,7 @@ Additionally, the DB has only 4 config columns (`base_url`, `api_key`, `api_key_
   - All provider edit pages render form fields from the dynamic generator
   - No references to static template files remain in the codebase
 
-- [ ] **Unit 3: Fix factory to resolve config fields from metadata**
+- [x] **Unit 3: Fix factory to resolve config fields from metadata**
 
   **Goal:** Make `_build_adapter_kwargs` find provider-specific fields stored in `metadata`, and correctly map `region` -> `aws_region`.
 
@@ -202,7 +202,7 @@ Additionally, the DB has only 4 config columns (`base_url`, `api_key`, `api_key_
   - `create_adapter` for Bedrock uses saved DB values (region, profile, credentials) instead of falling back to defaults
   - Existing provider adapter creation for non-Bedrock types continues unchanged
 
-- [ ] **Unit 4: Fix test connection to use resolved config**
+- [x] **Unit 4: Fix test connection to use resolved config**
 
   **Goal:** Ensure the test connection endpoint creates the adapter with fully resolved config including metadata fields.
 
@@ -233,7 +233,7 @@ Additionally, the DB has only 4 config columns (`base_url`, `api_key`, `api_key_
   - Test connection for a Bedrock provider with a saved non-default region connects to the correct AWS region
   - Test connection for providers without metadata continues to work
 
-- [ ] **Unit 5: Add Bedrock-specific provider tests**
+- [x] **Unit 5: Add Bedrock-specific provider tests**
 
   **Goal:** Add test coverage for the Bedrock provider CRUD and config round-trip, which is currently untested.
 
