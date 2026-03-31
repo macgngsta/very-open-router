@@ -1,7 +1,7 @@
 ---
 title: "feat: Dogfood + Ship — Validate and Distribute Very Open Router"
 type: feat
-status: active
+status: completed
 date: 2026-03-31
 origin: docs/brainstorms/2026-03-31-dogfood-ship-requirements.md
 ---
