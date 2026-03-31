@@ -3,14 +3,10 @@
 {% block title %}Add Model Candidate{% endblock %}
 
 {% block content %}
-<div class="flex items-center gap-2 mb-4">
-    <a href="/admin/models" class="btn btn-ghost btn-sm btn-circle">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-        </svg>
-    </a>
-    <h1 class="text-lg font-bold font-display">Add Model Candidate</h1>
-</div>
+{% from "partials/breadcrumbs.html" import breadcrumbs %}
+{{ breadcrumbs([("Models", "/admin/models"), ("Add Candidate", None)]) }}
+
+<h1 class="text-lg font-bold font-display mb-4">Add Model Candidate</h1>
 
 <form id="candidate-form" onsubmit="submitCandidate(event)">
         <div class="space-y-4">

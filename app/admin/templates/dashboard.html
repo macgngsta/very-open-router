@@ -5,73 +5,12 @@
 {% block content %}
 <div class="flex items-center justify-between mb-4">
     <h1 class="text-2xl font-bold font-display">Dashboard</h1>
-    <button class="btn btn-primary btn-sm gap-2" onclick="document.getElementById('setup-drawer').checked = true">
+    <a href="/admin/providers/new" class="btn btn-primary btn-sm gap-2">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
         </svg>
         Add Provider
-    </button>
-</div>
-
-<!-- Add Provider Slide-out Drawer -->
-<div class="drawer drawer-end z-40">
-    <input id="setup-drawer" type="checkbox" class="drawer-toggle" />
-    <div class="drawer-side">
-        <label for="setup-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
-        <div class="bg-base-100 min-h-full w-96 max-w-[90vw] shadow-xl">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-lg font-bold">Add Provider</h2>
-                    <label for="setup-drawer" class="btn btn-ghost btn-sm btn-circle">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </label>
-                </div>
-                <p class="text-sm opacity-70 mb-6">Configure a new provider to start routing requests.</p>
-
-                <form method="POST" action="/admin/setup" class="space-y-4">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-                    <fieldset class="fieldset">
-                        <label class="label font-semibold">Provider</label>
-                        <select name="provider_type" id="drawer_provider_type" class="select w-full" required onchange="toggleDrawerApiKey()">
-                            <option value="">Select a provider...</option>
-                            <option value="openai">OpenAI</option>
-                            <option value="anthropic">Anthropic</option>
-                            <option value="gemini">Google Gemini</option>
-                            <option value="groq">Groq</option>
-                            <option value="together">Together AI</option>
-                            <option value="fireworks">Fireworks AI</option>
-                            <option value="mistral">Mistral AI</option>
-                            <option value="deepseek">DeepSeek</option>
-                            <option value="xai">xAI (Grok)</option>
-                            <option value="openrouter">OpenRouter</option>
-                            <option value="ollama">Ollama (local)</option>
-                            <option value="bedrock">AWS Bedrock</option>
-                        </select>
-                    </fieldset>
-
-                    <fieldset class="fieldset" id="drawer_api_key_field">
-                        <label class="label font-semibold">API Key</label>
-                        <input type="password" name="api_key" class="input w-full"
-                               placeholder="sk-..." autocomplete="off">
-                    </fieldset>
-
-                    <fieldset class="fieldset">
-                        <label class="label cursor-pointer justify-start gap-2">
-                            <input type="checkbox" name="set_default" value="1" checked class="checkbox checkbox-primary checkbox-sm">
-                            <span class="text-sm">Set as default provider</span>
-                        </label>
-                    </fieldset>
-
-                    <div class="flex justify-end mt-6">
-                        <button type="submit" class="btn btn-primary btn-sm">Save Provider</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    </a>
 </div>
 
 <!-- Time Window & Refresh Controls -->
@@ -103,6 +42,72 @@
     </div>
 </div>
 
+<!-- Onboarding Checklist -->
+{% if onboarding %}
+<div id="onboarding-checklist" class="card bg-base-100 shadow mb-6" style="border: 1px solid var(--vor-line);">
+    <div class="card-body p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="font-display font-semibold text-lg">Getting Started</h2>
+            <button class="btn btn-ghost btn-sm text-xs"
+                    hx-post="/admin/api/onboarding/dismiss"
+                    hx-swap="none"
+                    hx-on::after-request="document.getElementById('onboarding-checklist').remove()">
+                Dismiss
+            </button>
+        </div>
+
+        {% if onboarding.all_complete %}
+        <div class="flex flex-col items-center py-4">
+            <span class="text-success text-2xl mb-2">&#10003;</span>
+            <p class="font-display font-semibold">You're all set!</p>
+            <p class="text-sm mt-1" style="color: var(--vor-text-muted);">Your router is configured and handling traffic.</p>
+        </div>
+        {% else %}
+        <div class="space-y-3">
+            <div class="flex items-center gap-3 text-sm {% if onboarding.has_provider %}opacity-50{% endif %}">
+                <span class="{% if onboarding.has_provider %}text-success{% else %}opacity-30{% endif %}">{% if onboarding.has_provider %}&#10003;{% else %}&#9744;{% endif %}</span>
+                <span class="flex-1 {% if onboarding.has_provider %}line-through{% endif %}">Add a provider</span>
+                {% if not onboarding.has_provider %}<a href="/admin/providers/new" class="btn btn-ghost btn-xs">Add Provider &rarr;</a>{% endif %}
+            </div>
+            <div class="flex items-center gap-3 text-sm {% if onboarding.has_models %}opacity-50{% endif %}">
+                <span class="{% if onboarding.has_models %}text-success{% else %}opacity-30{% endif %}">{% if onboarding.has_models %}&#10003;{% else %}&#9744;{% endif %}</span>
+                <span class="flex-1 {% if onboarding.has_models %}line-through{% endif %}">Discover models</span>
+                {% if not onboarding.has_models %}<a href="/admin/models" class="btn btn-ghost btn-xs">Go to Models &rarr;</a>{% endif %}
+            </div>
+            <div class="flex items-center gap-3 text-sm {% if onboarding.has_routing %}opacity-50{% endif %}">
+                <span class="{% if onboarding.has_routing %}text-success{% else %}opacity-30{% endif %}">{% if onboarding.has_routing %}&#10003;{% else %}&#9744;{% endif %}</span>
+                <span class="flex-1 {% if onboarding.has_routing %}line-through{% endif %}">Set routing mode</span>
+                {% if not onboarding.has_routing %}
+                <button class="btn btn-ghost btn-xs"
+                        hx-post="/admin/api/onboarding/recommended-setup"
+                        hx-swap="none"
+                        hx-on::after-request="location.reload()">
+                    Use recommended setup
+                </button>
+                <a href="/admin/routing" class="btn btn-ghost btn-xs">Configure &rarr;</a>
+                {% endif %}
+            </div>
+            <div class="flex items-center gap-3 text-sm {% if onboarding.has_api_key %}opacity-50{% endif %}">
+                <span class="{% if onboarding.has_api_key %}text-success{% else %}opacity-30{% endif %}">{% if onboarding.has_api_key %}&#10003;{% else %}&#9744;{% endif %}</span>
+                <span class="flex-1 {% if onboarding.has_api_key %}line-through{% endif %}">Create an API key</span>
+                {% if not onboarding.has_api_key %}<a href="/admin/api-keys" class="btn btn-ghost btn-xs">Create Key &rarr;</a>{% endif %}
+            </div>
+            <div class="flex items-center gap-3 text-sm {% if onboarding.has_traffic %}opacity-50{% endif %}">
+                <span class="{% if onboarding.has_traffic %}text-success{% else %}opacity-30{% endif %}">{% if onboarding.has_traffic %}&#10003;{% else %}&#9744;{% endif %}</span>
+                <span class="flex-1 {% if onboarding.has_traffic %}line-through{% endif %}">Send your first request</span>
+            </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="mt-4">
+            <progress class="progress w-full" style="--progress-color: var(--vor-accent);" value="{{ onboarding.completed_count }}" max="5"></progress>
+            <div class="text-xs mt-1" style="color: var(--vor-text-muted);">{{ onboarding.completed_count }}/5 complete</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
 <div id="dashboard-content"
      hx-get="/admin?window={{ window_ms }}"
      hx-trigger="every 30s"
@@ -114,12 +119,21 @@
 
 {% block scripts %}
 <script>
-function toggleDrawerApiKey() {
-    var noKeyProviders = ['ollama', 'bedrock'];
-    var selected = document.getElementById('drawer_provider_type').value;
-    var field = document.getElementById('drawer_api_key_field');
-    field.style.display = noKeyProviders.includes(selected) ? 'none' : '';
-}
+// Handle inline test results on dashboard health table
+document.body.addEventListener('htmx:afterRequest', function(event) {
+    var xhr = event.detail.xhr;
+    var target = event.detail.target;
+    if (!target || !target.id || !target.id.startsWith('dash-test-')) return;
+    if (!xhr || xhr.status < 200 || xhr.status >= 300) return;
+    try {
+        var data = JSON.parse(xhr.responseText);
+        if (data.success) {
+            target.innerHTML = '<span class="badge badge-success badge-sm">OK ' + data.latency_ms + 'ms</span>';
+        } else {
+            target.innerHTML = '<span class="badge badge-error badge-sm" title="' + (data.error || '') + '">Failed</span>';
+        }
+    } catch(e) {}
+});
 
 function toggleAutoRefresh(enabled) {
     var el = document.getElementById('dashboard-content');
