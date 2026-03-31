@@ -5,7 +5,7 @@
         <ul class="list bg-base-200 rounded-box">
             <li class="list-row">
                 <span class="opacity-60 text-sm">Request ID</span>
-                <kbd class="kbd kbd-sm">{{ request.request_id }}</kbd>
+                <span class="vor-model">{{ request.request_id }}</span>
             </li>
             <li class="list-row">
                 <span class="opacity-60 text-sm">Started At</span>
@@ -55,7 +55,7 @@
         <ul class="list bg-base-200 rounded-box">
             <li class="list-row">
                 <span class="opacity-60 text-sm">Requested Model</span>
-                <kbd class="kbd kbd-sm">{{ request.requested_model or 'N/A' }}</kbd>
+                <span class="vor-model">{{ request.requested_model or 'N/A' }}</span>
             </li>
             <li class="list-row">
                 <span class="opacity-60 text-sm">Routed Provider</span>
@@ -63,7 +63,7 @@
             </li>
             <li class="list-row">
                 <span class="opacity-60 text-sm">Routed Model</span>
-                <kbd class="kbd kbd-sm">{{ request.routed_model_id or 'N/A' }}</kbd>
+                <span class="vor-model">{{ request.routed_model_id or 'N/A' }}</span>
             </li>
             <li class="list-row">
                 <span class="opacity-60 text-sm">Fallback Count</span>
@@ -118,7 +118,7 @@
         <ul class="list bg-base-200 rounded-box">
             <li class="list-row">
                 <span class="opacity-60 text-sm">Error Type</span>
-                <kbd class="kbd kbd-sm">{{ request.error_type or 'unknown' }}</kbd>
+                <span class="vor-model">{{ request.error_type or 'unknown' }}</span>
             </li>
             <li class="list-row">
                 <span class="opacity-60 text-sm">Error Message</span>

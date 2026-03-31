@@ -137,7 +137,7 @@ def test_dashboard_initial_load_returns_full_page(
     assert b"<!DOCTYPE html>" in response.content or b"<html" in response.content
     assert b"navbar" in response.content  # Navigation menu
     assert b"Dashboard" in response.content
-    assert b"Total Requests" in response.content
+    assert b"total requests" in response.content
 
 
 def test_dashboard_htmx_refresh_returns_partial(
@@ -164,7 +164,7 @@ def test_dashboard_htmx_refresh_returns_partial(
     assert b"<footer" not in response.content  # No footer
 
     # Should contain dashboard content
-    assert b"Total Requests" in response.content
+    assert b"total requests" in response.content
     assert b"Provider Health" in response.content
     assert b"stat-title" in response.content
 

@@ -1,27 +1,34 @@
+<!-- Hero Metric -->
+<div class="mb-6">
+    <div class="vor-hero-number text-base-content">{{ summary.total_calls }}</div>
+    <div class="vor-data vor-muted mt-1">total requests</div>
+</div>
+
 <!-- Summary Cards -->
-<div class="stats stats-vertical lg:stats-horizontal shadow w-full mb-6">
-    <div class="stat">
-        <div class="stat-title">Total Requests</div>
-        <div class="stat-value text-primary">{{ summary.total_calls }}</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="card bg-base-100 p-4">
+        <div class="text-xs font-medium text-base-content/50">Success Rate</div>
+        <div class="text-2xl font-bold vor-data text-success mt-1">{{ summary.success_rate }}%</div>
+        <div class="vor-data text-xs vor-muted mt-1">{{ summary.success_count }} / {{ summary.total_calls }}</div>
     </div>
-    <div class="stat">
-        <div class="stat-title">Success Rate</div>
-        <div class="stat-value text-success">{{ summary.success_rate }}%</div>
-        <div class="stat-desc">{{ summary.success_count }} / {{ summary.total_calls }}</div>
+    <div class="card bg-base-100 p-4">
+        <div class="text-xs font-medium text-base-content/50">Error Count</div>
+        <div class="text-2xl font-bold vor-data text-error mt-1">{{ summary.error_count }}</div>
     </div>
-    <div class="stat">
-        <div class="stat-title">Error Count</div>
-        <div class="stat-value text-error">{{ summary.error_count }}</div>
+    <div class="card bg-base-100 p-4">
+        <div class="text-xs font-medium text-base-content/50">Avg Latency</div>
+        <div class="text-2xl font-bold vor-data mt-1">{{ summary.avg_latency_ms }}ms</div>
+        <div class="vor-data text-xs vor-muted mt-1">P50: {{ summary.p50_latency_ms }}ms | P95: {{ summary.p95_latency_ms }}ms</div>
     </div>
-    <div class="stat">
-        <div class="stat-title">Avg Latency</div>
-        <div class="stat-value">{{ summary.avg_latency_ms }}ms</div>
-        <div class="stat-desc">P50: {{ summary.p50_latency_ms }}ms | P95: {{ summary.p95_latency_ms }}ms</div>
+    <div class="card bg-base-100 p-4">
+        <div class="text-xs font-medium text-base-content/50">Cache Hit Rate</div>
+        <div class="text-2xl font-bold vor-data mt-1">{{ cache_stats.hit_rate | default(0) | round(1) }}%</div>
+        <div class="vor-data text-xs vor-muted mt-1">{{ cache_stats.hits | default(0) }} hits / {{ cache_stats.misses | default(0) }} misses</div>
     </div>
 </div>
 
 <!-- Provider Health Table -->
-<h2 class="text-xl font-semibold mb-3">Provider Health</h2>
+<h2 class="text-xl font-semibold mb-3 font-display">Provider Health</h2>
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body p-0">
         <div class="overflow-x-auto">
@@ -55,7 +62,7 @@
                             <span class="badge badge-outline badge-sm">{{ provider.current_health }}</span>
                             {% endif %}
                         </td>
-                        <td class="font-medium">{{ provider.provider_id }}</td>
+                        <td class="vor-model">{{ provider.provider_id }}</td>
                         <td>
                             {% set lat = latency_stats.get(provider.provider_id, {}) if latency_stats else {} %}
                             {% if lat.get('p50') is not none %}
@@ -99,7 +106,7 @@
 </div>
 
 <!-- Top Models -->
-<h2 class="text-xl font-semibold mb-3">Top Models</h2>
+<h2 class="text-xl font-semibold mb-3 font-display">Top Models</h2>
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body p-0">
         <div class="overflow-x-auto">
@@ -117,7 +124,7 @@
                 <tbody>
                     {% for model in models %}
                     <tr class="hover:bg-base-300">
-                        <td class="font-medium">{{ model.model_id }}</td>
+                        <td class="vor-model">{{ model.model_id }}</td>
                         <td>{{ model.total_calls }}</td>
                         <td>{{ model.success_rate }}%</td>
                         <td>{{ model.avg_latency_ms }}ms</td>
@@ -137,7 +144,7 @@
     <input type="checkbox" />
     <div class="collapse-title font-semibold">Routing & Cache Details</div>
     <div class="collapse-content space-y-4">
-        <h3 class="text-lg font-semibold">Routing Modes</h3>
+        <h3 class="text-lg font-semibold font-display">Routing Modes</h3>
         <div class="stats stats-vertical md:stats-horizontal shadow w-full">
             <div class="stat">
                 <div class="stat-title">Smart</div>
@@ -157,7 +164,7 @@
         </div>
 
         {% if smart_stats and (smart_stats.fast_count or smart_stats.balanced_count or smart_stats.powerful_count or smart_stats.frontier_count) %}
-        <h3 class="text-lg font-semibold">Smart Model Distribution</h3>
+        <h3 class="text-lg font-semibold font-display">Smart Model Distribution</h3>
         <div class="stats stats-vertical lg:stats-horizontal shadow w-full">
             <div class="stat">
                 <div class="stat-title">Fast</div>
@@ -183,7 +190,7 @@
         {% endif %}
 
         {% if failover_stats and failover_stats.multi_attempt_count %}
-        <h3 class="text-lg font-semibold">Failover</h3>
+        <h3 class="text-lg font-semibold font-display">Failover</h3>
         <div class="stats stats-vertical md:stats-horizontal shadow w-full">
             <div class="stat">
                 <div class="stat-title">Multi-Attempt</div>
@@ -198,7 +205,7 @@
         </div>
         {% endif %}
 
-        <h3 class="text-lg font-semibold">Cache</h3>
+        <h3 class="text-lg font-semibold font-display">Cache</h3>
         <div class="stats stats-vertical md:stats-horizontal shadow w-full">
             <div class="stat">
                 <div class="stat-title">Hit Rate</div>
@@ -217,7 +224,7 @@
 
 <!-- Recent Errors -->
 {% if recent_errors %}
-<h2 class="text-xl font-semibold mb-3">Recent Errors</h2>
+<h2 class="text-xl font-semibold mb-3 font-display">Recent Errors</h2>
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body p-0">
         <div class="overflow-x-auto">

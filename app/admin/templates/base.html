@@ -11,6 +11,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Admin Dashboard{% endblock %} - Very Open Router</title>
 
+    <!-- Fonts: Satoshi (display), DM Sans (body), JetBrains Mono (data) -->
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|jetbrains-mono:400,500,600,700" rel="stylesheet">
+    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+
     <!-- Tailwind CSS 4 + DaisyUI 5 -->
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -18,15 +23,225 @@
     <!-- HTMX for dynamic interactions -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
-    <style>
+    <style type="text/tailwindcss">
+    /* ---- DESIGN SYSTEM TOKENS ---- */
+    :root {
+        --vor-bg: #11110F;
+        --vor-surface: #1A1A17;
+        --vor-surface-2: #24231F;
+        --vor-surface-3: #2E2D28;
+        --vor-text: #F3F1E8;
+        --vor-text-muted: #B7B2A6;
+        --vor-text-faint: #7E786C;
+        --vor-accent: #D96A1B;
+        --vor-accent-hover: #E87D2E;
+        --vor-accent-subtle: rgba(217, 106, 27, 0.12);
+        --vor-secondary: #8FA68E;
+        --vor-secondary-subtle: rgba(143, 166, 142, 0.12);
+        --vor-line: #34322C;
+        --vor-line-strong: #4A473F;
+        --vor-success: #7FA36B;
+        --vor-success-subtle: rgba(127, 163, 107, 0.12);
+        --vor-warning: #C88A2A;
+        --vor-warning-subtle: rgba(200, 138, 42, 0.12);
+        --vor-danger: #B4493A;
+        --vor-danger-subtle: rgba(180, 73, 58, 0.12);
+        --vor-info: #5B7387;
+        --vor-info-subtle: rgba(91, 115, 135, 0.12);
+        --vor-radius-sm: 4px;
+        --vor-radius-md: 6px;
+        --vor-radius-lg: 10px;
+    }
+
+    /* ---- CUSTOM DAISYUI THEME ---- */
+    [data-theme="dark"] {
+        --color-base-100: #1A1A17;
+        --color-base-200: #11110F;
+        --color-base-300: #24231F;
+        --color-base-content: #F3F1E8;
+        --color-primary: #D96A1B;
+        --color-primary-content: #FFFFFF;
+        --color-secondary: #8FA68E;
+        --color-secondary-content: #11110F;
+        --color-accent: #D96A1B;
+        --color-accent-content: #FFFFFF;
+        --color-neutral: #24231F;
+        --color-neutral-content: #B7B2A6;
+        --color-info: #5B7387;
+        --color-info-content: #F3F1E8;
+        --color-success: #7FA36B;
+        --color-success-content: #11110F;
+        --color-warning: #C88A2A;
+        --color-warning-content: #11110F;
+        --color-error: #B4493A;
+        --color-error-content: #F3F1E8;
+    }
+
+    [data-theme="light"] {
+        --color-base-100: #FDFCF8;
+        --color-base-200: #F3F1E8;
+        --color-base-300: #EDEAE0;
+        --color-base-content: #11110F;
+        --color-primary: #C45E16;
+        --color-primary-content: #FFFFFF;
+        --color-secondary: #5A7A59;
+        --color-secondary-content: #FFFFFF;
+        --color-accent: #C45E16;
+        --color-accent-content: #FFFFFF;
+        --color-neutral: #EDEAE0;
+        --color-neutral-content: #5C5850;
+        --color-info: #4A6275;
+        --color-info-content: #F3F1E8;
+        --color-success: #5A7A4A;
+        --color-success-content: #FFFFFF;
+        --color-warning: #A06E1A;
+        --color-warning-content: #FFFFFF;
+        --color-error: #943D30;
+        --color-error-content: #F3F1E8;
+    }
+
+    /* ---- TYPOGRAPHY ---- */
+    body {
+        font-family: 'DM Sans', system-ui, sans-serif;
+    }
+    h1, h2, h3, h4, h5, h6, .font-display {
+        font-family: 'Satoshi', system-ui, sans-serif;
+    }
+    .font-mono, code, kbd, pre,
+    .stat-value, .stat-desc,
+    td, th {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+    }
+    /* Keep labels/titles in body font */
+    .stat-title, .label, .menu, .navbar, .btn, .tab,
+    .card-title, .collapse-title, select, .fieldset legend {
+        font-family: 'DM Sans', system-ui, sans-serif;
+    }
+
+    /* ---- COMPONENT OVERRIDES ---- */
+    /* Navbar */
+    .navbar {
+        border-bottom: 1px solid var(--vor-line);
+    }
+
+    /* Tables: industrial feel */
+    .table th {
+        font-size: 11px;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--vor-text-faint);
+    }
+    .table td {
+        font-size: 12px;
+    }
+
+    /* Badges: subtle background pattern */
+    .badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        border-radius: var(--vor-radius-sm);
+    }
+
+    /* Cards: restrained radius */
+    .card {
+        border: 1px solid var(--vor-line);
+        border-radius: var(--vor-radius-md);
+        box-shadow: none;
+    }
+
+    /* Buttons: restrained radius */
+    .btn {
+        border-radius: var(--vor-radius-md);
+    }
+
+    /* Inputs */
+    .input, .select, .textarea {
+        border-radius: var(--vor-radius-md);
+    }
+
+    /* Stats: monospace values */
+    .stat-value {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Model names: accent orange */
+    .vor-model {
+        color: var(--vor-accent);
+        font-family: 'JetBrains Mono', monospace;
+        font-weight: 500;
+        font-size: 12px;
+    }
+
+    /* Data values: monospace */
+    .vor-data {
+        font-family: 'JetBrains Mono', monospace;
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+    }
+
+    /* Muted data */
+    .vor-muted {
+        color: var(--vor-text-faint);
+    }
+
+    /* Section headings */
+    .vor-section {
+        font-family: 'Satoshi', system-ui, sans-serif;
+        font-weight: 600;
+    }
+
+    /* Hero metric */
+    .vor-hero-number {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 56px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        line-height: 1;
+    }
+
+    /* Routing badge */
+    .vor-routing-badge {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        font-weight: 500;
+        padding: 2px 8px;
+        background: var(--vor-accent-subtle);
+        color: var(--vor-accent);
+        border-radius: var(--vor-radius-sm);
+        letter-spacing: 0.02em;
+    }
+
+    /* Health dot */
+    .vor-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    .vor-dot-success { background: var(--vor-success); }
+    .vor-dot-warning { background: var(--vor-warning); }
+    .vor-dot-danger { background: var(--vor-danger); }
+
+    /* HTMX indicators */
     .htmx-indicator { display: none; }
     .htmx-request .htmx-indicator,
     .htmx-request.htmx-indicator { display: inline-flex; }
+
+    /* Toast container */
     #toast-container .alert {
         transition: opacity 0.3s ease;
         min-width: 200px;
         max-width: 400px;
     }
+
+    /* Scrollbar styling for dark mode */
+    [data-theme="dark"] ::-webkit-scrollbar { width: 8px; height: 8px; }
+    [data-theme="dark"] ::-webkit-scrollbar-track { background: var(--vor-bg); }
+    [data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--vor-line-strong); border-radius: 4px; }
     </style>
 
     {% block head %}{% endblock %}
@@ -57,13 +272,13 @@
                     <li {% if request.url.path == '/admin/audit' %}class="menu-active"{% endif %}><a href="/admin/audit">Audit Log</a></li>
                 </ul>
             </div>
-            <a class="btn btn-ghost text-lg text-primary" href="/admin">Very Open Router</a>
+            <a class="btn btn-ghost text-lg text-primary font-display font-bold" href="/admin">Very Open Router</a>
             <!-- Routing mode indicator -->
             <div class="hidden sm:flex items-center gap-2 ml-1"
                  hx-get="/admin/api/routing/current-mode"
                  hx-trigger="load"
                  hx-swap="outerHTML">
-                <span class="badge badge-sm badge-ghost">Loading...</span>
+                <span class="vor-routing-badge">loading...</span>
             </div>
         </div>
         <div class="navbar-center hidden lg:flex">

@@ -3,7 +3,7 @@
 {% block title %}Request Logs{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">Request Logs</h1>
+<h1 class="text-2xl font-bold mb-6 font-display">Request Logs</h1>
 
 <!-- Filters -->
 <div class="card bg-base-100 shadow mb-6">
@@ -116,7 +116,7 @@
                                 {% endif %}
                             </td>
                             <td>{{ request.routed_provider_id or '-' }}</td>
-                            <td><kbd class="kbd kbd-sm">{{ request.routed_model_id or '-' }}</kbd></td>
+                            <td><span class="vor-model">{{ request.routed_model_id or '-' }}</span></td>
                             <td>
                                 {% if request.tier %}
                                 {{ request.tier | tier_badge }}
@@ -183,7 +183,7 @@
         <form method="dialog">
             <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">&#10005;</button>
         </form>
-        <h3 class="text-lg font-bold mb-4">Request Details</h3>
+        <h3 class="text-lg font-bold mb-4 font-display">Request Details</h3>
         <div id="request-details"></div>
     </div>
     <form method="dialog" class="modal-backdrop">

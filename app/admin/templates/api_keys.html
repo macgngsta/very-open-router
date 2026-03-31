@@ -5,7 +5,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <div>
-        <h1 class="text-2xl font-bold">API Key Management</h1>
+        <h1 class="text-2xl font-bold font-display">API Key Management</h1>
         <p class="text-sm opacity-70 mt-1">Manage API keys for authenticating requests to the router.</p>
     </div>
     <button class="btn btn-primary btn-sm" onclick="document.getElementById('create-key-modal').showModal()">Create Key</button>
@@ -117,7 +117,7 @@
         <form method="dialog">
             <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">&#10005;</button>
         </form>
-        <h3 class="text-lg font-bold mb-4">Create API Key</h3>
+        <h3 class="text-lg font-bold mb-4 font-display">Create API Key</h3>
         <form id="create-key-form" onsubmit="createApiKey(event)">
             <fieldset class="fieldset mb-4">
                 <label class="label">Name</label>
