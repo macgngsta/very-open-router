@@ -91,6 +91,10 @@
     </div>
 
     <div id="candidates-table" hx-get="/admin/api/candidates/table-rows" hx-trigger="load" hx-swap="innerHTML">
+        {% if not active_candidates and not inactive_candidates %}
+        {% from "partials/empty_state.html" import empty_state %}
+        {{ empty_state("No model candidates yet", "Add a provider first, then discover its models or add candidates manually.", "/admin/providers/new", "+ Add Provider", "cube") }}
+        {% else %}
         <div class="overflow-x-auto">
             <table class="table table-sm">
                 <thead>
@@ -190,6 +194,7 @@
                 {% endif %}
             </div>
         </div>
+        {% endif %}
     </div>
 </div>
 

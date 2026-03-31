@@ -82,6 +82,14 @@
 
 <!-- Results -->
 <div id="requests-content">
+    {% if total_count == 0 and not filters.status and not filters.provider and not filters.model and not filters.tier %}
+    {% from "partials/empty_state.html" import empty_state %}
+    <div class="card bg-base-100 shadow">
+        <div class="card-body p-0">
+            {{ empty_state("No request logs yet", "Once traffic flows through the router, you'll see it here. Point your app at the /v1/chat/completions endpoint to start.", icon="document") }}
+        </div>
+    </div>
+    {% else %}
     <p class="text-sm opacity-70 mb-3">Showing {{ requests | length }} of {{ total_count }} requests</p>
 
     <div class="card bg-base-100 shadow">
@@ -174,6 +182,7 @@
             {% endif %}
         </div>
     </div>
+    {% endif %}
     {% endif %}
 </div>
 

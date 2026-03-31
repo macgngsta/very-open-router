@@ -1,0 +1,18 @@
+{# Reusable breadcrumb component.
+   Usage: {% from "partials/breadcrumbs.html" import breadcrumbs %}
+          {{ breadcrumbs([("Providers", "/admin/providers"), ("Edit", None)]) }}
+   Last item has no URL (current page).
+#}
+{% macro breadcrumbs(items) %}
+<div class="breadcrumbs text-sm mb-4" style="color: var(--vor-text-muted); font-size: 13px;">
+    <ul>
+        {% for label, url in items %}
+        {% if url %}
+        <li><a href="{{ url }}" class="hover:underline" style="color: var(--vor-text-muted);">{{ label }}</a></li>
+        {% else %}
+        <li><span style="color: var(--vor-text);">{{ label }}</span></li>
+        {% endif %}
+        {% endfor %}
+    </ul>
+</div>
+{% endmacro %}

@@ -196,11 +196,16 @@
     /* Hero metric */
     .vor-hero-number {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 56px;
+        font-size: clamp(32px, 8vw, 56px);
         font-weight: 700;
         font-variant-numeric: tabular-nums;
         letter-spacing: -0.02em;
         line-height: 1;
+    }
+
+    /* Mobile touch targets: 44px minimum */
+    @media (max-width: 640px) {
+        .btn-sm { min-height: 44px; }
     }
 
     /* Routing badge */
@@ -247,6 +252,27 @@
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen bg-base-200">
+    {# ---- NAVIGATION DATA (single source of truth) ---- #}
+    {% set primary_nav = [
+        ('Dashboard', '/admin', '/admin'),
+        ('Providers', '/admin/providers', '/admin/providers'),
+        ('Models', '/admin/models', '/admin/models'),
+        ('Routing', '/admin/routing', '/admin/routing'),
+        ('Logs', '/admin/requests', '/admin/requests'),
+        ('API Keys', '/admin/api-keys', '/admin/api-keys'),
+    ] %}
+    {% set secondary_nav = [
+        ('Settings', '/admin/settings', '/admin/settings'),
+        ('Health', '/admin/health', '/admin/health'),
+        ('Key Pool', '/admin/key-pool', '/admin/key-pool'),
+        ('Shadow', '/admin/shadow', '/admin/shadow'),
+        ('Audit Log', '/admin/audit', '/admin/audit'),
+        ('Maintenance', '/admin/maintenance', '/admin/maintenance'),
+    ] %}
+
+    {# Helper: check if a nav item is active #}
+    {% macro is_active(path, match_path) %}{% if match_path == '/admin' %}{% if request.url.path == '/admin' or request.url.path == '/admin/' %}menu-active{% endif %}{% elif request.url.path.startswith(match_path) %}menu-active{% endif %}{% endmacro %}
+
     <div class="navbar bg-base-100 shadow-sm">
         <div class="navbar-start">
             <!-- Mobile hamburger -->
@@ -257,22 +283,21 @@
                     </svg>
                 </div>
                 <ul tabindex="-1" class="menu menu-sm dropdown-content bg-base-100 rounded-box z-10 mt-3 w-52 p-2 shadow">
-                    <li {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="menu-active"{% endif %}><a href="/admin">Dashboard</a></li>
-                    <li {% if request.url.path.startswith('/admin/providers') %}class="menu-active"{% endif %}><a href="/admin/providers">Providers</a></li>
-                    <li {% if request.url.path == '/admin/models' %}class="menu-active"{% endif %}><a href="/admin/models">Models</a></li>
-                    <li {% if request.url.path == '/admin/routing' %}class="menu-active"{% endif %}><a href="/admin/routing">Routing</a></li>
-                    <li {% if request.url.path == '/admin/requests' %}class="menu-active"{% endif %}><a href="/admin/requests">Logs</a></li>
+                    {% for label, href, match in primary_nav %}
+                    <li class="{{ is_active(request.url.path, match) }}"><a href="{{ href }}">{{ label }}</a></li>
+                    {% endfor %}
                     <li class="menu-title mt-2">Advanced</li>
-                    <li {% if request.url.path == '/admin/api-keys' %}class="menu-active"{% endif %}><a href="/admin/api-keys">API Keys</a></li>
-                    <li {% if request.url.path == '/admin/settings' %}class="menu-active"{% endif %}><a href="/admin/settings">Settings</a></li>
-                    <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
-                    <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maintenance</a></li>
-                    <li {% if request.url.path == '/admin/key-pool' %}class="menu-active"{% endif %}><a href="/admin/key-pool">Key Pool</a></li>
-                    <li {% if request.url.path.startswith('/admin/shadow') %}class="menu-active"{% endif %}><a href="/admin/shadow">Shadow</a></li>
-                    <li {% if request.url.path == '/admin/audit' %}class="menu-active"{% endif %}><a href="/admin/audit">Audit Log</a></li>
+                    {% for label, href, match in secondary_nav %}
+                    <li class="{{ is_active(request.url.path, match) }}"><a href="{{ href }}">{{ label }}</a></li>
+                    {% endfor %}
                 </ul>
             </div>
             <a class="btn btn-ghost text-lg text-primary font-display font-bold" href="/admin">Very Open Router</a>
+            <!-- Attention indicator (health dot) -->
+            <span class="hidden sm:inline-flex ml-1"
+                  hx-get="/admin/api/attention-status"
+                  hx-trigger="load, every 60s"
+                  hx-swap="innerHTML"></span>
             <!-- Routing mode indicator -->
             <div class="hidden sm:flex items-center gap-2 ml-1"
                  hx-get="/admin/api/routing/current-mode"
@@ -283,30 +308,24 @@
         </div>
         <div class="navbar-center hidden lg:flex">
             <ul class="menu menu-horizontal px-1">
-                <li {% if request.url.path == '/admin' or request.url.path == '/admin/' %}class="menu-active"{% endif %}><a href="/admin">Dashboard</a></li>
-                <li {% if request.url.path.startswith('/admin/providers') %}class="menu-active"{% endif %}><a href="/admin/providers">Providers</a></li>
-                <li {% if request.url.path == '/admin/models' %}class="menu-active"{% endif %}><a href="/admin/models">Models</a></li>
-                <li {% if request.url.path == '/admin/routing' %}class="menu-active"{% endif %}><a href="/admin/routing">Routing</a></li>
-                <li {% if request.url.path == '/admin/requests' %}class="menu-active"{% endif %}><a href="/admin/requests">Logs</a></li>
+                {% for label, href, match in primary_nav %}
+                <li class="{{ is_active(request.url.path, match) }}"><a href="{{ href }}">{{ label }}</a></li>
+                {% endfor %}
             </ul>
         </div>
         <div class="navbar-end gap-1">
             <!-- Advanced pages dropdown (gear icon) -->
             <div class="dropdown dropdown-end">
-                <div tabindex="0" role="button" class="btn btn-ghost btn-circle {% if request.url.path in ['/admin/settings', '/admin/health', '/admin/maintenance', '/admin/api-keys', '/admin/key-pool', '/admin/audit'] or request.url.path.startswith('/admin/shadow') %}text-primary{% endif %}" title="Advanced">
+                <div tabindex="0" role="button" class="btn btn-ghost btn-circle {% if request.url.path in ['/admin/settings', '/admin/health', '/admin/maintenance', '/admin/key-pool', '/admin/audit'] or request.url.path.startswith('/admin/shadow') %}text-primary{% endif %}" title="Advanced">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
                 </div>
                 <ul tabindex="-1" class="menu menu-sm dropdown-content bg-base-100 rounded-box z-10 mt-3 w-44 p-2 shadow">
-                    <li {% if request.url.path == '/admin/api-keys' %}class="menu-active"{% endif %}><a href="/admin/api-keys">API Keys</a></li>
-                    <li {% if request.url.path == '/admin/settings' %}class="menu-active"{% endif %}><a href="/admin/settings">Settings</a></li>
-                    <li {% if request.url.path == '/admin/health' %}class="menu-active"{% endif %}><a href="/admin/health">Health</a></li>
-                    <li {% if request.url.path == '/admin/maintenance' %}class="menu-active"{% endif %}><a href="/admin/maintenance">Maintenance</a></li>
-                    <li {% if request.url.path == '/admin/key-pool' %}class="menu-active"{% endif %}><a href="/admin/key-pool">Key Pool</a></li>
-                    <li {% if request.url.path.startswith('/admin/shadow') %}class="menu-active"{% endif %}><a href="/admin/shadow">Shadow</a></li>
-                    <li {% if request.url.path == '/admin/audit' %}class="menu-active"{% endif %}><a href="/admin/audit">Audit Log</a></li>
+                    {% for label, href, match in secondary_nav %}
+                    <li class="{{ is_active(request.url.path, match) }}"><a href="{{ href }}">{{ label }}</a></li>
+                    {% endfor %}
                 </ul>
             </div>
             <!-- Theme toggle -->

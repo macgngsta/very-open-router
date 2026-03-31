@@ -1041,6 +1041,109 @@ async def get_latest_health():
     return {"health": health_states}
 
 
+@api_router.get("/attention-status", dependencies=[Depends(require_auth)])
+async def get_attention_status(request: Request):
+    """Return HTML fragment for the navbar attention dot.
+
+    Shows a green dot when all providers are healthy,
+    amber dot when any need attention, or nothing when no providers exist.
+    """
+    from fastapi.responses import HTMLResponse
+
+    try:
+        providers = await db.get_providers()
+        if not providers:
+            return HTMLResponse("")
+
+        # Check health of enabled providers
+        from app.admin.web_routes import _resolve_provider_health
+
+        unhealthy_count = 0
+        for p in providers:
+            if not p.get("enabled", True):
+                continue
+            health = _resolve_provider_health(p)
+            if health not in ("available", "ok"):
+                unhealthy_count += 1
+
+        if unhealthy_count > 0:
+            dot_html = (
+                f'<span class="vor-dot vor-dot-warning" '
+                f'aria-label="{unhealthy_count} provider{"s" if unhealthy_count != 1 else ""} '
+                f'need{"s" if unhealthy_count == 1 else ""} attention"></span>'
+            )
+        else:
+            dot_html = (
+                '<span class="vor-dot vor-dot-success" aria-label="All providers healthy"></span>'
+            )
+
+        return HTMLResponse(dot_html)
+    except Exception as e:
+        logger.error(f"Failed to get attention status: {e}")
+        return HTMLResponse("")
+
+
+@api_router.post("/onboarding/dismiss", dependencies=[Depends(require_auth)])
+async def dismiss_onboarding():
+    """Dismiss the onboarding checklist permanently."""
+    await db.set_setting(
+        "onboarding.dismissed",
+        True,
+        description="Onboarding checklist dismissed by user",
+        updated_by="admin",
+    )
+    return {"status": "success", "message": "Onboarding dismissed"}
+
+
+@api_router.post("/onboarding/recommended-setup", dependencies=[Depends(require_auth)])
+async def recommended_setup():
+    """Auto-configure passthrough routing with the first healthy, enabled provider."""
+    providers = await db.get_providers()
+    enabled_providers = [p for p in providers if p.get("enabled", True)]
+
+    if not enabled_providers:
+        raise HTTPException(
+            status_code=400, detail="No enabled providers found. Add a provider first."
+        )
+
+    # Pick the first healthy+enabled provider, fall back to first enabled
+    from app.admin.web_routes import _resolve_provider_health
+
+    chosen = None
+    for p in enabled_providers:
+        health = _resolve_provider_health(p)
+        if health in ("available", "ok"):
+            chosen = p
+            break
+    if not chosen:
+        chosen = enabled_providers[0]
+
+    provider_id = chosen["provider_id"]
+
+    # Set routing mode to passthrough
+    await db.set_setting(
+        "routing.mode.global",
+        "passthrough",
+        description="Global routing mode",
+        updated_by="admin",
+    )
+
+    # Set the chosen provider for both ingresses
+    await db.set_setting(
+        "routing.passthrough.provider_by_ingress",
+        {"openai_chat": provider_id, "anthropic_messages": provider_id},
+        description="Pass-through provider per ingress",
+        updated_by="admin",
+    )
+
+    # Mark routing step as done (the setting existence is enough)
+    return {
+        "status": "success",
+        "message": f"Configured passthrough routing to {provider_id}",
+        "provider_id": provider_id,
+    }
+
+
 @api_router.get("/requests", dependencies=[Depends(require_auth)])
 async def get_requests(limit: int = 100, status: str | None = None, provider_id: str | None = None):
     """Get recent request logs with optional filters.

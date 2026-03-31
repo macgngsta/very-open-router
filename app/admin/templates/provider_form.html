@@ -3,14 +3,14 @@
 {% block title %}{% if provider %}Edit Provider{% else %}Add Provider{% endif %}{% endblock %}
 
 {% block content %}
-<div class="flex items-center gap-2 mb-4">
-    <a href="/admin/providers" class="btn btn-ghost btn-sm btn-circle">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-        </svg>
-    </a>
-    <h1 class="text-lg font-bold font-display">{% if provider %}Edit: {{ provider.get('provider_id', '') }}{% else %}Add Provider{% endif %}</h1>
-</div>
+{% from "partials/breadcrumbs.html" import breadcrumbs %}
+{% if provider %}
+{{ breadcrumbs([("Providers", "/admin/providers"), (provider.get('provider_id', ''), None), ("Edit", None)]) }}
+{% else %}
+{{ breadcrumbs([("Providers", "/admin/providers"), ("Add Provider", None)]) }}
+{% endif %}
+
+<h1 class="text-lg font-bold font-display mb-4">{% if provider %}Edit: {{ provider.get('provider_id', '') }}{% else %}Add Provider{% endif %}</h1>
 
 <form id="provider-form" onsubmit="submitProvider(event)">
         <div id="form-container" class="space-y-4">
@@ -150,6 +150,22 @@
                     {% else %}
                     <p class="text-xs opacity-50">No model candidates configured. <a href="/admin/models/candidates/new?provider_id={{ provider.get('provider_id', '') }}" class="link link-primary">Add one</a>.</p>
                     {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if provider %}
+            <!-- Health History (lazy-loaded via HTMX) -->
+            <div class="collapse collapse-arrow bg-base-100 shadow">
+                <input type="checkbox" />
+                <div class="collapse-title text-sm font-semibold">
+                    Health History
+                </div>
+                <div class="collapse-content"
+                     hx-get="/admin/health?provider_id={{ provider.get('provider_id', '') }}"
+                     hx-trigger="revealed"
+                     hx-swap="innerHTML">
+                    <p class="text-xs opacity-50">Loading health data...</p>
                 </div>
             </div>
             {% endif %}
