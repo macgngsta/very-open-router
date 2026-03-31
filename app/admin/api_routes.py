@@ -120,6 +120,7 @@ class ProviderToggleResponse(BaseModel):
 
 # DB columns that accept provider config directly
 _PROVIDER_DB_COLUMNS = {
+    "provider_id",
     "provider_type",
     "display_name",
     "base_url",
@@ -132,6 +133,7 @@ _PROVIDER_DB_COLUMNS = {
     "timeout_seconds",
     "rate_limit_rpm",
     "rate_limit_tpm",
+    "metadata",
 }
 
 
@@ -172,7 +174,7 @@ def _route_provider_config_fields(
         # Check if this schema field name maps to a DB column alias
         if key in schema_alias_map:
             result[schema_alias_map[key]] = value
-        elif key in _PROVIDER_DB_COLUMNS or key in ("provider_id", "metadata"):
+        elif key in _PROVIDER_DB_COLUMNS:
             result[key] = value
         else:
             # Provider-specific field -> store in metadata["config"]

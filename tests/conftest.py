@@ -80,7 +80,10 @@ def test_client(test_env, test_db):
     from app.config import settings
     from app.config_manager import ConfigManager
     from app.main import app as fastapi_app
+    from app.providers.loader import discover_and_load_providers
     from app.services import AppServices
+
+    discover_and_load_providers()
 
     # Initialize components for testing
     async def init_test_services(app_instance):
