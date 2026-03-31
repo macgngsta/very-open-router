@@ -152,6 +152,26 @@ def _build_adapter_kwargs(provider_type: str, provider_config: dict[str, Any]) -
             if config_value is not None:
                 value = config_value
 
+        # 3a. Check DB column alias (e.g., "region" for schema field "aws_region")
+        if value is None and field.db_column and field.db_column in provider_config:
+            config_value = provider_config[field.db_column]
+            if config_value is not None:
+                value = config_value
+
+        # 3b. Check metadata["config"] for provider-specific fields
+        if value is None:
+            metadata = provider_config.get("metadata")
+            if isinstance(metadata, str):
+                import json
+
+                metadata = json.loads(metadata)
+            if isinstance(metadata, dict):
+                config_section = metadata.get("config", {})
+                if field.name in config_section:
+                    config_value = config_section[field.name]
+                    if config_value is not None:
+                        value = config_value
+
         # 4. Check settings attribute
         if value is None and hasattr(settings, field.name):
             settings_value = getattr(settings, field.name)
