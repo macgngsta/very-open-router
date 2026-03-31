@@ -501,6 +501,45 @@ async def dashboard(
             merged_providers.append(entry)
         provider_metrics = merged_providers
 
+        # Compute system status counts for the status line
+        healthy_count = sum(
+            1
+            for p in merged_providers
+            if p.get("enabled", True) and p.get("current_health") in ("available", "ok")
+        )
+        needs_attention_count = sum(
+            1
+            for p in merged_providers
+            if p.get("enabled", True)
+            and p.get("current_health") not in ("available", "ok", "inactive")
+        )
+
+        # Compute onboarding checklist state
+        from app.db import get_setting
+
+        onboarding_dismissed = await get_setting("onboarding.dismissed")
+        onboarding = None
+        if not onboarding_dismissed:
+            all_candidates = await get_candidates()
+            from app.config import settings as app_settings
+            from app.db import get_db_connection
+
+            async with get_db_connection(app_settings.database_path) as conn:
+                cursor = await conn.execute("SELECT COUNT(*) FROM api_keys")
+                api_key_count = (await cursor.fetchone())[0] or 0
+
+            routing_mode_set = await get_setting("routing.mode.global")
+
+            onboarding = {
+                "has_provider": len(all_providers) > 0,
+                "has_models": len(all_candidates) > 0,
+                "has_routing": routing_mode_set is not None,
+                "has_api_key": api_key_count > 0,
+                "has_traffic": summary.get("total_calls", 0) > 0,
+            }
+            onboarding["completed_count"] = sum(1 for v in onboarding.values() if v is True)
+            onboarding["all_complete"] = onboarding["completed_count"] == 5
+
         # Check if this is an HTMX request (returns partial, not full page)
         is_htmx = request.headers.get("HX-Request") == "true"
         template_name = "dashboard_content.html" if is_htmx else "dashboard.html"
@@ -525,6 +564,9 @@ async def dashboard(
                 "latency_stats": latency_all,
                 "ratelimit_stats": ratelimit_all,
                 "csrf_token": csrf_token,
+                "healthy_count": healthy_count,
+                "needs_attention_count": needs_attention_count,
+                "onboarding": onboarding,
             },
         )
     except Exception as e:

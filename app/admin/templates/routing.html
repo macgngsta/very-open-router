@@ -3,7 +3,10 @@
 {% block title %}Routing Configuration{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold font-display mb-2">Routing Configuration</h1>
+<div class="flex items-center gap-3 mb-2">
+    <h1 class="text-2xl font-bold font-display">Routing Configuration</h1>
+    <span class="vor-routing-badge">{{ config.routing.mode.global | upper }}</span>
+</div>
 <p class="text-sm opacity-70 mb-6">Configure how requests are routed to providers. Changes take effect immediately.</p>
 
 <!-- Mode Configuration -->
@@ -17,7 +20,7 @@
 
                 <fieldset class="fieldset mb-4">
                     <label class="label">Global Default Mode</label>
-                    <select name="routing.mode.global" id="routing-mode-select" required class="select w-full" onchange="updateModeDescription()">
+                    <select name="routing.mode.global" id="routing-mode-select" required class="select w-full" onchange="updateModeDescription(); showModeConfig(this.value)">
                         <option value="passthrough" {% if config.routing.mode.global == 'passthrough' %}selected{% endif %}>Pass-through</option>
                         <option value="failover" {% if config.routing.mode.global == 'failover' %}selected{% endif %}>Failover</option>
                         <option value="smart" {% if config.routing.mode.global == 'smart' %}selected{% endif %}>Smart</option>
@@ -37,8 +40,8 @@
     </div>
 </div>
 
-<!-- Pass-through Configuration -->
-<div class="card bg-base-100 shadow mb-6">
+<!-- Pass-through Configuration (visible only in passthrough mode) -->
+<div id="config-passthrough" class="card bg-base-100 shadow mb-6" {% if config.routing.mode.global != 'passthrough' %}style="display: none;"{% endif %}>
     <div class="card-body">
         <h2 class="card-title font-display">Pass-through Provider</h2>
         <p class="text-sm opacity-70 mb-4">Which provider should receive requests in pass-through mode.</p>
@@ -126,10 +129,10 @@
     </div>
 </div>
 
-<!-- Advanced Configuration -->
+<!-- All Routing Options (collapsed for pre-configuration of other modes) -->
 <div class="collapse collapse-arrow bg-base-100 shadow mb-6">
-    <input type="checkbox" />
-    <div class="collapse-title font-semibold">Advanced Routing Configuration</div>
+    <input type="checkbox" {% if config.routing.mode.global != 'passthrough' %}checked{% endif %} />
+    <div class="collapse-title font-semibold">All Routing Options</div>
     <div class="collapse-content space-y-6 pt-4">
 
         <!-- Per-Ingress Mode Overrides -->
@@ -356,6 +359,15 @@ function updateModeDescription() {
 }
 
 updateModeDescription();
+
+// Progressive disclosure: show only the config section matching the active mode
+function showModeConfig(mode) {
+    var ptCard = document.getElementById('config-passthrough');
+    if (ptCard) {
+        ptCard.style.display = mode === 'passthrough' ? '' : 'none';
+    }
+}
+showModeConfig(document.getElementById('routing-mode-select').value);
 
 document.body.addEventListener('htmx:afterSwap', function(event) {
     var target = event.detail.target;

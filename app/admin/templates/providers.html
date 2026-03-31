@@ -13,6 +13,15 @@
     </a>
 </div>
 
+{% from "partials/empty_state.html" import empty_state %}
+
+{% if not providers %}
+<div class="card bg-base-100 shadow">
+    <div class="card-body p-0">
+        {{ empty_state("No providers configured", "Add your first provider to start routing LLM requests.", "/admin/providers/new", "+ Add Provider", "server") }}
+    </div>
+</div>
+{% else %}
 <div class="card bg-base-100 shadow">
     <div class="card-body p-0">
         <div class="overflow-x-auto">
@@ -153,6 +162,7 @@
         </div>
     </div>
 </div>
+{% endif %}
 
 <div id="provider-details"></div>
 
