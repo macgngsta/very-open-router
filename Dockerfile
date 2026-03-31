@@ -1,13 +1,12 @@
 FROM python:3.12-slim
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.10.4 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-editable
-
 COPY app/ ./app/
+RUN uv sync --frozen --no-dev --no-editable
 
 RUN mkdir -p /data
 
