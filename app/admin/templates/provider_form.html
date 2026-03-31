@@ -68,12 +68,8 @@
 
             <!-- Provider-specific fields -->
             <div id="provider-fields">
-                {% if provider and provider.get('provider_type') %}
-                    {% if provider.get('provider_type') in ['openai', 'anthropic', 'bedrock', 'ollama', 'internal'] %}
-                        {% include 'provider_fields/' + provider.get('provider_type') + '.html' %}
-                    {% elif generated_fields_html is defined and generated_fields_html %}
-                        {{ generated_fields_html | safe }}
-                    {% endif %}
+                {% if generated_fields_html is defined and generated_fields_html %}
+                    {{ generated_fields_html | safe }}
                 {% endif %}
             </div>
 
@@ -246,12 +242,20 @@ async function submitProvider(e) {
     var timeout = form.querySelector('[name="timeout"]');
     if (timeout) body.timeout_seconds = parseInt(timeout.value) || 30;
 
-    // Collect provider-specific fields
+    // Collect provider-specific fields (strip config_ prefix from dynamic form generator)
     var providerFields = form.querySelectorAll('#provider-fields input, #provider-fields select');
     providerFields.forEach(function(field) {
-        if (field.name && field.value) {
-            if (field.type === 'password' && !field.value) return;
-            body[field.name] = field.value;
+        if (!field.name || !field.value) return;
+        if (field.type === 'password' && !field.value) return;
+        // Skip hidden _exists fields used for boolean tracking
+        if (field.name.endsWith('_exists')) return;
+        // Strip config_ prefix added by dynamic form generator
+        var name = field.name.replace(/^config_/, '');
+        // Handle checkboxes: use checked state, not value
+        if (field.type === 'checkbox') {
+            body[name] = field.checked;
+        } else {
+            body[name] = field.value;
         }
     });
 

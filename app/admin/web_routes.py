@@ -952,8 +952,20 @@ async def provider_edit(
         provider_schemas = get_all_provider_schemas()
         logical_models = await get_logical_models()
 
+        # Flatten metadata["config"] into provider dict for form population
+        form_values = dict(provider)
+        metadata = provider.get("metadata")
+        if isinstance(metadata, str):
+            import json
+
+            metadata = json.loads(metadata)
+        if isinstance(metadata, dict) and "config" in metadata:
+            for k, v in metadata["config"].items():
+                if k not in form_values:
+                    form_values[k] = v
+
         generated_fields_html = generate_provider_form_html(
-            provider.get("provider_type", ""), current_values=provider
+            provider.get("provider_type", ""), current_values=form_values
         )
 
         # Fetch candidates for this provider

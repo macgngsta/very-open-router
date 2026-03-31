@@ -1125,7 +1125,28 @@ async def update_provider(provider_id: str, updates: dict[str, Any]) -> bool:
             if field == "enabled":
                 values.append(int(value))
             elif field == "metadata":
-                values.append(json.dumps(value) if value else None)
+                # Merge metadata additively: read existing, merge new keys, write back
+                # This preserves capability metadata (auto_initialized, supports_streaming)
+                # while updating config fields
+                existing_metadata = {}
+                existing_provider = await get_provider(provider_id)
+                if existing_provider and existing_provider.get("metadata"):
+                    existing_meta = existing_provider["metadata"]
+                    if isinstance(existing_meta, str):
+                        existing_metadata = json.loads(existing_meta)
+                    elif isinstance(existing_meta, dict):
+                        existing_metadata = existing_meta
+
+                if isinstance(value, dict):
+                    # Deep merge: for nested dicts like "config", merge keys
+                    for k, v in value.items():
+                        if isinstance(v, dict) and isinstance(existing_metadata.get(k), dict):
+                            existing_metadata[k].update(v)
+                        else:
+                            existing_metadata[k] = v
+                    values.append(json.dumps(existing_metadata))
+                else:
+                    values.append(json.dumps(value) if value else None)
             else:
                 values.append(value)
 
@@ -1139,9 +1160,9 @@ async def update_provider(provider_id: str, updates: dict[str, Any]) -> bool:
 
     query = f"UPDATE providers SET {', '.join(update_fields)} WHERE provider_id = ?"
 
-    async with get_db_connection(app.config.settings.database_path) as db:
-        cursor = await db.execute(query, values)
-        await db.commit()
+    async with get_db_connection(app.config.settings.database_path) as db_conn:
+        cursor = await db_conn.execute(query, values)
+        await db_conn.commit()
         return cursor.rowcount > 0
 
 
