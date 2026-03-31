@@ -73,6 +73,81 @@ print(response.choices[0].message.content)
 
 Open **http://localhost:6001/admin** to access the dashboard.
 
+## Route AI Coding Tools Through the Gateway
+
+Very Open Router works as a drop-in proxy for any tool that supports custom API base URLs. Route your daily development tools through the gateway to get caching, failover, rate limiting, and request logging for free.
+
+### Claude Code
+
+```bash
+ANTHROPIC_BASE_URL=http://localhost:6001 claude
+```
+
+Or make it permanent in `~/.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://localhost:6001"
+  }
+}
+```
+
+Every Claude Code API call routes through Very Open Router. Check the admin dashboard to see requests, cache hits, and latency.
+
+> **Note:** When using a non-first-party host, Claude Code disables MCP tool search by default. Set `ENABLE_TOOL_SEARCH=true` to re-enable it.
+
+### Cursor / Windsurf / Continue
+
+Most AI-powered IDEs support custom OpenAI-compatible endpoints:
+
+**Cursor:** Settings > Models > OpenAI API Base URL > `http://localhost:6001/v1`
+
+**Continue (VS Code):** In `~/.continue/config.json`:
+
+```json
+{
+  "models": [{
+    "provider": "openai",
+    "model": "gpt-4o",
+    "apiBase": "http://localhost:6001/v1",
+    "apiKey": "your-api-key"
+  }]
+}
+```
+
+### aider
+
+```bash
+OPENAI_API_BASE=http://localhost:6001/v1 aider
+```
+
+### OpenAI Python/Node SDK
+
+```bash
+export OPENAI_BASE_URL=http://localhost:6001/v1
+# Any script using the OpenAI SDK will now route through the gateway
+python my_script.py
+```
+
+### Anthropic Python SDK
+
+```bash
+export ANTHROPIC_BASE_URL=http://localhost:6001
+# Any script using the Anthropic SDK will now route through the gateway
+python my_script.py
+```
+
+### Any OpenAI-compatible CLI tool
+
+Most tools that call the OpenAI API respect `OPENAI_BASE_URL`:
+
+```bash
+export OPENAI_BASE_URL=http://localhost:6001/v1
+export OPENAI_API_KEY=your-api-key
+# Now use your tool normally
+```
+
 ## Using Docker
 
 ```bash
