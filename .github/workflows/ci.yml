@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -40,6 +43,27 @@ jobs:
 
       - name: Run tests
         env:
-          ROUTER_ADMIN_TOKEN: test-ci-token
-          ROUTER_COOKIE_SECRET: test-ci-secret
+          ROUTER_ADMIN_TOKEN: test-ci-token-secure-enough-for-validation
+          ROUTER_COOKIE_SECRET: test-ci-secret-secure-enough-for-validation
         run: uv run pytest tests/ --ignore=tests/e2e --ignore=tests/test_daisyui5_migration.py -x -q
+
+  smoke:
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Run smoke tests
+        env:
+          ROUTER_ADMIN_TOKEN: test-smoke-token-do-not-use-in-production
+          ROUTER_COOKIE_SECRET: test-smoke-secret-do-not-use-in-production
+        run: uv run pytest tests/smoke/ -x -q

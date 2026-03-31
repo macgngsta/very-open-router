@@ -232,6 +232,30 @@ app.include_router(anthropic_router, tags=["Anthropic"])
 
 # Register admin routes if token is configured
 if settings.router_admin_token:
+    # R5: Refuse to start with placeholder admin token
+    _PLACEHOLDER_TOKENS = {
+        "change-me-to-a-secure-token",
+        "change-me",
+        "your-token-here",
+    }
+    _token = settings.router_admin_token.strip()
+    if _token.lower() in _PLACEHOLDER_TOKENS or len(_token) < 16:
+        raise RuntimeError(
+            "ROUTER_ADMIN_TOKEN is set to a placeholder or is too short (min 16 chars). "
+            'Generate a secure token: python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
+        )
+
+    # R5: Ephemeral cookie secret if not set
+    if not settings.router_cookie_secret:
+        import secrets as _secrets
+
+        _ephemeral = _secrets.token_urlsafe(32)
+        settings.router_cookie_secret = _ephemeral
+        logger.warning(
+            "ROUTER_COOKIE_SECRET not set; generated ephemeral secret. "
+            "Sessions will not persist across container restarts."
+        )
+
     from app.admin.api_routes import router as admin_api_router
     from app.admin.web_routes import router as admin_web_router
 
