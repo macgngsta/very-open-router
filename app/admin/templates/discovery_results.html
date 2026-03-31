@@ -20,7 +20,7 @@
             <tbody>
                 {% for model in models[:50] %}
                 <tr class="hover:bg-base-300">
-                    <td><kbd class="kbd kbd-sm">{{ model.id }}</kbd></td>
+                    <td><kbd class="kbd kbd-sm vor-model">{{ model.id }}</kbd></td>
                     <td>
                         {% if model.owned_by %}
                         <span class="text-xs opacity-60">Owner: {{ model.owned_by }}</span>

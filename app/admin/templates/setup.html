@@ -5,7 +5,7 @@
 {% block content %}
 <div class="max-w-2xl mx-auto">
     <div class="text-center mb-8">
-        <h1 class="text-3xl font-bold mb-2">Welcome to Very Open Router</h1>
+        <h1 class="text-3xl font-bold font-display mb-2">Welcome to Very Open Router</h1>
         <p class="text-base-content/70">Let's get you set up. Configure at least one provider to start routing requests.</p>
     </div>
 
@@ -18,7 +18,7 @@
 
     <div class="card bg-base-100 shadow-lg">
         <div class="card-body">
-            <h2 class="card-title mb-4">Configure a Provider</h2>
+            <h2 class="card-title font-display mb-4">Configure a Provider</h2>
 
             <form method="POST" action="/admin/setup" class="space-y-4">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

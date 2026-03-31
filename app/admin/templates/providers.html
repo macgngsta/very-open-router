@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-bold">Provider Management</h1>
+    <h1 class="text-2xl font-bold font-display">Provider Management</h1>
     <a href="/admin/providers/new" class="btn btn-primary btn-sm gap-2">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -53,7 +53,7 @@
                                    hx-indicator="#toggle-spinner-{{ loop.index }}">
                             <span id="toggle-spinner-{{ loop.index }}" class="htmx-indicator loading loading-spinner loading-xs ml-1"></span>
                         </td>
-                        <td class="font-semibold">{{ provider.get('provider_id', '') }}</td>
+                        <td class="vor-model">{{ provider.get('provider_id', '') }}</td>
                         <td>
                             {{ provider.get('display_name', '') }}
                             <span class="text-xs opacity-60">({{ provider.get('provider_type', '') }})</span>
@@ -118,7 +118,7 @@
                                            hx-indicator="#toggle-spinner-off-{{ loop.index }}">
                                     <span id="toggle-spinner-off-{{ loop.index }}" class="htmx-indicator loading loading-spinner loading-xs ml-1"></span>
                                 </td>
-                                <td class="font-semibold">{{ provider.get('provider_id', '') }}</td>
+                                <td class="vor-model">{{ provider.get('provider_id', '') }}</td>
                                 <td>
                                     {{ provider.get('display_name', '') }}
                                     <span class="text-xs opacity-60">({{ provider.get('provider_type', '') }})</span>

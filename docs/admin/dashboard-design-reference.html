@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - Very Open Router</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|jetbrains-mono:400,500,600,700" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
+
+<style>
+  /* ---- DESIGN TOKENS ---- */
+  :root {
+    --bg: #11110F;
+    --surface: #1A1A17;
+    --surface-2: #24231F;
+    --surface-3: #2E2D28;
+    --text: #F3F1E8;
+    --text-muted: #B7B2A6;
+    --text-faint: #7E786C;
+    --accent: #D96A1B;
+    --accent-hover: #E87D2E;
+    --accent-subtle: rgba(217, 106, 27, 0.12);
+    --secondary: #8FA68E;
+    --secondary-subtle: rgba(143, 166, 142, 0.12);
+    --line: #34322C;
+    --line-strong: #4A473F;
+    --success: #7FA36B;
+    --success-subtle: rgba(127, 163, 107, 0.12);
+    --warning: #C88A2A;
+    --warning-subtle: rgba(200, 138, 42, 0.12);
+    --danger: #B4493A;
+    --danger-subtle: rgba(180, 73, 58, 0.12);
+    --info: #5B7387;
+    --info-subtle: rgba(91, 115, 135, 0.12);
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 10px;
+    --font-display: 'Satoshi', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  [data-theme="light"] {
+    --bg: #F3F1E8;
+    --surface: #FDFCF8;
+    --surface-2: #EDEAE0;
+    --surface-3: #E3E0D6;
+    --text: #11110F;
+    --text-muted: #5C5850;
+    --text-faint: #8A857C;
+    --accent: #C45E16;
+    --accent-hover: #D96A1B;
+    --accent-subtle: rgba(196, 94, 22, 0.08);
+    --secondary: #5A7A59;
+    --secondary-subtle: rgba(90, 122, 89, 0.08);
+    --line: #D5D1C7;
+    --line-strong: #B7B2A6;
+    --success: #5A7A4A;
+    --success-subtle: rgba(90, 122, 74, 0.08);
+    --warning: #A06E1A;
+    --warning-subtle: rgba(160, 110, 26, 0.08);
+    --danger: #943D30;
+    --danger-subtle: rgba(148, 61, 48, 0.08);
+    --info: #4A6275;
+    --info-subtle: rgba(74, 98, 117, 0.08);
+  }
+
+  @media (prefers-color-scheme: light) {
+    html:not([data-theme="dark"]) {
+      --bg: #F3F1E8;
+      --surface: #FDFCF8;
+      --surface-2: #EDEAE0;
+      --surface-3: #E3E0D6;
+      --text: #11110F;
+      --text-muted: #5C5850;
+      --text-faint: #8A857C;
+      --accent: #C45E16;
+      --accent-hover: #D96A1B;
+    }
+  }
+
+  /* ---- RESET ---- */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; }
+  }
+
+  /* ---- NAVBAR ---- */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .navbar {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .navbar-left {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .brand {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--accent);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .routing-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    background: var(--accent-subtle);
+    color: var(--accent);
+    border-radius: var(--radius-sm);
+    letter-spacing: 0.02em;
+  }
+  nav ul {
+    list-style: none;
+    display: flex;
+    gap: 2px;
+  }
+  nav a {
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    transition: color 0.1s, background 0.1s;
+  }
+  nav a:hover { color: var(--text); background: var(--surface-2); }
+  nav a[aria-current="page"] { color: var(--text); background: var(--surface-2); }
+  nav a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .navbar-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .icon-btn {
+    width: 34px; height: 34px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.1s, background 0.1s;
+  }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .icon-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  /* ---- MAIN CONTENT ---- */
+  main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 24px;
+  }
+
+  /* ---- HERO METRIC ---- */
+  .hero {
+    margin-bottom: 28px;
+  }
+  .hero-number {
+    font-family: var(--font-mono);
+    font-size: 56px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .hero-unit {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    color: var(--text-faint);
+    margin-left: 10px;
+    font-weight: 400;
+  }
+  .hero-status {
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* ---- BADGES ---- */
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .badge-success { background: var(--success-subtle); color: var(--success); }
+  .badge-success .badge-dot { background: var(--success); }
+  .badge-warning { background: var(--warning-subtle); color: var(--warning); }
+  .badge-warning .badge-dot { background: var(--warning); }
+  .badge-danger { background: var(--danger-subtle); color: var(--danger); }
+  .badge-danger .badge-dot { background: var(--danger); }
+  .badge-info { background: var(--info-subtle); color: var(--info); }
+  .badge-accent { background: var(--accent-subtle); color: var(--accent); }
+
+  /* ---- STAT CARDS ---- */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 18px 20px;
+  }
+  .stat-label {
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-faint);
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .stat-delta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    margin-top: 6px;
+  }
+  .delta-up { color: var(--success); }
+  .delta-down { color: var(--danger); }
+  .delta-neutral { color: var(--warning); }
+
+  /* ---- DATA TABLE ---- */
+  .table-container {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .table-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .table-title {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .table-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .data-table thead th {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: left;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line-strong);
+    white-space: nowrap;
+  }
+  .data-table tbody td {
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .data-table tbody tr:hover { background: var(--surface-2); }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .td-model { color: var(--accent); font-weight: 500; }
+  .td-muted { color: var(--text-faint); }
+  .td-latency { font-variant-numeric: tabular-nums; }
+  .td-hit { color: var(--accent); font-weight: 500; }
+
+  /* ---- PROVIDER HEALTH STRIP ---- */
+  .health-strip {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .health-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .health-card-degraded { border-color: var(--warning); }
+  .health-name {
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .health-latency {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---- PRETEXT WIRED ELEMENTS ---- */
+  [data-pretext] {
+    overflow: hidden;
+  }
+
+  /* ---- RESPONSIVE ---- */
+  @media (max-width: 1024px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 768px) {
+    .navbar { padding: 0 16px; }
+    main { padding: 24px 16px; }
+    .hero-number { font-size: 40px; }
+    .stats-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat-value { font-size: 22px; }
+    nav { display: none; }
+    .data-table { font-size: 11px; }
+    .data-table thead th, .data-table tbody td { padding: 8px 12px; }
+    .health-strip { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 375px) {
+    .stats-grid { grid-template-columns: 1fr; }
+    .hero-number { font-size: 32px; }
+    .health-strip { grid-template-columns: 1fr; }
+  }
+
+  /* ---- FOOTER ---- */
+  footer {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+</style>
+</head>
+<body>
+  <!-- NAVBAR -->
+  <header>
+    <div class="navbar">
+      <div class="navbar-left">
+        <a href="#" class="brand" aria-label="Very Open Router home">
+          Very Open Router
+          <span class="routing-badge">failover</span>
+        </a>
+        <nav aria-label="Main navigation">
+          <ul>
+            <li><a href="#" aria-current="page">Dashboard</a></li>
+            <li><a href="#">Providers</a></li>
+            <li><a href="#">Models</a></li>
+            <li><a href="#">Routing</a></li>
+            <li><a href="#">Logs</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="navbar-right">
+        <button class="icon-btn" title="Settings" aria-label="Settings">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+        <button class="icon-btn" id="theme-toggle" title="Toggle theme" aria-label="Toggle light/dark theme">
+          <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="display:none;">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+        <button class="icon-btn" title="Logout" aria-label="Logout">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main>
+    <!-- Hero Metric -->
+    <section class="hero" aria-label="Request throughput">
+      <div>
+        <span class="hero-number" data-pretext contenteditable="true">12,847</span>
+        <span class="hero-unit">requests today</span>
+      </div>
+      <div class="hero-status">
+        <span class="badge badge-success"><span class="badge-dot"></span> 5 providers live</span>
+        <span class="badge badge-warning"><span class="badge-dot"></span> 1 degraded</span>
+        <span class="badge badge-accent">shadow eval active</span>
+      </div>
+    </section>
+
+    <!-- Stat Cards -->
+    <section class="stats-grid" aria-label="Key metrics">
+      <div class="stat-card">
+        <div class="stat-label">Cache Hit Rate</div>
+        <div class="stat-value">34.2%</div>
+        <div class="stat-delta delta-up">+2.1% vs yesterday</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg Latency (p50)</div>
+        <div class="stat-value">142ms</div>
+        <div class="stat-delta delta-down">+18ms vs yesterday</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Providers</div>
+        <div class="stat-value">5 / 6</div>
+        <div class="stat-delta delta-neutral">xAI degraded</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Error Rate</div>
+        <div class="stat-value">0.3%</div>
+        <div class="stat-delta delta-up">-0.1% vs yesterday</div>
+      </div>
+    </section>
+
+    <!-- Recent Requests Table -->
+    <section class="table-container" aria-label="Recent requests">
+      <div class="table-header">
+        <span class="table-title">Recent Requests</span>
+        <span class="table-meta">last 50</span>
+      </div>
+      <div style="overflow-x: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Model</th>
+              <th>Provider</th>
+              <th>Route</th>
+              <th>Status</th>
+              <th>Latency</th>
+              <th>Tokens</th>
+              <th>Cache</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="td-muted">14:23:07</td>
+              <td class="td-model">gpt-4o</td>
+              <td>openai</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">142ms</td>
+              <td>1,247</td>
+              <td class="td-muted">miss</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:23:05</td>
+              <td class="td-model">claude-4-sonnet</td>
+              <td>anthropic</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">98ms</td>
+              <td>832</td>
+              <td class="td-hit">hit</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:23:03</td>
+              <td class="td-model">gemini-2.5-pro</td>
+              <td>google</td>
+              <td class="td-muted">failover</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">203ms</td>
+              <td>2,104</td>
+              <td class="td-muted">miss</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:23:01</td>
+              <td class="td-model">gpt-4o</td>
+              <td>openai</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-warning">429</span></td>
+              <td class="td-latency td-muted">&mdash;</td>
+              <td class="td-muted">&mdash;</td>
+              <td class="td-muted">&mdash;</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:22:58</td>
+              <td class="td-model">gpt-4o</td>
+              <td style="color:var(--secondary)">bedrock</td>
+              <td class="td-muted">failover</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">187ms</td>
+              <td>1,247</td>
+              <td class="td-muted">miss</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:22:55</td>
+              <td class="td-model">llama-3.3-70b</td>
+              <td>ollama</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">67ms</td>
+              <td>445</td>
+              <td class="td-muted">miss</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:22:52</td>
+              <td class="td-model">grok-3</td>
+              <td style="color:var(--warning)">xai</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-danger">500</span></td>
+              <td class="td-latency" style="color:var(--danger)">3,201ms</td>
+              <td class="td-muted">&mdash;</td>
+              <td class="td-muted">&mdash;</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:22:49</td>
+              <td class="td-model">claude-4-opus</td>
+              <td>anthropic</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">312ms</td>
+              <td>3,891</td>
+              <td class="td-muted">miss</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:22:46</td>
+              <td class="td-model">gpt-4o-mini</td>
+              <td>openai</td>
+              <td class="td-muted">smart-tier</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">52ms</td>
+              <td>156</td>
+              <td class="td-hit">hit</td>
+            </tr>
+            <tr>
+              <td class="td-muted">14:22:43</td>
+              <td class="td-model">deepseek-r1</td>
+              <td>deepseek</td>
+              <td class="td-muted">passthrough</td>
+              <td><span class="badge badge-success">200</span></td>
+              <td class="td-latency">445ms</td>
+              <td>2,018</td>
+              <td class="td-muted">miss</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Provider Health Strip -->
+    <section class="health-strip" aria-label="Provider health">
+      <div class="health-card">
+        <div>
+          <div class="health-name">OpenAI</div>
+          <span class="badge badge-success" style="margin-top:4px;"><span class="badge-dot"></span> Healthy</span>
+        </div>
+        <div class="health-latency">142ms</div>
+      </div>
+      <div class="health-card">
+        <div>
+          <div class="health-name">Anthropic</div>
+          <span class="badge badge-success" style="margin-top:4px;"><span class="badge-dot"></span> Healthy</span>
+        </div>
+        <div class="health-latency">98ms</div>
+      </div>
+      <div class="health-card">
+        <div>
+          <div class="health-name">Google</div>
+          <span class="badge badge-success" style="margin-top:4px;"><span class="badge-dot"></span> Healthy</span>
+        </div>
+        <div class="health-latency">203ms</div>
+      </div>
+      <div class="health-card">
+        <div>
+          <div class="health-name">Bedrock</div>
+          <span class="badge badge-success" style="margin-top:4px;"><span class="badge-dot"></span> Healthy</span>
+        </div>
+        <div class="health-latency">187ms</div>
+      </div>
+      <div class="health-card">
+        <div>
+          <div class="health-name">Ollama</div>
+          <span class="badge badge-success" style="margin-top:4px;"><span class="badge-dot"></span> Healthy</span>
+        </div>
+        <div class="health-latency">67ms</div>
+      </div>
+      <div class="health-card health-card-degraded">
+        <div>
+          <div class="health-name">xAI</div>
+          <span class="badge badge-warning" style="margin-top:4px;"><span class="badge-dot"></span> Degraded</span>
+        </div>
+        <div class="health-latency" style="color:var(--warning)">3,201ms</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Very Open Router Admin &copy; 2026
+  </footer>
+
+  <!-- Pretext: inlined vendor bundle -->
+  <script type="module">
+    // Pretext CDN fallback (vendor inlining skipped for file size)
+    // <!-- FALLBACK: vendor/pretext.js is 30KB, using CDN for preview -->
+    import { prepare, layout } from 'https://esm.sh/@chenglou/pretext'
+
+    // Wait for fonts to load before measuring
+    await document.fonts.ready
+
+    const elements = document.querySelectorAll('[data-pretext]')
+    const prepared = new Map()
+
+    // Prepare all text elements
+    for (const el of elements) {
+      const text = el.textContent
+      const font = getComputedStyle(el).font
+      prepared.set(el, prepare(text, font))
+    }
+
+    // Layout function: compute accurate heights
+    function relayout() {
+      for (const [el, handle] of prepared) {
+        const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2
+        const { height } = layout(handle, el.clientWidth, lineHeight)
+        if (height > 0) {
+          el.style.height = `${height}px`
+        }
+      }
+    }
+
+    // Resize-aware relayout
+    new ResizeObserver(() => relayout()).observe(document.body)
+    relayout()
+
+    // Content-editable: re-prepare when text changes
+    for (const el of elements) {
+      if (el.contentEditable === 'true') {
+        new MutationObserver(() => {
+          const font = getComputedStyle(el).font
+          prepared.set(el, prepare(el.textContent, font))
+          relayout()
+        }).observe(el, { characterData: true, subtree: true, childList: true })
+      }
+    }
+
+    // Theme toggle
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      const html = document.documentElement
+      const current = html.getAttribute('data-theme')
+      const next = current === 'dark' ? 'light' : 'dark'
+      html.setAttribute('data-theme', next)
+      localStorage.setItem('theme', next)
+      updateThemeIcon(next)
+      // Re-prepare after theme change (font rendering can shift slightly)
+      for (const el of elements) {
+        const font = getComputedStyle(el).font
+        prepared.set(el, prepare(el.textContent, font))
+      }
+      relayout()
+    })
+
+    function updateThemeIcon(theme) {
+      document.getElementById('icon-sun').style.display = theme === 'light' ? 'none' : ''
+      document.getElementById('icon-moon').style.display = theme === 'light' ? '' : 'none'
+    }
+
+    // Restore theme from localStorage
+    const saved = localStorage.getItem('theme')
+    if (saved) {
+      document.documentElement.setAttribute('data-theme', saved)
+      updateThemeIcon(saved)
+    }
+  </script>
+</body>
+</html>

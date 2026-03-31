@@ -32,7 +32,7 @@
                             {% endif %}
                         </td>
                         <td>{{ req.routed_provider_id or '-' }}</td>
-                        <td><kbd class="kbd kbd-sm">{{ req.routed_model_id or '-' }}</kbd></td>
+                        <td><span class="vor-model">{{ req.routed_model_id or '-' }}</span></td>
                         <td>
                             {% if req.tier %}
                             {{ req.tier | tier_badge }}

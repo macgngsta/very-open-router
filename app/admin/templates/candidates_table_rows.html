@@ -37,7 +37,7 @@
                 <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
                 <td>
                     <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
-                    <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                    <span class="vor-model">{{ candidate.provider_model_id }}</span>
                 </td>
                 <td class="hidden md:table-cell">
                     {% if candidate.cost_per_1k_prompt_tokens %}
@@ -115,7 +115,7 @@
                         <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
                         <td>
                             <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
-                            <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                            <span class="vor-model">{{ candidate.provider_model_id }}</span>
                         </td>
                         <td class="hidden md:table-cell">
                             {% if candidate.cost_per_1k_prompt_tokens %}
