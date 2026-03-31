@@ -68,12 +68,8 @@
 
             <!-- Provider-specific fields -->
             <div id="provider-fields">
-                {% if provider and provider.get('provider_type') %}
-                    {% if provider.get('provider_type') in ['openai', 'anthropic', 'bedrock', 'ollama', 'internal'] %}
-                        {% include 'provider_fields/' + provider.get('provider_type') + '.html' %}
-                    {% elif generated_fields_html is defined and generated_fields_html %}
-                        {{ generated_fields_html | safe }}
-                    {% endif %}
+                {% if generated_fields_html is defined and generated_fields_html %}
+                    {{ generated_fields_html | safe }}
                 {% endif %}
             </div>
 
