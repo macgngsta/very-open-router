@@ -281,7 +281,10 @@ class TestBedrockProviderConfig:
         get_resp = authenticated_client.get("/admin/api/providers/bedrock-creds")
         data = get_resp.json()
         assert data["metadata"]["config"]["aws_access_key_id"] == "AKIAIOSFODNN7EXAMPLE"
-        assert data["metadata"]["config"]["aws_secret_access_key"] == "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        assert (
+            data["metadata"]["config"]["aws_secret_access_key"]
+            == "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        )
 
     @pytest.mark.asyncio
     async def test_update_bedrock_region(self, authenticated_client):
