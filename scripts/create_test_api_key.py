@@ -22,7 +22,7 @@ async def create_test_key():
     # Get key prefix (first 8 chars)
     key_prefix = raw_key[:8]
 
-    now = int(time.time() * 1_000_000)
+    now = int(time.time() * 1000)
 
     async with aiosqlite.connect(DB_PATH) as db:
         # Insert the API key
