@@ -42,8 +42,8 @@ jobs:
       - name: Generate changelog
         id: changelog
         run: |
-          PREV_TAG=$(git tag --sort=-creatordate | head -2 | tail -1)
-          if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "${{ steps.version.outputs.tag }}" ]; then
+          PREV_TAG=$(git tag --sort=-creatordate | sed -n '2p')
+          if [ -z "$PREV_TAG" ]; then
             echo "changelog=Initial release" >> "$GITHUB_OUTPUT"
           else
             CHANGES=$(git log "${PREV_TAG}..HEAD" --oneline --no-merges)
