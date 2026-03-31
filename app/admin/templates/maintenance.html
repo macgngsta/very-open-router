@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-bold">Database Maintenance</h1>
+    <h1 class="text-2xl font-bold font-display">Database Maintenance</h1>
     <button class="btn btn-ghost btn-sm"
             hx-get="/admin/api/maintenance/log-stats" hx-target="#log-stats" hx-swap="innerHTML"
             hx-indicator="#maint-refresh-spinner">
@@ -16,7 +16,7 @@
 <!-- Log Statistics -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
-        <h2 class="card-title">Log Statistics</h2>
+        <h2 class="card-title font-display">Log Statistics</h2>
         <div id="log-stats" hx-get="/admin/api/maintenance/log-stats" hx-trigger="load" hx-swap="innerHTML">
             <span class="loading loading-spinner loading-sm"></span> Loading...
         </div>
@@ -26,7 +26,7 @@
 <!-- Log Retention Settings -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
-        <h2 class="card-title">Log Retention Policy</h2>
+        <h2 class="card-title font-display">Log Retention Policy</h2>
         <p class="text-sm opacity-70 mb-4">Configure how long to keep request logs and health check history. Old logs are automatically cleaned up once per day.</p>
 
         <div id="retention-form-container" hx-get="/admin/api/maintenance/retention-settings" hx-trigger="load" hx-swap="innerHTML">
@@ -38,7 +38,7 @@
 <!-- Manual Cleanup -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
-        <h2 class="card-title">Manual Cleanup</h2>
+        <h2 class="card-title font-display">Manual Cleanup</h2>
         <p class="text-sm opacity-70 mb-4">Force an immediate cleanup of old logs. This will delete logs older than the retention period.</p>
 
         <button class="btn btn-warning btn-sm"

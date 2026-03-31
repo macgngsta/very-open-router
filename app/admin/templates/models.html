@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex items-center justify-between mb-6">
-    <h1 class="text-2xl font-bold">Model Configuration</h1>
+    <h1 class="text-2xl font-bold font-display">Model Configuration</h1>
     <button class="btn btn-primary btn-sm gap-2" onclick="document.getElementById('logical-models-drawer').checked = true">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
@@ -22,7 +22,7 @@
         <div class="bg-base-100 min-h-full w-[48rem] max-w-[90vw] shadow-xl">
             <div class="p-6">
                 <div class="flex items-center justify-between mb-4">
-                    <h2 class="text-lg font-bold">Model Status</h2>
+                    <h2 class="text-lg font-bold font-display">Model Status</h2>
                     <label for="logical-models-drawer" class="btn btn-ghost btn-sm btn-circle">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -63,7 +63,7 @@
 
         <div class="flex items-center justify-between mt-4 mb-4">
             <div>
-                <h2 class="card-title">Provider Model Candidates</h2>
+                <h2 class="card-title font-display">Provider Model Candidates</h2>
                 <p class="text-sm opacity-70">Provider-specific models that fulfill logical model requests.</p>
             </div>
             <button class="btn btn-primary btn-sm gap-2"
@@ -119,7 +119,7 @@
                         <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
                         <td>
                             <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
-                            <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                            <span class="vor-model">{{ candidate.provider_model_id }}</span>
                         </td>
                         <td class="hidden md:table-cell">
                             {% if candidate.cost_per_1k_prompt_tokens %}
@@ -167,7 +167,7 @@
                                 <td class="hidden md:table-cell">{{ candidate.provider_id }}</td>
                                 <td>
                                     <div class="text-xs opacity-60 md:hidden mb-0.5">{{ candidate.provider_id }}</div>
-                                    <kbd class="kbd kbd-sm">{{ candidate.provider_model_id }}</kbd>
+                                    <span class="vor-model">{{ candidate.provider_model_id }}</span>
                                 </td>
                                 <td class="hidden md:table-cell">
                                     {% if candidate.cost_per_1k_prompt_tokens %}

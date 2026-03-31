@@ -5,7 +5,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <div>
-        <h1 class="text-2xl font-bold">Provider Key Pool</h1>
+        <h1 class="text-2xl font-bold font-display">Provider Key Pool</h1>
         <p class="text-sm opacity-70 mt-1">Manage multiple API keys per provider for load balancing and redundancy.</p>
     </div>
     <button class="btn btn-primary btn-sm" onclick="document.getElementById('add-key-modal').showModal()">Add Key</button>
@@ -111,7 +111,7 @@
         <form method="dialog">
             <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">&#10005;</button>
         </form>
-        <h3 class="text-lg font-bold mb-4">Add Key to Pool</h3>
+        <h3 class="text-lg font-bold mb-4 font-display">Add Key to Pool</h3>
         <form id="add-pool-key-form" onsubmit="addPoolKey(event)">
             <fieldset class="fieldset mb-4">
                 <label class="label">Provider</label>

@@ -11,7 +11,7 @@
             <li>Result #{{ result.id }}</li>
         </ul>
     </div>
-    <h1 class="text-2xl font-bold mt-2">Comparison: {{ result.experiment_name }}</h1>
+    <h1 class="text-2xl font-bold mt-2 font-display">Comparison: {{ result.experiment_name }}</h1>
 </div>
 
 <!-- Request context -->
@@ -25,7 +25,7 @@
             </div>
             <div>
                 <span class="text-base-content/50">Requested Model</span>
-                <p>{{ result.requested_model }}</p>
+                <p class="vor-model">{{ result.requested_model }}</p>
             </div>
             <div>
                 <span class="text-base-content/50">Ingress</span>
@@ -53,7 +53,7 @@
             <div class="grid grid-cols-2 gap-3 text-sm my-3">
                 <div>
                     <span class="text-base-content/50">Provider / Model</span>
-                    <p>{{ result.primary_provider_id }} / {{ result.primary_model_id }}</p>
+                    <p class="vor-model">{{ result.primary_provider_id }} / {{ result.primary_model_id }}</p>
                 </div>
                 <div>
                     <span class="text-base-content/50">Latency</span>
@@ -94,7 +94,7 @@
             <div class="grid grid-cols-2 gap-3 text-sm my-3">
                 <div>
                     <span class="text-base-content/50">Provider / Model</span>
-                    <p>{{ result.shadow_provider_id }} / {{ result.shadow_model_id }}</p>
+                    <p class="vor-model">{{ result.shadow_provider_id }} / {{ result.shadow_model_id }}</p>
                 </div>
                 <div>
                     <span class="text-base-content/50">Latency</span>

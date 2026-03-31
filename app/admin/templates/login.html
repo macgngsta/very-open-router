@@ -9,15 +9,60 @@
         })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=dm-sans:400,500,600,700|jetbrains-mono:400,500,600,700" rel="stylesheet">
+    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" rel="stylesheet">
     <title>Admin Login - Very Open Router</title>
     <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+    [data-theme="dark"] {
+        --color-base-100: #1A1A17;
+        --color-base-200: #11110F;
+        --color-base-300: #24231F;
+        --color-base-content: #F3F1E8;
+        --color-primary: #D96A1B;
+        --color-primary-content: #FFFFFF;
+        --color-secondary: #8FA68E;
+        --color-secondary-content: #11110F;
+        --color-accent: #D96A1B;
+        --color-accent-content: #FFFFFF;
+        --color-neutral: #24231F;
+        --color-neutral-content: #B7B2A6;
+        --color-info: #5B7387;
+        --color-success: #7FA36B;
+        --color-warning: #C88A2A;
+        --color-error: #B4493A;
+    }
+    [data-theme="light"] {
+        --color-base-100: #FDFCF8;
+        --color-base-200: #F3F1E8;
+        --color-base-300: #EDEAE0;
+        --color-base-content: #11110F;
+        --color-primary: #C45E16;
+        --color-primary-content: #FFFFFF;
+        --color-secondary: #5A7A59;
+        --color-accent: #C45E16;
+        --color-neutral: #EDEAE0;
+        --color-neutral-content: #5C5850;
+        --color-info: #4A6275;
+        --color-success: #5A7A4A;
+        --color-warning: #A06E1A;
+        --color-error: #943D30;
+    }
+    body { font-family: 'DM Sans', system-ui, sans-serif; }
+    h1, h2, .card-title { font-family: 'Satoshi', system-ui, sans-serif; }
+    .btn { border-radius: 6px; }
+    .card { border: 1px solid #34322C; border-radius: 6px; }
+    .input { border-radius: 6px; }
+    </style>
 </head>
 <body class="min-h-screen bg-base-200 flex items-center justify-center">
     <div class="card w-full max-w-md bg-base-100 shadow-xl">
         <div class="card-body">
-            <h1 class="card-title text-2xl font-bold justify-center">Very Open Router Admin</h1>
-            <p class="text-center text-base-content/60">Enter your admin token to continue</p>
+            <h1 class="card-title text-2xl font-bold justify-center text-primary">Very Open Router</h1>
+            <p class="text-center text-base-content/60">Admin Console</p>
+            <p class="text-center text-base-content/40 text-sm">Enter your admin token to continue</p>
 
             {% if error %}
             <div role="alert" class="alert alert-error mt-4">

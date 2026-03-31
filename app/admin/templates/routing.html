@@ -3,13 +3,13 @@
 {% block title %}Routing Configuration{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-2">Routing Configuration</h1>
+<h1 class="text-2xl font-bold font-display mb-2">Routing Configuration</h1>
 <p class="text-sm opacity-70 mb-6">Configure how requests are routed to providers. Changes take effect immediately.</p>
 
 <!-- Mode Configuration -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
-        <h2 class="card-title">Routing Mode</h2>
+        <h2 class="card-title font-display">Routing Mode</h2>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form id="mode-form" hx-post="/admin/api/routing/modes" hx-target="#mode-status" hx-swap="innerHTML" hx-indicator="#mode-spinner">
@@ -40,7 +40,7 @@
 <!-- Pass-through Configuration -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
-        <h2 class="card-title">Pass-through Provider</h2>
+        <h2 class="card-title font-display">Pass-through Provider</h2>
         <p class="text-sm opacity-70 mb-4">Which provider should receive requests in pass-through mode.</p>
 
         <form id="passthrough-form" hx-post="/admin/api/routing/passthrough" hx-target="#passthrough-status" hx-swap="innerHTML" hx-indicator="#passthrough-spinner">
@@ -135,7 +135,7 @@
         <!-- Per-Ingress Mode Overrides -->
         <div class="card bg-base-200">
             <div class="card-body">
-                <h3 class="card-title text-base">Per-Ingress Mode Overrides</h3>
+                <h3 class="card-title text-base font-display">Per-Ingress Mode Overrides</h3>
                 <form id="ingress-mode-form" hx-post="/admin/api/routing/modes" hx-target="#ingress-mode-status" hx-swap="innerHTML">
                     {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
                     <input type="hidden" name="routing.mode.global" value="{{ config.routing.mode.global }}">
@@ -168,7 +168,7 @@
         <!-- Default Logical Models -->
         <div class="card bg-base-200">
             <div class="card-body">
-                <h3 class="card-title text-base">Default Logical Models</h3>
+                <h3 class="card-title text-base font-display">Default Logical Models</h3>
                 <p class="text-sm opacity-70 mb-4">Default model per ingress when request doesn't specify a known logical model.</p>
                 <form id="logical-model-form" hx-post="/admin/api/routing/logical-models" hx-target="#logical-model-status" hx-swap="innerHTML">
                     {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
@@ -199,7 +199,7 @@
         <!-- Smart Routing -->
         <div class="card bg-base-200">
             <div class="card-body">
-                <h3 class="card-title text-base">Smart Routing</h3>
+                <h3 class="card-title text-base font-display">Smart Routing</h3>
                 <form id="smart-form" hx-post="/admin/api/routing/smart" hx-target="#smart-status" hx-swap="innerHTML">
                     {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
@@ -249,7 +249,7 @@
         <!-- Failover -->
         <div class="card bg-base-200">
             <div class="card-body">
-                <h3 class="card-title text-base">Failover</h3>
+                <h3 class="card-title text-base font-display">Failover</h3>
                 <form id="failover-form" hx-post="/admin/api/routing/failover" hx-target="#failover-status" hx-swap="innerHTML">
                     {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
@@ -287,7 +287,7 @@
         <!-- Chain Preview -->
         <div class="card bg-base-200">
             <div class="card-body">
-                <h3 class="card-title text-base">Failover Chain Preview</h3>
+                <h3 class="card-title text-base font-display">Failover Chain Preview</h3>
                 <p class="text-sm opacity-70 mb-2">Lower priority numbers are tried first.</p>
                 {% for logical_model, candidates in chain_preview.items() %}
                 <div class="mb-3">
@@ -297,7 +297,7 @@
                         <li class="list-row text-sm">
                             <span class="badge badge-ghost badge-sm">{{ candidate.priority }}</span>
                             <div class="list-col-grow">
-                                <strong>{{ candidate.provider_id }}</strong> / {{ candidate.provider_model_id }}
+                                <strong class="vor-model">{{ candidate.provider_id }}</strong> / <span class="vor-model">{{ candidate.provider_model_id }}</span>
                             </div>
                             <span class="badge badge-sm">{{ candidate.tier }}</span>
                         </li>

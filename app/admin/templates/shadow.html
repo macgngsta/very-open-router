@@ -5,7 +5,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <div>
-        <h1 class="text-2xl font-bold">Shadow Mode / A/B Testing</h1>
+        <h1 class="text-2xl font-bold font-display">Shadow Mode / A/B Testing</h1>
         <p class="text-base-content/60 text-sm mt-1">Run parallel requests against shadow providers and compare results side-by-side.</p>
     </div>
     <div class="flex gap-2">
@@ -23,7 +23,7 @@
 <!-- Experiments -->
 <div class="card bg-base-100 shadow mb-6">
     <div class="card-body">
-        <h2 class="card-title text-lg">Experiments</h2>
+        <h2 class="card-title text-lg font-display">Experiments</h2>
         {% if experiments %}
         <div class="overflow-x-auto">
             <table class="table table-sm">
@@ -44,8 +44,8 @@
                     <tr>
                         <td class="font-medium">{{ exp.name }}</td>
                         <td><span class="badge badge-sm {% if exp.mode == 'ab' %}badge-secondary{% else %}badge-ghost{% endif %}">{{ exp.mode }}</span></td>
-                        <td class="text-sm">{{ exp.primary_provider_id }} / {{ exp.primary_model_id }}</td>
-                        <td class="text-sm">{{ exp.shadow_provider_id }} / {{ exp.shadow_model_id }}</td>
+                        <td class="text-sm"><span class="vor-model">{{ exp.primary_provider_id }}</span> / <span class="vor-model">{{ exp.primary_model_id }}</span></td>
+                        <td class="text-sm"><span class="vor-model">{{ exp.shadow_provider_id }}</span> / <span class="vor-model">{{ exp.shadow_model_id }}</span></td>
                         <td>{{ (exp.sample_rate * 100) | round(0) }}%</td>
                         <td>
                             {% if exp.enabled %}
@@ -88,7 +88,7 @@
 {% if recent_results %}
 <div class="card bg-base-100 shadow">
     <div class="card-body">
-        <h2 class="card-title text-lg">Recent Comparisons</h2>
+        <h2 class="card-title text-lg font-display">Recent Comparisons</h2>
         <div class="overflow-x-auto">
             <table class="table table-sm">
                 <thead>
@@ -109,7 +109,7 @@
                     <tr>
                         <td class="text-xs">{{ r.created_at | int // 1000 }}</td>
                         <td>{{ r.experiment_name }}</td>
-                        <td class="text-sm">{{ r.requested_model }}</td>
+                        <td class="text-sm vor-model">{{ r.requested_model }}</td>
                         <td>
                             {% if r.primary_latency_ms is not none %}
                             {{ r.primary_latency_ms | round(0) }}ms
@@ -140,7 +140,7 @@
 <!-- Create modal -->
 <dialog id="create-modal" class="modal">
     <div class="modal-box">
-        <h3 class="text-lg font-bold mb-4">Create Shadow Experiment</h3>
+        <h3 class="text-lg font-bold font-display mb-4">Create Shadow Experiment</h3>
         <form method="POST" action="/admin/shadow/create">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
