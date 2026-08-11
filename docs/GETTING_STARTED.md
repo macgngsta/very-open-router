@@ -1,4 +1,4 @@
-# Very Open Router v0.1 - Getting Started
+# Very Open Router v0.2.1 - Getting Started
 
 This is the official quick start guide for Very Open Router. Follow these steps to get up and running with the admin console in under 10 minutes.
 
@@ -449,4 +449,4 @@ For issues or questions:
 
 ---
 
-**Congratulations!** You're now running LLM Gateway v0.1 with full admin console. 🎉
+**Congratulations!** You're now running LLM Gateway v0.2.1 with full admin console. 🎉

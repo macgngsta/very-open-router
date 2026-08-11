@@ -1196,7 +1196,7 @@ Gateway API follows provider version schemes:
 - Anthropic endpoints: `/v1/*` with `anthropic-version` header
 
 Admin API:
-- Current version: v0.1
+- Current version: v0.2.1
 - No versioning in URLs (yet)
 - Breaking changes will increment major version
 

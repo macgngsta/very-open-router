@@ -118,10 +118,10 @@ templates.env.filters["format_number"] = format_number
 
 ## Files Modified
 
-1. `/Users/gregtam/Documents/personal/very-open-router/app/main.py`
-2. `/Users/gregtam/Documents/personal/very-open-router/app/routing/router.py`
-3. `/Users/gregtam/Documents/personal/very-open-router/app/db.py`
-4. `/Users/gregtam/Documents/personal/very-open-router/app/admin/web_routes.py`
+1. `<project-root>/app/main.py`
+2. `<project-root>/app/routing/router.py`
+3. `<project-root>/app/db.py`
+4. `<project-root>/app/admin/web_routes.py`
 
 ## Files Not Modified (As Per Plan)
 

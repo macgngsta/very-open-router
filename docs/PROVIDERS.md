@@ -764,4 +764,4 @@ If you encounter issues not covered in this guide:
 2. Verify configuration: `curl http://localhost:8080/health/strategies`
 3. Review admin console: `http://localhost:8080/admin`
 4. Consult troubleshooting docs: `docs/TROUBLESHOOTING.md`
-5. Check GitHub issues: https://github.com/yourusername/very-open-router/issues
+5. Check GitHub issues: https://github.com/macgngsta/very-open-router/issues

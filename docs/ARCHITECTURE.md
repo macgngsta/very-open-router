@@ -1091,18 +1091,20 @@ async def init_db():
 ```
 
 **Distribution:**
-- Unit tests: 60% (not yet implemented)
-- Integration tests: 30% (smoke tests in run_tests.sh)
-- E2E tests: 10% (manual testing guide)
+- Unit tests: comprehensive suite in `tests/unit/`
+- Integration tests: comprehensive suite in `tests/integration/`
+- E2E and smoke tests: `tests/e2e/`, `tests/smoke/`, plus a manual testing guide
+
+A full automated test suite (490+ tests across `tests/unit`, `tests/integration`, `tests/e2e`, and `tests/smoke`) is in place; run it with `uv run pytest`.
 
 ### Testing Tools Created
 
-**1. quick_test.py**
-- **Type:** Pre-flight checks
-- **Speed:** 5 seconds
-- **Coverage:** Environment, dependencies, file structure, database
-- **When:** Before starting server
-- **Output:** Pass/fail with colored terminal output
+**1. pytest suite (`tests/`)**
+- **Type:** Unit, integration, e2e, and smoke tests
+- **Speed:** Fast, runs in CI
+- **Coverage:** Routing, caching, admin API, auth, providers, telemetry, and more (490+ tests)
+- **When:** On every change, in CI
+- **Output:** Pass/fail per test via `uv run pytest`
 
 **2. run_tests.sh**
 - **Type:** Smoke tests

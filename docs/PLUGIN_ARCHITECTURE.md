@@ -50,7 +50,7 @@ The Very Open Router now has a robust plugin architecture that enables automatic
 
 ### Phase 2: Provider Migration ✅
 
-All six existing providers have been updated with:
+All built-in providers have been updated with:
 - `@register_provider()` decorator
 - `get_config_schema()` classmethod
 - Configuration schemas with all fields documented
@@ -61,7 +61,15 @@ All six existing providers have been updated with:
 3. ✅ AWS Bedrock (`app/providers/bedrock.py`)
 4. ✅ Google Gemini (`app/providers/gemini.py`)
 5. ✅ Ollama (`app/providers/ollama.py`)
-6. ✅ Internal/Custom (`app/providers/internal.py`)
+6. ✅ Azure OpenAI (`app/providers/azure_openai.py`)
+7. ✅ Groq (`app/providers/openai_compat.py`)
+8. ✅ Together (`app/providers/openai_compat.py`)
+9. ✅ Fireworks (`app/providers/openai_compat.py`)
+10. ✅ Mistral (`app/providers/openai_compat.py`)
+11. ✅ DeepSeek (`app/providers/openai_compat.py`)
+12. ✅ xAI (`app/providers/openai_compat.py`)
+13. ✅ OpenRouter (`app/providers/openai_compat.py`)
+14. ✅ Internal/Custom (`app/providers/internal.py`)
 
 ### Phase 3: Router Update ✅
 
@@ -349,10 +357,12 @@ assert adapter.provider_id == "openai-test"
 9. ✅ `app/providers/gemini.py` - Added decorator + schema
 10. ✅ `app/providers/ollama.py` - Added decorator + schema
 11. ✅ `app/providers/internal.py` - Added decorator + schema
+12. ✅ `app/providers/azure_openai.py` - Added decorator + schema
+13. ✅ `app/providers/openai_compat.py` - Registered Groq, Together, Fireworks, Mistral, DeepSeek, xAI, OpenRouter
 
 ## Next Steps (Optional Enhancements)
 
-### Phase 6: Admin UI Templates (Not Yet Implemented)
+### Phase 6: Admin UI Templates (Implemented ✅)
 - Update `app/admin/templates/provider_form.html` with HTMX integration
 - Add test connection button to provider forms
 - Update provider type dropdown to use registry

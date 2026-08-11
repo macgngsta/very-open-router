@@ -501,16 +501,6 @@ scripts/
 
 MIT
 
-## Validation
-
-> This section will be updated with real usage data after the dogfood validation period.
-
-Very Open Router is being validated through daily use as a development LLM gateway. Metrics tracked:
-- Total requests routed
-- Cache hit rate
-- Latency overhead (p50/p95 vs direct provider calls)
-- Failover success rate
-
 ## Contributing
 
 Contributions welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, testing, code style, and how to add a new provider adapter.
