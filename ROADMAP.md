@@ -5,7 +5,7 @@ Self-hosted LLM router. No markup on API calls, data stays in your VPC, works wi
 ## Current (v0.2)
 
 - [x] OpenAI and Anthropic ingress protocols
-- [x] Provider adapters: OpenAI, Anthropic, Gemini, Bedrock, Ollama, Internal/Custom
+- [x] Provider adapters: OpenAI, Anthropic, Gemini, Bedrock, Ollama, plus OpenAI-compatible (Azure OpenAI, Groq, Together, Fireworks, Mistral, DeepSeek, xAI, OpenRouter) and Internal/Custom
 - [x] Passthrough, failover, and smart routing modes
 - [x] Admin console with provider/model management
 - [x] Health checks with adapter caching
@@ -25,7 +25,7 @@ Before adding features, validate the core product works end-to-end with automate
 - [x] Test X-Router-* response headers
 - [x] Test admin CRUD: providers, models, settings
 - [x] CI-friendly (no secrets needed)
-- [x] Makefile for dev workflow (`make test`, `make lint`, `make smoke`, etc.)
+- [x] Makefile for dev workflow (`make test`, `make lint`, `uv run pytest tests/smoke/`, etc.)
 - [x] Smoke test script for live router (`scripts/smoke_test.sh`)
 
 ### Response Caching
@@ -102,3 +102,4 @@ Send requests to multiple models, compare outputs without affecting production t
 
 - [ ] Pre-built Docker images on GHCR (GitHub Actions workflow to build + push on tag)
 - [ ] Helm chart for Kubernetes
+- [ ] Migrate admin UI to the Starlette 1.0 `TemplateResponse(request, name, context)` API and lift the `starlette<1.0` pin in `pyproject.toml`

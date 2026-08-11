@@ -175,8 +175,8 @@ git fetch origin
 git checkout v0.1
 
 # Or download release
-# wget https://github.com/user/very-open-router/archive/v0.1.tar.gz
-# tar -xzf v0.1.tar.gz
+# wget https://github.com/macgngsta/very-open-router/archive/refs/tags/v0.2.1.tar.gz
+# tar -xzf v0.2.1.tar.gz
 ```
 
 ### Step 3: Install New Dependencies

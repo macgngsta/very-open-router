@@ -109,7 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Cache tests: hit/miss/bypass at HTTP level, admin API
   - Full lifecycle tests: passthrough, streaming, error propagation
 - **Developer Workflow**
-  - Makefile with `make setup`, `make test`, `make lint`, `make smoke`, etc.
+  - Makefile with `make setup`, `make test`, `make lint`, `uv run pytest tests/smoke/`, etc.
   - `scripts/smoke_test.sh` — curl-based live router validation
   - `scripts/provider_switch_test.py` — provider hot-swap test harness
 - **Documentation Overhaul**

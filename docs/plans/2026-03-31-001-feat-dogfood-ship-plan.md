@@ -380,6 +380,6 @@ Test expectation: none — these are documentation files with no behavioral chan
 ## Sources & References
 
 - **Origin document:** [docs/brainstorms/2026-03-31-dogfood-ship-requirements.md](docs/brainstorms/2026-03-31-dogfood-ship-requirements.md)
-- **CEO plan:** ~/.gstack/projects/macgngsta-very-open-router/ceo-plans/2026-03-31-dogfood-ship.md
-- **Design doc:** ~/.gstack/projects/macgngsta-very-open-router/gregtam-main-design-20260331-131847.md
+- **CEO plan:** the dogfood-ship CEO plan
+- **Design doc:** the dogfood-ship design doc
 - Related code: `app/main.py`, `app/admin/auth.py`, `app/admin/api_routes.py`, `Dockerfile`, `.github/workflows/ci.yml`
